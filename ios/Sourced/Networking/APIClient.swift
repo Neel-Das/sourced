@@ -1,0 +1,96 @@
+import Foundation
+
+/// Thin client for the Sourced backend. The app never talks to PubMed/OpenAlex/
+/// Anthropic directly — everything is proxied so keys stay server-side.
+enum APIError: LocalizedError {
+    case badURL
+    case rateLimited(retryAfter: Int)
+    case server(status: Int, message: String?)
+    case decoding(Error)
+    case transport(Error)
+
+    var errorDescription: String? {
+        switch self {
+        case .badURL: return "Invalid request."
+        case .rateLimited: return "The research databases are busy. Tap retry in a moment."
+        case .server(_, let message): return message ?? "The server had a problem. Please retry."
+        case .decoding: return "Couldn't read the server's response."
+        case .transport: return "Network error. Check your connection and retry."
+        }
+    }
+
+    /// True for states the UI should offer an explicit retry button for.
+    var isRetryable: Bool {
+        switch self {
+        case .rateLimited, .transport, .server: return true
+        case .badURL, .decoding: return false
+        }
+    }
+}
+
+struct APIClient {
+    /// Point at your locally running backend. Simulator reaches the host Mac
+    /// via localhost; a device needs the Mac's LAN IP.
+    var baseURL: URL
+
+    init(baseURL: URL = URL(string: "http://localhost:8077")!) {
+        self.baseURL = baseURL
+    }
+
+    func search(query: String) async throws -> SearchResponse {
+        var comps = URLComponents(url: baseURL.appendingPathComponent("search"),
+                                  resolvingAgainstBaseURL: false)!
+        comps.queryItems = [URLQueryItem(name: "q", value: query)]
+        guard let url = comps.url else { throw APIError.badURL }
+        return try await get(url)
+    }
+
+    func summarize(query: String, paperIDs: [String]) async throws -> SummaryResponse {
+        let url = baseURL.appendingPathComponent("summarize")
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONEncoder().encode(
+            ["query": AnyEncodable(query), "paper_ids": AnyEncodable(paperIDs)]
+        )
+        return try await send(req)
+    }
+
+    private func get<T: Decodable>(_ url: URL) async throws -> T {
+        try await send(URLRequest(url: url))
+    }
+
+    private func send<T: Decodable>(_ request: URLRequest) async throws -> T {
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await URLSession.shared.data(for: request)
+        } catch {
+            throw APIError.transport(error)
+        }
+        guard let http = response as? HTTPURLResponse else {
+            throw APIError.server(status: -1, message: nil)
+        }
+        switch http.statusCode {
+        case 200..<300:
+            do { return try JSONDecoder().decode(T.self, from: data) }
+            catch { throw APIError.decoding(error) }
+        case 429:
+            let retry = Int(http.value(forHTTPHeaderField: "Retry-After") ?? "15") ?? 15
+            throw APIError.rateLimited(retryAfter: retry)
+        default:
+            throw APIError.server(status: http.statusCode, message: decodeDetail(data))
+        }
+    }
+
+    private func decodeDetail(_ data: Data) -> String? {
+        (try? JSONDecoder().decode([String: String].self, from: data))?["detail"]
+    }
+}
+
+/// Small helper so we can encode a heterogeneous JSON body without a bespoke type.
+private struct AnyEncodable: Encodable {
+    private let encodeFunc: (Encoder) throws -> Void
+    init<T: Encodable>(_ value: T) { encodeFunc = value.encode }
+    func encode(to encoder: Encoder) throws { try encodeFunc(encoder) }
+}

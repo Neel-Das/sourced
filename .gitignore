@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Secrets — never commit real keys
+.env
+
+# macOS / Xcode
+.DS_Store
+ios/Sourced.xcodeproj/
+ios/*.xcworkspace/
+xcuserdata/
+build/
+DerivedData/
+*.xcuserstate

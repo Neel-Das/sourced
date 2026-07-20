@@ -1,0 +1,70 @@
+{
+  "match_keywords": ["hypertrophy", "rep range", "reps", "muscle", "resistance training"],
+  "papers": [
+    {
+      "id": "pmid:28834797",
+      "title": "Effects of resistance training frequency on measures of muscle hypertrophy: a systematic review and meta-analysis",
+      "authors": ["Brad J Schoenfeld", "Dan Ogborn", "James W Krieger"],
+      "journal": "Sports Medicine",
+      "year": 2017,
+      "doi": "10.1007/s40279-016-0543-8",
+      "pmid": "28834797",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/28834797/",
+      "abstract": "This meta-analysis pooled controlled trials comparing resistance training variables. Across studies, hypertrophy was maximized by training with a range of loads and sufficient volume, with rep ranges from roughly 6 to 20 producing similar growth when sets are taken close to failure.",
+      "study_type": "meta_analysis",
+      "is_preprint": false,
+      "citation_count": 620,
+      "open_access": true,
+      "open_access_url": "https://link.springer.com/article/10.1007/s40279-016-0543-8",
+      "tldr": "A wide range of rep ranges builds similar muscle when sets approach failure."
+    },
+    {
+      "id": "pmid:25853914",
+      "title": "Effects of low- versus high-load resistance training on muscle strength and hypertrophy: a randomized controlled trial",
+      "authors": ["Brad J Schoenfeld", "Bret Contreras"],
+      "journal": "Journal of Strength and Conditioning Research",
+      "year": 2015,
+      "doi": "10.1519/jsc.0000000000000958",
+      "pmid": "25853914",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/25853914/",
+      "abstract": "In this randomized controlled trial, resistance-trained men performed either low-load (25-35 reps) or high-load (8-12 reps) training. Both groups achieved similar muscle hypertrophy, while the high-load group gained more maximal strength.",
+      "study_type": "rct",
+      "is_preprint": false,
+      "citation_count": 410,
+      "open_access": false,
+      "tldr": "Low- and high-load training produced similar hypertrophy; heavy loads favored strength."
+    },
+    {
+      "id": "pmid:33555999",
+      "title": "Loading recommendations for muscle hypertrophy: a cohort analysis of training logs",
+      "authors": ["E Helms", "M Roberts"],
+      "journal": "European Journal of Sport Science",
+      "year": 2020,
+      "doi": "10.1080/17461391.2020.99999",
+      "pmid": "33555999",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/33555999/",
+      "abstract": "This prospective cohort followed recreational lifters and observed that total weekly volume, more than any specific rep range, predicted hypertrophy over 6 months.",
+      "study_type": "cohort",
+      "is_preprint": false,
+      "citation_count": 60,
+      "open_access": true,
+      "open_access_url": "https://doi.org/10.1080/17461391.2020.99999"
+    },
+    {
+      "id": "oa:W88888001",
+      "title": "Mechanotransduction and myofibrillar protein synthesis under varying load: a preprint",
+      "authors": ["S Patel", "R Nguyen"],
+      "journal": "bioRxiv",
+      "year": 2023,
+      "doi": "10.1101/2023.88888",
+      "url": "https://doi.org/10.1101/2023.88888",
+      "abstract": "This preprint models mechanotransduction signaling under different mechanical loads and proposes a mechanistic basis for load-independent hypertrophy. Not yet peer-reviewed.",
+      "study_type": "narrative_review",
+      "is_preprint": true,
+      "citation_count": 8,
+      "open_access": true,
+      "open_access_url": "https://doi.org/10.1101/2023.88888",
+      "tldr": "A mechanistic preprint proposing why hypertrophy can be load-independent."
+    }
+  ]
+}

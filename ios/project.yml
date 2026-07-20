@@ -1,0 +1,25 @@
+# XcodeGen spec. Run `xcodegen generate` in this directory to produce
+# Sourced.xcodeproj, then open it in Xcode. (Install: `brew install xcodegen`.)
+name: Sourced
+options:
+  bundleIdPrefix: com.sourced
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  Sourced:
+    type: application
+    platform: iOS
+    sources:
+      - Sourced
+    info:
+      path: Sourced/Info.plist
+      properties:
+        UILaunchScreen: {}
+        # Allow http://localhost during local development against the backend.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sourced.app
+        GENERATE_INFOPLIST_FILE: false
+        TARGETED_DEVICE_FAMILY: "1,2"

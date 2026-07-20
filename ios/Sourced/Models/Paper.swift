@@ -1,0 +1,143 @@
+import Foundation
+
+/// Study-design classification, mirrored from the backend's `StudyType` enum.
+/// Drives the color-coded badge on result cards.
+enum StudyType: String, Codable, CaseIterable {
+    case metaAnalysis = "meta_analysis"
+    case systematicReview = "systematic_review"
+    case rct
+    case cohort
+    case caseControl = "case_control"
+    case crossSectional = "cross_sectional"
+    case narrativeReview = "narrative_review"
+    case caseReport = "case_report"
+    case animal
+    case inVitro = "in_vitro"
+    case unknown
+
+    /// Human-readable label for badges.
+    var label: String {
+        switch self {
+        case .metaAnalysis: return "Meta-analysis"
+        case .systematicReview: return "Systematic review"
+        case .rct: return "RCT"
+        case .cohort: return "Cohort"
+        case .caseControl: return "Case-control"
+        case .crossSectional: return "Cross-sectional"
+        case .narrativeReview: return "Review"
+        case .caseReport: return "Case report"
+        case .animal: return "Animal"
+        case .inVitro: return "In-vitro"
+        case .unknown: return "Unclassified"
+        }
+    }
+
+    /// Badge tier: green (strongest), yellow (observational), gray (weak/preprint).
+    enum Tier { case strong, moderate, weak }
+    var tier: Tier {
+        switch self {
+        case .metaAnalysis, .systematicReview, .rct: return .strong
+        case .cohort, .caseControl, .crossSectional: return .moderate
+        default: return .weak
+        }
+    }
+}
+
+struct Paper: Codable, Identifiable, Hashable {
+    let id: String
+    let title: String
+    var authors: [String] = []
+    var journal: String?
+    var year: Int?
+    var doi: String?
+    var pmid: String?
+    var url: String?
+    var abstract: String?
+    var studyType: StudyType = .unknown
+    var isPreprint: Bool = false
+    var citationCount: Int?
+    var openAccess: Bool = false
+    var openAccessURL: String?
+    var tldr: String?
+    var score: Double = 0
+    var scoreComponents: [String: Double] = [:]
+    var rankingExplanations: [String] = []
+    var relevanceBlurb: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, authors, journal, year, doi, pmid, url, abstract
+        case studyType = "study_type"
+        case isPreprint = "is_preprint"
+        case citationCount = "citation_count"
+        case openAccess = "open_access"
+        case openAccessURL = "open_access_url"
+        case tldr, score
+        case scoreComponents = "score_components"
+        case rankingExplanations = "ranking_explanations"
+        case relevanceBlurb = "relevance_blurb"
+    }
+
+    var authorsShort: String {
+        guard let first = authors.first else { return "Unknown authors" }
+        return authors.count > 1 ? "\(first) et al." : first
+    }
+
+    var journalYear: String {
+        [journal, year.map(String.init)].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+struct Suggestion: Codable, Hashable, Identifiable {
+    let label: String
+    let url: String
+    var id: String { url }
+}
+
+struct SearchResponse: Codable {
+    let status: String            // "ok" | "no_results"
+    let query: String
+    var reformulatedQueries: [String] = []
+    var papers: [Paper] = []
+    var excludedRetractedCount: Int = 0
+    var message: String?
+    var suggestions: [Suggestion] = []
+    var broadenedQuery: String?
+
+    enum CodingKeys: String, CodingKey {
+        case status, query, papers, message, suggestions
+        case reformulatedQueries = "reformulated_queries"
+        case excludedRetractedCount = "excluded_retracted_count"
+        case broadenedQuery = "broadened_query"
+    }
+
+    var isNoResults: Bool { status == "no_results" }
+}
+
+struct SummaryClaim: Codable, Hashable, Identifiable {
+    let text: String
+    var citationIndexes: [Int] = []
+    var id: String { text }
+
+    enum CodingKeys: String, CodingKey {
+        case text
+        case citationIndexes = "citation_indexes"
+    }
+}
+
+struct SummaryResponse: Codable {
+    let status: String            // "ok" | "insufficient_evidence"
+    let query: String
+    var claims: [SummaryClaim] = []
+    var conflictsNoted: Bool = false
+    var caveats: [String] = []
+    var citedPapers: [Paper] = []
+    var message: String?
+
+    enum CodingKeys: String, CodingKey {
+        case status, query, claims, caveats, message
+        case conflictsNoted = "conflicts_noted"
+        case citedPapers = "cited_papers"
+    }
+
+    var isSufficient: Bool { status == "ok" }
+}
