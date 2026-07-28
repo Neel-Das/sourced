@@ -1,7 +1,11 @@
 import SwiftUI
 
 /// AI-synthesized summary with tappable inline citations. Triggered only from
-/// the "Summarize findings" button — never generated automatically.
+/// the "Synthesize the evidence" button — never generated automatically.
+///
+/// Set like a review article: each claim is running serif prose followed by
+/// superscript-style reference marks, so the citation is attached to the
+/// sentence rather than floating in a tinted chip.
 struct SummaryView: View {
     let query: String
     let papers: [Paper]
@@ -13,20 +17,19 @@ struct SummaryView: View {
         Group {
             switch vm.state {
             case .idle, .loading:
-                ProgressView("Synthesizing peer-reviewed evidence…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                LoadingView(message: "Synthesizing peer-reviewed evidence")
             case .summary(let response):
                 summaryContent(response)
             case .insufficient(let message):
-                ContentUnavailableView("Not enough evidence", systemImage: "questionmark.circle",
-                                       description: Text(message))
+                RetryStateView(message: message, retryable: false) {}
             case .failed(let message, let retryable):
                 RetryStateView(message: message, retryable: retryable) {
                     Task { await vm.summarize(query: query, papers: papers) }
                 }
             }
         }
-        .navigationTitle("Summary")
+        .background(Theme.paper)
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -41,41 +44,65 @@ struct SummaryView: View {
 
     private func summaryContent(_ response: SummaryResponse) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 0) {
+                SectionLabel("Synthesis")
+                    .padding(.bottom, 8)
                 Text(query)
-                    .font(.headline)
+                    .font(Theme.display(20))
+                    .foregroundStyle(Theme.ink)
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 16)
 
                 if response.conflictsNoted {
-                    Label("Findings conflict across studies — see the attributed claims below.",
-                          systemImage: "arrow.triangle.branch")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
-                        .padding(10)
-                        .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                    Text("Findings conflict across these studies. Both sides are attributed below.")
+                        .font(Theme.serifBody(14))
+                        .foregroundStyle(Theme.muted)
+                        .italic()
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.leading, 12)
+                        .overlay(alignment: .leading) {
+                            Rectangle()
+                                .fill(Theme.rule)
+                                .frame(width: 2)
+                        }
+                        .padding(.bottom, 18)
                 }
 
-                ForEach(response.claims) { claim in
-                    ClaimRow(claim: claim, citedPapers: response.citedPapers) { paper in
-                        selectedPaper = paper
+                Rule().padding(.bottom, 18)
+
+                VStack(alignment: .leading, spacing: 22) {
+                    ForEach(response.claims) { claim in
+                        ClaimRow(claim: claim, citedPapers: response.citedPapers) { paper in
+                            selectedPaper = paper
+                        }
                     }
                 }
 
                 if !response.caveats.isEmpty {
-                    Divider()
-                    Text("Caveats").font(.headline)
-                    ForEach(response.caveats, id: \.self) { caveat in
-                        Label(caveat, systemImage: "exclamationmark.triangle")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                    Rule().padding(.vertical, 22)
+                    SectionLabel("Caveats")
+                        .padding(.bottom, 10)
+                    VStack(alignment: .leading, spacing: 9) {
+                        ForEach(response.caveats, id: \.self) { caveat in
+                            Text("— " + caveat)
+                                .font(Theme.serifBody(14))
+                                .foregroundStyle(Theme.muted)
+                                .lineSpacing(3)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
 
-                Text("Every claim above is attributed to specific studies. Sourced never reports a consensus that the papers don't support.")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-                    .padding(.top, 8)
+                Rule().padding(.vertical, 22)
+                Text("Every claim above is attributed to specific studies. Sourced never reports a consensus the papers don't support.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.faint)
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding()
+            .padding(.horizontal, Theme.margin)
+            .padding(.vertical, 16)
         }
     }
 }
@@ -86,20 +113,24 @@ private struct ClaimRow: View {
     let onTapCitation: (Paper) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             Text(claim.text)
-                .font(.callout)
-            HStack(spacing: 6) {
+                .font(Theme.serifBody(16))
+                .foregroundStyle(Theme.ink)
+                .lineSpacing(5)
+                .fixedSize(horizontal: false, vertical: true)
+
+            // Reference marks, wrapping like a citation line.
+            FlowRow(spacing: 6) {
                 ForEach(claim.citationIndexes, id: \.self) { index in
                     if let paper = paper(for: index) {
                         Button {
                             onTapCitation(paper)
                         } label: {
                             Text("[\(index)] \(paper.authorsShort)")
-                                .font(.caption2.weight(.medium))
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background(.blue.opacity(0.14), in: Capsule())
+                                .font(.system(size: 12))
+                                .foregroundStyle(Theme.link)
+                                .underline(pattern: .dot)
                         }
                         .buttonStyle(.plain)
                     }
@@ -107,13 +138,49 @@ private struct ClaimRow: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 10))
     }
 
     /// Citation indexes are 1-based into the cited-papers list.
     private func paper(for index: Int) -> Paper? {
         let i = index - 1
         return citedPapers.indices.contains(i) ? citedPapers[i] : nil
+    }
+}
+
+/// Minimal wrapping layout so citation marks flow onto multiple lines instead
+/// of being clipped when a claim cites several papers.
+struct FlowRow: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, lineHeight: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > maxWidth {
+                x = 0
+                y += lineHeight + spacing
+                lineHeight = 0
+            }
+            x += size.width + spacing
+            lineHeight = max(lineHeight, size.height)
+        }
+        return CGSize(width: maxWidth == .infinity ? x : maxWidth, height: y + lineHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize,
+                       subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, lineHeight: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + size.width > bounds.maxX {
+                x = bounds.minX
+                y += lineHeight + spacing
+                lineHeight = 0
+            }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            lineHeight = max(lineHeight, size.height)
+        }
     }
 }

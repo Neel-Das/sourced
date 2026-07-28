@@ -11,6 +11,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import urllib.parse
 
 import httpx
@@ -18,7 +19,7 @@ import httpx
 from .cache import TTLCache, normalize_query
 from .config import settings
 from .llm import reformulate_query
-from .ranking import RankablePaper, rank
+from .ranking import RankablePaper, rank, retrieval_match_score
 from .schemas import Paper, SearchResponse, Suggestion
 from .sources import openalex, pubmed, semantic_scholar, unpaywall
 
@@ -66,6 +67,11 @@ def _merge(a: Paper, b: Paper) -> Paper:
         data["study_type"] = secondary.study_type
     # Retraction flags are sticky across merges.
     flags = {**secondary.score_components, **primary.score_components}
+    # A paper both sources ranked highly should keep its best placement, not
+    # whichever source happened to win the merge.
+    # Re-encoded on a 0..100 scale, so pool is 101 to make rank/(pool-1) exact.
+    best = max(_match_of(a), _match_of(b))
+    flags["_rank"], flags["_pool"] = (1.0 - best) * 100.0, 101.0
     data["score_components"] = flags
     return Paper(**data)
 
@@ -86,10 +92,59 @@ async def _retrieve(client: httpx.AsyncClient, queries: list[str]) -> list[Paper
             failures += 1
             log.warning("source failed: %s", res)
             continue
+        # Stamp each paper with its rank *within its own source's* relevance
+        # ordering. The combined list below interleaves sources and queries,
+        # so a position in it says nothing about relevance — ranking papers by
+        # that index buries whatever the second source returned.
+        _tag_retrieval_rank(res)
         papers.extend(res)
     if failures == len(results):
         raise UpstreamUnavailable("All retrieval sources failed")
     return papers
+
+
+def _tag_retrieval_rank(source_results: list[Paper]) -> None:
+    pool = len(source_results)
+    for i, p in enumerate(source_results):
+        p.score_components = {**p.score_components, "_rank": float(i),
+                              "_pool": float(pool)}
+
+
+def _match_of(p: Paper) -> float:
+    """Normalized retrieval match recorded at retrieval time (1.0 = top hit)."""
+    sc = p.score_components
+    if "_rank" not in sc or "_pool" not in sc:
+        return 0.0
+    return retrieval_match_score(int(sc["_rank"]), int(sc["_pool"]))
+
+
+# Words that carry no topical signal, so they shouldn't count toward overlap.
+_STOPWORDS = {
+    "what", "is", "the", "does", "do", "for", "of", "a", "an", "how", "much",
+    "many", "best", "should", "i", "my", "to", "are", "can", "will", "affect",
+    "effect", "effects", "good", "bad", "any", "and", "or", "on", "in", "with",
+    "have", "has", "it", "its", "be", "there", "when", "why", "which", "from",
+}
+
+
+def _content_terms(question: str) -> list[str]:
+    words = re.findall(r"[a-z]+", question.lower())
+    return [w for w in words if len(w) > 2 and w not in _STOPWORDS]
+
+
+def _topical_overlap(p: Paper, terms: list[str]) -> float:
+    """Fraction of the question's content terms the paper actually discusses.
+
+    Positional rank alone says a paper was returned, not that it is on-topic:
+    a heavily-cited paper about one half of the question outranks a paper about
+    all of it. Matching on a stemmed prefix keeps plural/inflected forms
+    ("kidneys", "supplementation") from counting as misses.
+    """
+    if not terms:
+        return 1.0
+    haystack = f"{p.title} {p.abstract or ''}".lower()
+    hits = sum(1 for t in terms if t[:max(4, len(t) - 2)] in haystack)
+    return hits / len(terms)
 
 
 class UpstreamUnavailable(Exception):
@@ -135,7 +190,22 @@ def _is_flagged_retracted(p: Paper) -> bool:
                 or p.score_components.get("oa_retracted"))
 
 
-def _to_rankable(p: Paper, idx: int, pool: int) -> RankablePaper:
+def _to_rankable(p: Paper, idx: int, pool: int,
+                 terms: list[str] | None = None) -> RankablePaper:
+    # Prefer the per-source rank stamped at retrieval; fall back to position in
+    # the combined list only for papers that never went through _retrieve
+    # (mock-mode fixtures, which are already stored in relevance order).
+    sc = p.score_components
+    rank_, pool_ = (int(sc["_rank"]), int(sc["_pool"])) \
+        if "_rank" in sc and "_pool" in sc else (idx, pool)
+
+    if terms:
+        # Blend where the source ranked it with whether it is actually about
+        # the question, then re-encode on a 0..100 scale (pool 101 keeps
+        # rank/(pool-1) exact) so ranking.py's pure scorer stays unchanged.
+        blended = 0.4 * retrieval_match_score(rank_, pool_) \
+            + 0.6 * _topical_overlap(p, terms)
+        rank_, pool_ = int(round((1.0 - blended) * 100)), 101
     return RankablePaper(
         id=p.id,
         title=p.title,
@@ -144,8 +214,8 @@ def _to_rankable(p: Paper, idx: int, pool: int) -> RankablePaper:
         citation_count=p.citation_count,
         is_preprint=p.is_preprint,
         is_retracted=_is_flagged_retracted(p),
-        retrieval_rank=idx,
-        retrieval_pool=pool,
+        retrieval_rank=rank_,
+        retrieval_pool=pool_,
     )
 
 
@@ -205,7 +275,8 @@ async def run_search(question: str) -> SearchResponse:
         await _enrich(client, papers)
 
     pool = len(papers)
-    rankables = [_to_rankable(p, i, pool) for i, p in enumerate(papers)]
+    terms = _content_terms(question)
+    rankables = [_to_rankable(p, i, pool, terms) for i, p in enumerate(papers)]
     top, retracted = rank(rankables, top_n=settings.results_top_n)
 
     if len(top) < settings.min_results_threshold:

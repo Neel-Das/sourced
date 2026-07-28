@@ -1,45 +1,40 @@
 import SwiftUI
 
+/// The results page, set like a journal table of contents: a rule-separated
+/// list of entries rather than a stack of floating cards.
 struct ResultsList: View {
     let response: SearchResponse
     @State private var showSummary = false
 
     var body: some View {
-        List {
-            if response.excludedRetractedCount > 0 {
-                Section {
-                    Label("\(response.excludedRetractedCount) retracted paper\(response.excludedRetractedCount == 1 ? "" : "s") excluded from these results.",
-                          systemImage: "trash.slash")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                header
 
-            Section {
-                ForEach(response.papers) { paper in
+                ForEach(Array(response.papers.enumerated()), id: \.element.id) { index, paper in
                     NavigationLink(value: paper) {
-                        PaperCard(paper: paper)
+                        PaperRow(paper: paper, index: index + 1)
                     }
+                    .buttonStyle(.plain)
+                    Rule()
                 }
-            } header: {
-                Text("\(response.papers.count) peer-reviewed result\(response.papers.count == 1 ? "" : "s")")
             }
+            .padding(.bottom, 8)
         }
-        .listStyle(.plain)
+        .background(Theme.paper)
         .navigationDestination(for: Paper.self) { paper in
             PaperDetailView(paper: paper)
         }
         .safeAreaInset(edge: .bottom) {
-            Button {
-                showSummary = true
-            } label: {
-                Label("Summarize findings", systemImage: "sparkles")
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
+            VStack(spacing: 0) {
+                Rule()
+                Button("Synthesize the evidence") { showSummary = true }
+                    .buttonStyle(QuietButtonStyle())
+                    .padding(.horizontal, Theme.margin)
+                    .padding(.top, 12)
+                    .padding(.bottom, 8)
             }
-            .buttonStyle(.borderedProminent)
-            .padding()
-            .background(.ultraThinMaterial)
+            .background(Theme.paper)
         }
         .sheet(isPresented: $showSummary) {
             NavigationStack {
@@ -47,34 +42,71 @@ struct ResultsList: View {
             }
         }
     }
-}
 
-struct PaperCard: View {
-    let paper: Paper
-
-    var body: some View {
+    private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(paper.title)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(3)
-            HStack(spacing: 8) {
-                StudyTypeBadge(studyType: paper.studyType, isPreprint: paper.isPreprint)
-                if paper.openAccess {
-                    Label("Open access", systemImage: "lock.open")
-                        .font(.caption2)
-                        .foregroundStyle(.green)
-                }
-            }
-            Text(paper.journalYear)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            if let blurb = paper.relevanceBlurb {
-                Text(blurb)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+            SectionLabel("\(response.papers.count) peer-reviewed result\(response.papers.count == 1 ? "" : "s")")
+
+            if response.excludedRetractedCount > 0 {
+                Text("\(response.excludedRetractedCount) retracted paper\(response.excludedRetractedCount == 1 ? "" : "s") excluded.")
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.faint)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.horizontal, Theme.margin)
+        .padding(.top, 10)
+        .padding(.bottom, 12)
+    }
+}
+
+/// One entry: a hanging index number beside a serif title and its metadata.
+struct PaperRow: View {
+    let paper: Paper
+    let index: Int
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text("\(index)")
+                .font(.system(size: 12, design: .serif))
+                .foregroundStyle(Theme.faint)
+                .frame(width: 16, alignment: .trailing)
+                .padding(.top, 3)
+
+            VStack(alignment: .leading, spacing: Theme.rowSpacing) {
+                Text(paper.title)
+                    .font(Theme.display(17, weight: .medium))
+                    .foregroundStyle(Theme.ink)
+                    .lineSpacing(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Text(paper.authorsShort + " · " + paper.journalYear)
+                    .font(Theme.meta)
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(2)
+
+                HStack(spacing: 10) {
+                    StudyTypeBadge(studyType: paper.studyType, isPreprint: paper.isPreprint)
+                    if paper.openAccess {
+                        Text("OPEN ACCESS")
+                            .font(Theme.label)
+                            .tracking(0.8)
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+
+                if let blurb = paper.relevanceBlurb {
+                    Text(blurb)
+                        .font(Theme.serifBody(14))
+                        .foregroundStyle(Theme.muted)
+                        .lineSpacing(2)
+                        .lineLimit(3)
+                        .padding(.top, 1)
+                }
+            }
+        }
+        .padding(.horizontal, Theme.margin)
+        .padding(.vertical, 16)
+        .contentShape(Rectangle())
     }
 }

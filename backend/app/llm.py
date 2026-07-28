@@ -2,7 +2,7 @@
 
 Uses the Anthropic Python SDK with structured outputs (`output_config.format`
 with a JSON schema) so responses are guaranteed parseable — no prefills, no
-regex extraction. Model: claude-sonnet-4-6 (per product spec).
+regex extraction. Model is configurable via SOURCED_ANTHROPIC_MODEL.
 
 Both functions degrade gracefully when no ANTHROPIC_API_KEY is configured:
 reformulation falls back to a keyword heuristic, and summarization raises
@@ -67,15 +67,22 @@ _REFORMULATE_SYSTEM = (
 
 
 # Minimal domain glossary for the no-key fallback path.
+# Longest keys are applied first so "kidney function" wins over "kidney" —
+# otherwise the shorter rule fires inside the longer phrase and produces
+# nonsense like "renal function function".
 _FALLBACK_SYNONYMS = {
     "muscle growth": "skeletal muscle hypertrophy",
     "building muscle": "resistance training hypertrophy",
     "build muscle": "resistance training hypertrophy",
     "weight loss": "body mass reduction adiposity",
     "fat loss": "fat mass reduction body composition",
-    "kidneys": "renal function",
-    "kidney": "renal function",
+    "kidney function": "renal function",
+    "kidney damage": "nephrotoxicity renal injury",
     "heart health": "cardiovascular outcomes",
+    "kidneys": "renal function",
+    "kidney": "renal",
+    "sleep quality": "sleep quality polysomnography",
+    "gut health": "gut microbiome",
 }
 
 
@@ -86,8 +93,8 @@ def _heuristic_reformulate(question: str) -> tuple[list[str], str]:
                r"|i|my|to|are|can|will)\b", " ", q)
     q = re.sub(r"\s+", " ", q).strip()
     expanded = q
-    for k, v in _FALLBACK_SYNONYMS.items():
-        expanded = expanded.replace(k, v)
+    for k in sorted(_FALLBACK_SYNONYMS, key=len, reverse=True):
+        expanded = re.sub(rf"\b{re.escape(k)}\b", _FALLBACK_SYNONYMS[k], expanded)
     queries = [q] if q == expanded else [q, expanded]
     broadened = " ".join(expanded.split()[:3]) or expanded
     return queries or [question], broadened
@@ -101,8 +108,14 @@ async def reformulate_query(question: str) -> tuple[list[str], str]:
 
     response = await client.messages.create(
         model=settings.anthropic_model,
-        max_tokens=1024,
-        output_config={"format": {"type": "json_schema", "schema": _REFORMULATE_SCHEMA}},
+        # Thinking is on by default on current models and shares this budget
+        # with the response, so leave headroom — a tight cap truncates the JSON.
+        max_tokens=4096,
+        output_config={
+            # Rewriting a question into keywords is a shallow task.
+            "effort": "low",
+            "format": {"type": "json_schema", "schema": _REFORMULATE_SCHEMA},
+        },
         system=_REFORMULATE_SYSTEM,
         messages=[{"role": "user", "content": question}],
     )
@@ -198,9 +211,14 @@ async def summarize(question: str, papers: list[Paper]
     )
     response = await client.messages.create(
         model=settings.anthropic_model,
-        max_tokens=4096,
+        # Synthesis reasons over many abstracts; thinking shares this budget.
+        max_tokens=16000,
         thinking={"type": "adaptive"},
-        output_config={"format": {"type": "json_schema", "schema": _SUMMARY_SCHEMA}},
+        output_config={
+            # Citation grounding is the whole product — don't skimp here.
+            "effort": "high",
+            "format": {"type": "json_schema", "schema": _SUMMARY_SCHEMA},
+        },
         system=_SUMMARY_SYSTEM,
         messages=[{"role": "user", "content": user_content}],
     )

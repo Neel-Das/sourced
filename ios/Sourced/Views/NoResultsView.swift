@@ -8,50 +8,67 @@ struct NoResultsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Label("No strong peer-reviewed research found",
-                      systemImage: "text.magnifyingglass")
-                    .font(.title3.weight(.semibold))
+            VStack(alignment: .leading, spacing: 0) {
+                Text("No strong peer-reviewed research found")
+                    .font(Theme.display(21))
+                    .foregroundStyle(Theme.ink)
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 10)
 
                 Text(response.message ??
                      "We couldn't find peer-reviewed studies specific to this question.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(Theme.serifBody(15))
+                    .foregroundStyle(Theme.muted)
+                    .lineSpacing(4)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 20)
 
                 if let broadened = response.broadenedQuery, !broadened.isEmpty {
                     Button {
                         onBroaden(broadened)
                     } label: {
-                        Label("Broaden search to “\(broadened)”", systemImage: "arrow.up.left.and.arrow.down.right")
-                            .frame(maxWidth: .infinity)
+                        Text("Broaden to “\(broadened)”")
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(QuietButtonStyle())
+                    .padding(.bottom, 26)
                 }
 
                 if !response.suggestions.isEmpty {
-                    Text("Alternative sources")
-                        .font(.headline)
-                    Text("These are NOT peer-reviewed search results — they are reputable guideline and review starting points.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    SectionLabel("Not peer-reviewed")
+                        .padding(.bottom, 6)
+                    Text("Reputable guideline and review starting points — shown because there were no research results, not as results.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.faint)
+                        .lineSpacing(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, 12)
+                    Rule()
 
                     ForEach(response.suggestions) { suggestion in
                         if let url = URL(string: suggestion.url) {
                             Link(destination: url) {
                                 HStack {
-                                    Image(systemName: "arrow.up.right.square")
                                     Text(suggestion.label)
+                                        .font(.system(size: 15))
+                                        .foregroundStyle(Theme.link)
                                     Spacer()
+                                    Image(systemName: "arrow.up.right")
+                                        .font(.system(size: 11, weight: .semibold))
+                                        .foregroundStyle(Theme.faint)
                                 }
-                                .padding()
-                                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+                                .padding(.vertical, 14)
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            Rule()
                         }
                     }
                 }
             }
-            .padding()
+            .padding(.horizontal, Theme.margin)
+            .padding(.vertical, 16)
         }
+        .background(Theme.paper)
     }
 }

@@ -5,12 +5,38 @@ from __future__ import annotations
 import os
 
 
+def _load_dotenv() -> None:
+    """Read backend/.env into the environment if present.
+
+    Kept dependency-free and import-time so it works however the app is
+    launched — run.sh, `uvicorn` directly, or pytest. Real environment
+    variables always win over the file.
+    """
+    path = os.path.join(os.path.dirname(os.path.dirname(__file__)), ".env")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            lines = fh.readlines()
+    except OSError:
+        return
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key, value = key.strip(), value.strip().strip("'\"")
+        if key and value and key not in os.environ:
+            os.environ[key] = value
+
+
+_load_dotenv()
+
+
 class Settings:
     # Anthropic — required for LLM reformulation + summaries. Without it the
     # backend still works: reformulation falls back to a heuristic and the
     # summary endpoint returns a clear "summaries unavailable" error.
     anthropic_api_key: str | None = os.getenv("ANTHROPIC_API_KEY")
-    anthropic_model: str = os.getenv("SOURCED_ANTHROPIC_MODEL", "claude-sonnet-4-6")
+    anthropic_model: str = os.getenv("SOURCED_ANTHROPIC_MODEL", "claude-opus-5")
 
     # NCBI E-utilities: no key required at low volume; a key raises the rate
     # limit from 3 to 10 req/s. https://www.ncbi.nlm.nih.gov/account/settings/

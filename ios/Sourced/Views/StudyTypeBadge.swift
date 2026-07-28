@@ -1,7 +1,11 @@
 import SwiftUI
 
-/// Color-coded study-type badge: green = RCT/meta-analysis/systematic review,
-/// yellow = observational, gray = weak evidence / preprint.
+/// Study design, shown as a letterspaced label preceded by an evidence mark.
+///
+/// The mark encodes the same tier the old red/amber/green pill did — filled =
+/// meta-analysis/systematic review/RCT, half = observational, hollow = weak
+/// design or preprint — but as a shape rather than a hue, so it reads in
+/// grayscale and doesn't turn a results list into a traffic light.
 struct StudyTypeBadge: View {
     let studyType: StudyType
     var isPreprint: Bool = false
@@ -10,21 +14,54 @@ struct StudyTypeBadge: View {
         isPreprint ? .weak : studyType.tier
     }
 
-    private var color: Color {
-        switch tier {
-        case .strong: return .green
-        case .moderate: return .yellow
-        case .weak: return .gray
+    var body: some View {
+        HStack(spacing: 5) {
+            EvidenceMark(tier: tier)
+            Text((isPreprint ? "Preprint" : studyType.label).uppercased())
+                .font(Theme.label)
+                .tracking(0.8)
         }
+        .foregroundStyle(Theme.muted)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            "\(isPreprint ? "Preprint" : studyType.label), \(tier.accessibilityDescription)"
+        )
     }
+}
+
+/// Small circular tier mark: filled, half-filled, or hollow.
+struct EvidenceMark: View {
+    let tier: StudyType.Tier
+    var size: CGFloat = 7
 
     var body: some View {
-        Text(isPreprint ? "Preprint" : studyType.label)
-            .font(.caption2.weight(.semibold))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(color.opacity(0.18), in: Capsule())
-            .foregroundStyle(color.opacity(0.95))
-            .overlay(Capsule().stroke(color.opacity(0.35), lineWidth: 0.5))
+        ZStack {
+            Circle()
+                .stroke(Theme.muted, lineWidth: Theme.hairline)
+            switch tier {
+            case .strong:
+                Circle().fill(Theme.muted)
+            case .moderate:
+                // Half-filled: the dot masked to its leading half.
+                Circle()
+                    .fill(Theme.muted)
+                    .mask(alignment: .leading) {
+                        Rectangle().frame(width: size / 2)
+                    }
+            case .weak:
+                EmptyView()
+            }
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+extension StudyType.Tier {
+    var accessibilityDescription: String {
+        switch self {
+        case .strong: return "strong evidence"
+        case .moderate: return "moderate evidence"
+        case .weak: return "limited evidence"
+        }
     }
 }

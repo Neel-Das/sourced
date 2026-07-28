@@ -44,18 +44,21 @@ sourced/
 
 ## Backend — run locally
 
+Needs **Python 3.11+**. `run.sh` creates `backend/.venv` and installs
+dependencies on first run — there is no separate install step.
+
 ```bash
 cd backend
-pip install -r requirements.txt
 
-# Offline: serves recorded fixtures, no network or keys needed.
-./run.sh mock
-
-# Live: hits the real APIs. Copy .env.example → .env and export the vars first.
-cp .env.example .env      # edit it, then:
-set -a; source .env; set +a
+# Live: hits the real research databases. No API key required.
 ./run.sh
+
+# Offline: serves recorded fixtures, no network at all.
+./run.sh mock
 ```
+
+Configuration lives in `backend/.env` (copy from `.env.example`); it is read
+automatically at startup, so there is nothing to `source` or export.
 
 The service listens on `http://localhost:8077`.
 
@@ -68,7 +71,7 @@ curl "localhost:8077/search?q=does%20creatine%20affect%20kidney%20function"
 
 ```bash
 cd backend
-SOURCED_MOCK=1 python -m pytest -q      # 24 tests, no network required
+SOURCED_MOCK=1 ./.venv/bin/python -m pytest -q   # 24 tests, no network required
 ```
 
 ---
@@ -84,10 +87,12 @@ in mock mode; in live mode only the ones your usage touches matter.
 | **OpenAlex** | Citation counts, venue, **retraction flags** | No | Free, keyless. Set `SOURCED_CONTACT_EMAIL` to join the faster "polite pool". |
 | **Unpaywall** | Open-access availability before summarizing | No (email) | Free; requires a contact email per their ToS — reuses `SOURCED_CONTACT_EMAIL`. |
 | **Semantic Scholar** | Fallback source + TLDR summary seed | Optional | Works keyless; request a free key at [semanticscholar.org/product/api](https://www.semanticscholar.org/product/api) to raise limits. |
-| **Anthropic** | Query reformulation + AI summaries | Required for AI features | Create a key at [console.anthropic.com](https://console.anthropic.com/). Model used: `claude-sonnet-4-6`. |
+| **Anthropic** | Query reformulation + AI summaries | Only for the synthesis feature | Create a key at [console.anthropic.com](https://console.anthropic.com/), then paste it into `ANTHROPIC_API_KEY` in `backend/.env`. Model defaults to `claude-opus-5`; override with `SOURCED_ANTHROPIC_MODEL`. |
 
-Without an Anthropic key the backend still works: query reformulation falls back
-to a keyword heuristic, and `/summarize` returns a clear 503 rather than crashing.
+**Search works with no keys at all.** Without an Anthropic key the backend still
+runs: query reformulation falls back to a keyword heuristic, and `/summarize`
+returns a clear 503 rather than crashing. Add the key only when you want the
+"Synthesize the evidence" button and sharper query rewriting.
 
 ### Rate limits & caching
 

@@ -17,7 +17,9 @@ struct RootView: View {
             SearchScreen()
                 .tabItem { Label("Search", systemImage: "magnifyingglass") }
             HistoryScreen()
-                .tabItem { Label("History", systemImage: "clock.arrow.circlepath") }
+                .tabItem { Label("History", systemImage: "clock") }
         }
+        // One restrained accent across the app; no system blue.
+        .tint(Theme.link)
     }
 }

@@ -10,31 +10,54 @@ struct HistoryScreen: View {
         NavigationStack {
             Group {
                 if history.isEmpty {
-                    ContentUnavailableView("No searches yet", systemImage: "clock",
-                                           description: Text("Your past queries appear here. Tap one to re-run it."))
+                    VStack(spacing: 10) {
+                        SectionLabel("No searches yet")
+                        Text("Questions you ask appear here. Tap one to run it again.")
+                            .font(Theme.serifBody(15))
+                            .foregroundStyle(Theme.muted)
+                            .multilineTextAlignment(.center)
+                            .lineSpacing(3)
+                    }
+                    .padding(.horizontal, 40)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     List {
                         ForEach(history) { item in
-                            NavigationLink {
-                                RerunContainer(query: item.query)
-                            } label: {
-                                VStack(alignment: .leading, spacing: 4) {
+                            ZStack(alignment: .leading) {
+                                // Hides the system disclosure chevron so rows
+                                // stay as quiet as the rest of the app.
+                                NavigationLink {
+                                    RerunContainer(query: item.query)
+                                } label: { EmptyView() }
+                                .opacity(0)
+
+                                VStack(alignment: .leading, spacing: 5) {
                                     Text(item.query)
-                                        .font(.subheadline)
-                                    HStack {
+                                        .font(Theme.display(16, weight: .regular))
+                                        .foregroundStyle(Theme.ink)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    HStack(spacing: 5) {
                                         Text(item.lastRun, style: .date)
                                         Text("·")
-                                        Text(item.hadResults ? "\(item.resultCount) results" : "no results")
+                                        Text(item.hadResults
+                                             ? "\(item.resultCount) result\(item.resultCount == 1 ? "" : "s")"
+                                             : "no results")
                                     }
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(Theme.faint)
                                 }
+                                .padding(.vertical, 8)
                             }
+                            .listRowInsets(EdgeInsets(top: 0, leading: Theme.margin,
+                                                      bottom: 0, trailing: Theme.margin))
+                            .listRowSeparatorTint(Theme.rule)
                         }
                         .onDelete(perform: delete)
                     }
+                    .listStyle(.plain)
                 }
             }
+            .background(Theme.paper)
             .navigationTitle("History")
         }
     }
@@ -55,7 +78,7 @@ private struct RerunContainer: View {
         Group {
             switch vm.state {
             case .idle, .loading:
-                ProgressView("Re-running…")
+                LoadingView(message: "Running this search again")
             case .results(let response):
                 ResultsList(response: response)
             case .noResults(let response):
@@ -66,6 +89,7 @@ private struct RerunContainer: View {
                 }
             }
         }
+        .background(Theme.paper)
         .navigationTitle(query)
         .navigationBarTitleDisplayMode(.inline)
         .task { await vm.rerun(query, context: context) }
