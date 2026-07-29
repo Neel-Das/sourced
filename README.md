@@ -12,8 +12,10 @@ says so and signposts WHO / NIH / CDC guidance instead of fabricating relevance.
 │ (SwiftUI)  │ ─────► │  reformulate → retrieve →    │ ─────► │ OpenAlex      │
 │            │        │  rank → (lazy) summarize     │        │ Unpaywall     │
 │            │ ◄───── │  all third-party keys here   │ ◄───── │ Semantic S.   │
-└────────────┘        └──────────────────────────────┘        │ Anthropic     │
-                                                              └──────────────┘
+└────────────┘        └──────────────────────────────┘        └──────────────┘
+                                    │
+                                    └──► LLM: local (Ollama) by default,
+                                         or any OpenAI-compatible endpoint
 ```
 
 The client only ever talks to the backend, so no third-party API key ever ships
@@ -30,7 +32,8 @@ sourced/
       ranking.py          ← CORE IP: quality scoring & ranking (pure, testable)
       study_type.py       ← study-design classifier (PubMed types + heuristics)
       pipeline.py         ← reformulate → retrieve → dedupe → enrich → rank
-      llm.py              ← Claude reformulation + citation-grounded summaries
+      llm.py              ← query rewriting + citation-grounded summaries
+      providers.py        ← swappable model backends (ollama / openai / anthropic)
       sources/            ← PubMed, OpenAlex, Unpaywall, Semantic Scholar clients
       main.py             ← HTTP API (/health, /search, /summarize)
     fixtures/         Recorded papers for offline mock mode + tests
@@ -71,7 +74,7 @@ curl "localhost:8077/search?q=does%20creatine%20affect%20kidney%20function"
 
 ```bash
 cd backend
-SOURCED_MOCK=1 ./.venv/bin/python -m pytest -q   # 24 tests, no network required
+SOURCED_MOCK=1 ./.venv/bin/python -m pytest -q   # 25 tests, no network required
 ```
 
 ---
@@ -87,12 +90,28 @@ in mock mode; in live mode only the ones your usage touches matter.
 | **OpenAlex** | Citation counts, venue, **retraction flags** | No | Free, keyless. Set `SOURCED_CONTACT_EMAIL` to join the faster "polite pool". |
 | **Unpaywall** | Open-access availability before summarizing | No (email) | Free; requires a contact email per their ToS — reuses `SOURCED_CONTACT_EMAIL`. |
 | **Semantic Scholar** | Fallback source + TLDR summary seed | Optional | Works keyless; request a free key at [semanticscholar.org/product/api](https://www.semanticscholar.org/product/api) to raise limits. |
-| **Anthropic** | Query reformulation + AI summaries | Only for the synthesis feature | Create a key at [console.anthropic.com](https://console.anthropic.com/), then paste it into `ANTHROPIC_API_KEY` in `backend/.env`. Model defaults to `claude-opus-5`; override with `SOURCED_ANTHROPIC_MODEL`. |
+| **LLM (summaries + query rewriting)** | Synthesis and query rewriting | No — runs locally by default | Defaults to a local model via [Ollama](https://ollama.com): `brew install ollama && ollama serve && ollama pull qwen3:8b`. Swap in any OpenAI-compatible endpoint (Groq, Gemini, OpenRouter, Cerebras, LM Studio) or Anthropic — see `backend/.env.example`. |
 
-**Search works with no keys at all.** Without an Anthropic key the backend still
-runs: query reformulation falls back to a keyword heuristic, and `/summarize`
-returns a clear 503 rather than crashing. Add the key only when you want the
-"Synthesize the evidence" button and sharper query rewriting.
+**Search works with no keys and no model at all.** Without a reachable model,
+query rewriting falls back to a keyword heuristic and `/summarize` returns a
+clear 503 rather than crashing.
+
+### Choosing a model
+
+Both LLM calls are extraction against a fixed JSON schema, not open-ended
+generation, so a small local model is a reasonable fit:
+
+| Option | Set `SOURCED_LLM_PROVIDER` | Notes |
+|---|---|---|
+| **Ollama + `qwen3:8b`** (default) | `ollama` | ~5 GB, comfortable on 16 GB. No key, no egress, no per-query cost. Synthesis takes roughly a minute on an M1. |
+| **Groq / Gemini / OpenRouter / Cerebras** | `openai` | Free tiers, far faster than local, and better quality at the top end. Needs a key you create yourself. |
+| **Anthropic** | `anthropic` | Best synthesis quality; costs per call. |
+
+Because the summary is the one place a wrong answer is actively harmful, the
+model's output is validated rather than trusted: claims are dropped unless they
+cite a paper index that was actually supplied, and a summary with no surviving
+claims is reported as insufficient evidence. This matters more, not less, with
+smaller models.
 
 ### Rate limits & caching
 
@@ -109,10 +128,10 @@ returns a clear 503 rather than crashing. Add the key only when you want the
 be unit-tested and swapped wholesale. Each paper is scored in `[0, 1]`:
 
 ```
-score = 0.45 · study_type      (evidence pyramid: meta-analysis/RCT highest)
-      + 0.25 · citation_impact  (citations/year, age-normalized, log-compressed)
+score = 0.35 · study_type      (evidence pyramid: meta-analysis/RCT highest)
+      + 0.20 · citation_impact  (citations/year, age-normalized, log-compressed)
       + 0.10 · recency          (soft; floor protects foundational studies)
-      + 0.20 · retrieval_match  (position in the source's relevance order)
+      + 0.35 · retrieval_match  (source relevance blended with topical overlap)
 ```
 
 then a multiplicative **preprint penalty** (×0.75, flagged not excluded).
@@ -123,6 +142,11 @@ explanation and per-component breakdown, surfaced in the app's paper detail view
 
 Weights are module constants; tune them in one place. See the docstring for the
 full rationale.
+
+`results_top_n` (8) is a **ceiling, not a quota**: a quality floor drops results
+that fall below `SOURCED_MIN_SCORE` or outside `SOURCED_REL_FLOOR` of the best
+result's score, so a thin question returns three papers rather than three plus
+five that merely ranked 4th–8th.
 
 ---
 
@@ -148,9 +172,10 @@ Mac's LAN IP.
 ### Screens (MVP scope)
 
 1. **Search** — single bar, example prompts, minimal chrome.
-2. **Results** — ranked cards: title, journal · year, color-coded study-type
-   badge (green = RCT/meta-analysis/systematic review, yellow = observational,
-   gray = weak/preprint), one-line relevance blurb.
+2. **Results** — a ruled list set like a journal contents page: serif title,
+   authors · journal · year, study-type label with a monochrome evidence mark
+   (filled = RCT/meta-analysis/systematic review, half = observational,
+   hollow = weak design or preprint), one-line relevance blurb.
 3. **Paper detail** — abstract, citation count, open-access badge + link, and an
    expandable **“Why this ranks here”** scoring breakdown.
 4. **Summary** — reached via the **“Summarize findings”** button (never

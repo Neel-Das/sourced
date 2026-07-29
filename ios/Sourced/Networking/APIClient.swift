@@ -64,6 +64,12 @@ struct APIClient {
         let data: Data
         let response: URLResponse
         do {
+            var request = request
+            // URLSession defaults to 60s, which a locally-hosted model can
+            // exceed on a long synthesis — an 8B model on a laptop takes
+            // roughly a minute over eight abstracts. Timing out at 60s would
+            // surface as a network error for work that was going to succeed.
+            request.timeoutInterval = 240
             (data, response) = try await URLSession.shared.data(for: request)
         } catch {
             throw APIError.transport(error)

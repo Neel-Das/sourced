@@ -1,0 +1,203 @@
+"""LLM backends behind one small interface.
+
+Sourced only ever asks a model for one thing: JSON matching a schema. That
+narrow surface is what makes the backend swappable, so the choice of model is
+a deployment decision rather than a code change.
+
+Three providers:
+
+* ``ollama``    — a model running locally. No key, no egress, no per-token
+                  cost. The default.
+* ``openai``    — any OpenAI-compatible ``/chat/completions`` endpoint. Covers
+                  the free hosted tiers (Groq, Gemini's compat endpoint,
+                  OpenRouter, Cerebras) and other local servers (LM Studio,
+                  llama.cpp ``--server``) with only a base URL change.
+* ``anthropic`` — the original path, kept for when summary quality matters
+                  more than cost.
+
+Every provider returns a parsed ``dict``. Schema *enforcement* varies by
+backend — Ollama constrains generation against the schema, hosted endpoints
+vary in support — so callers must still validate what comes back rather than
+trusting the shape. See ``llm.summarize``.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+from typing import Any
+
+import httpx
+
+from .config import settings
+
+log = logging.getLogger("sourced.providers")
+
+
+class LLMUnavailable(Exception):
+    """No model could be reached, or it returned something unusable."""
+
+
+async def complete_json(system: str, user: str, schema: dict,
+                        max_tokens: int = 4096) -> dict:
+    """Ask the configured provider for JSON matching `schema`."""
+    provider = settings.llm_provider
+    if provider == "ollama":
+        return await _ollama(system, user, schema, max_tokens)
+    if provider == "openai":
+        return await _openai_compatible(system, user, schema, max_tokens)
+    if provider == "anthropic":
+        return await _anthropic(system, user, schema, max_tokens)
+    raise LLMUnavailable(f"Unknown SOURCED_LLM_PROVIDER: {provider!r}")
+
+
+def _parse(text: str) -> dict:
+    """Parse a model's JSON, tolerating the usual small deviations.
+
+    Even with constrained decoding, hosted endpoints sometimes wrap output in
+    a markdown fence or prepend a sentence. Slicing to the outermost braces
+    recovers those without inviting a regex parser.
+    """
+    text = text.strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[-1].rsplit("```", 1)[0]
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        start, end = text.find("{"), text.rfind("}")
+        if start == -1 or end <= start:
+            raise LLMUnavailable("Model did not return JSON.")
+        try:
+            return json.loads(text[start:end + 1])
+        except json.JSONDecodeError as e:
+            raise LLMUnavailable(f"Model returned malformed JSON: {e}") from e
+
+
+# ---------------------------------------------------------------------------
+# Ollama (local)
+# ---------------------------------------------------------------------------
+
+async def _ollama(system: str, user: str, schema: dict, max_tokens: int) -> dict:
+    body: dict[str, Any] = {
+        "model": settings.llm_model,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+        "stream": False,
+        # Ollama constrains generation to the schema, which is the closest
+        # local equivalent of a structured-output guarantee.
+        "format": schema,
+        "options": {
+            "temperature": 0.2,          # near-deterministic: this is extraction
+            "num_ctx": settings.llm_context_tokens,
+            "num_predict": max_tokens,
+        },
+    }
+    # Reasoning models emit their chain of thought before the answer, which
+    # collides with constrained JSON decoding. Ask for it off; older Ollama
+    # builds reject the field, so retry without it rather than hard-failing.
+    attempts = [{**body, "think": False}, body] if settings.llm_disable_thinking else [body]
+
+    last: Exception | None = None
+    for payload in attempts:
+        try:
+            async with httpx.AsyncClient(timeout=settings.llm_timeout_seconds) as client:
+                r = await client.post(f"{settings.llm_base_url}/api/chat", json=payload)
+                if r.status_code == 400:
+                    last = LLMUnavailable(f"Ollama rejected the request: {r.text[:200]}")
+                    continue
+                r.raise_for_status()
+                return _parse(r.json()["message"]["content"])
+        except httpx.ConnectError as e:
+            raise LLMUnavailable(
+                f"No local model server at {settings.llm_base_url}. "
+                "Start one with `ollama serve`, or set SOURCED_LLM_PROVIDER."
+            ) from e
+        except httpx.HTTPError as e:
+            last = e
+    raise LLMUnavailable(f"Ollama request failed: {last}")
+
+
+# ---------------------------------------------------------------------------
+# OpenAI-compatible (Groq, Gemini compat, OpenRouter, Cerebras, LM Studio, …)
+# ---------------------------------------------------------------------------
+
+async def _openai_compatible(system: str, user: str, schema: dict,
+                             max_tokens: int) -> dict:
+    messages = [
+        {"role": "system", "content": system},
+        {"role": "user", "content": user},
+    ]
+    base = {
+        "model": settings.llm_model,
+        "messages": messages,
+        "temperature": 0.2,
+        "max_tokens": max_tokens,
+    }
+    headers = {"Content-Type": "application/json"}
+    if settings.llm_api_key:
+        headers["Authorization"] = f"Bearer {settings.llm_api_key}"
+
+    # Strict schema support is uneven across the free tiers, so degrade in
+    # steps: schema → generic JSON mode → plain text. `_parse` plus the
+    # caller's validation cover whatever the endpoint actually honours.
+    variants = [
+        {**base, "response_format": {
+            "type": "json_schema",
+            "json_schema": {"name": "sourced_response", "schema": schema,
+                            "strict": True},
+        }},
+        {**base, "response_format": {"type": "json_object"}},
+        base,
+    ]
+
+    last: Exception | None = None
+    async with httpx.AsyncClient(timeout=settings.llm_timeout_seconds) as client:
+        for payload in variants:
+            try:
+                r = await client.post(f"{settings.llm_base_url}/chat/completions",
+                                      json=payload, headers=headers)
+                if r.status_code in (400, 404, 422):
+                    # Almost always "this endpoint doesn't do that response
+                    # format" — try the next, simpler shape.
+                    last = LLMUnavailable(f"{r.status_code}: {r.text[:200]}")
+                    continue
+                if r.status_code in (401, 403):
+                    raise LLMUnavailable(
+                        "The LLM endpoint rejected the credentials "
+                        "(check SOURCED_LLM_API_KEY)."
+                    )
+                r.raise_for_status()
+                return _parse(r.json()["choices"][0]["message"]["content"])
+            except httpx.ConnectError as e:
+                raise LLMUnavailable(
+                    f"Could not reach {settings.llm_base_url}."
+                ) from e
+            except httpx.HTTPError as e:
+                last = e
+    raise LLMUnavailable(f"LLM request failed: {last}")
+
+
+# ---------------------------------------------------------------------------
+# Anthropic
+# ---------------------------------------------------------------------------
+
+async def _anthropic(system: str, user: str, schema: dict, max_tokens: int) -> dict:
+    if not settings.anthropic_api_key:
+        raise LLMUnavailable(
+            "SOURCED_LLM_PROVIDER=anthropic but ANTHROPIC_API_KEY is not set."
+        )
+    import anthropic as anthropic_sdk
+
+    client = anthropic_sdk.AsyncAnthropic(api_key=settings.anthropic_api_key)
+    response = await client.messages.create(
+        model=settings.anthropic_model,
+        max_tokens=max_tokens,
+        output_config={"format": {"type": "json_schema", "schema": schema}},
+        system=system,
+        messages=[{"role": "user", "content": user}],
+    )
+    if response.stop_reason == "refusal":
+        raise LLMUnavailable("The request was declined.")
+    return _parse(next(b.text for b in response.content if b.type == "text"))

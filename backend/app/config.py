@@ -32,9 +32,29 @@ _load_dotenv()
 
 
 class Settings:
-    # Anthropic — required for LLM reformulation + summaries. Without it the
-    # backend still works: reformulation falls back to a heuristic and the
-    # summary endpoint returns a clear "summaries unavailable" error.
+    # Which backend answers the two LLM calls (query reformulation and the
+    # citation-grounded summary). Both are extraction-shaped tasks against a
+    # fixed JSON schema, so a small local model is a reasonable fit and costs
+    # nothing per query.
+    #   ollama    — local model server (default; no key, no egress)
+    #   openai    — any OpenAI-compatible endpoint; set base URL + key
+    #   anthropic — the hosted path, when summary quality is worth the spend
+    llm_provider: str = os.getenv("SOURCED_LLM_PROVIDER", "ollama")
+    llm_model: str = os.getenv("SOURCED_LLM_MODEL", "qwen3:8b")
+    llm_base_url: str = os.getenv("SOURCED_LLM_BASE_URL",
+                                  "http://localhost:11434").rstrip("/")
+    llm_api_key: str | None = os.getenv("SOURCED_LLM_API_KEY")
+
+    # Eight abstracts plus the schema and instructions runs well past the 4k
+    # default many local servers ship with; too small and the papers are
+    # silently truncated, which is exactly how ungrounded claims appear.
+    llm_context_tokens: int = int(os.getenv("SOURCED_LLM_CTX", "16384"))
+    llm_timeout_seconds: float = float(os.getenv("SOURCED_LLM_TIMEOUT", "180"))
+    # Reasoning models emit chain-of-thought ahead of the answer, which breaks
+    # constrained JSON decoding.
+    llm_disable_thinking: bool = os.getenv("SOURCED_LLM_NO_THINK", "1") == "1"
+
+    # Only used when llm_provider == "anthropic".
     anthropic_api_key: str | None = os.getenv("ANTHROPIC_API_KEY")
     anthropic_model: str = os.getenv("SOURCED_ANTHROPIC_MODEL", "claude-opus-5")
 

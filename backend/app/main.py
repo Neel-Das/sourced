@@ -31,7 +31,12 @@ async def health() -> dict:
     return {
         "status": "ok",
         "mock_mode": settings.mock_mode,
-        "llm_configured": settings.anthropic_api_key is not None,
+        "llm_provider": settings.llm_provider,
+        "llm_model": settings.llm_model,
+        # Local providers need no key, so presence of a key no longer says
+        # whether summaries will work — only that a backend is selected.
+        "llm_configured": settings.llm_provider != "anthropic"
+        or settings.anthropic_api_key is not None,
     }
 
 

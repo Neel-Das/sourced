@@ -1,34 +1,36 @@
-"""Claude integration: query reformulation and citation-grounded summaries.
+"""Query reformulation and citation-grounded summaries.
 
-Uses the Anthropic Python SDK with structured outputs (`output_config.format`
-with a JSON schema) so responses are guaranteed parseable — no prefills, no
-regex extraction. Model is configurable via SOURCED_ANTHROPIC_MODEL.
+Both calls ask a model for JSON matching a fixed schema; which model answers
+is a deployment choice, handled in `providers`. See that module for the
+backends and how to select one.
 
-Both functions degrade gracefully when no ANTHROPIC_API_KEY is configured:
-reformulation falls back to a keyword heuristic, and summarization raises
-`SummaryUnavailable` which the API maps to a clear client-facing error.
+Everything degrades gracefully when no model is reachable: reformulation falls
+back to a keyword heuristic, and summarization raises `SummaryUnavailable`,
+which the API maps to a clear client-facing error rather than a crash.
+
+**Validation here is load-bearing, not defensive tidying.** A summary that
+cites a paper which does not support it is precisely the failure this product
+exists to prevent, and smaller models invent citations more readily than large
+ones. So the model's output is treated as a proposal: claims without a valid
+citation index are dropped, indexes are range-checked against the papers
+actually supplied, and a summary left with no surviving claims is reported as
+insufficient evidence rather than shipped thin.
 """
 
 from __future__ import annotations
 
-import json
+import logging
 import re
 
-import anthropic
-
 from .config import settings
+from .providers import LLMUnavailable, complete_json
 from .schemas import Paper, SummaryClaim
 
-_client: anthropic.AsyncAnthropic | None = None
+log = logging.getLogger("sourced.llm")
 
-
-def _get_client() -> anthropic.AsyncAnthropic | None:
-    global _client
-    if not settings.anthropic_api_key:
-        return None
-    if _client is None:
-        _client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
-    return _client
+# Cap on claims returned, so a model that loops can't produce an endless list.
+_MAX_CLAIMS = 12
+_MAX_CAVEATS = 8
 
 
 class SummaryUnavailable(Exception):
@@ -102,28 +104,25 @@ def _heuristic_reformulate(question: str) -> tuple[list[str], str]:
 
 async def reformulate_query(question: str) -> tuple[list[str], str]:
     """Returns (search_queries, broadened_fallback_query)."""
-    client = _get_client()
-    if client is None or settings.mock_mode:
+    if settings.mock_mode:
         return _heuristic_reformulate(question)
 
-    response = await client.messages.create(
-        model=settings.anthropic_model,
-        # Thinking is on by default on current models and shares this budget
-        # with the response, so leave headroom — a tight cap truncates the JSON.
-        max_tokens=4096,
-        output_config={
-            # Rewriting a question into keywords is a shallow task.
-            "effort": "low",
-            "format": {"type": "json_schema", "schema": _REFORMULATE_SCHEMA},
-        },
-        system=_REFORMULATE_SYSTEM,
-        messages=[{"role": "user", "content": question}],
-    )
-    text = next(b.text for b in response.content if b.type == "text")
-    data = json.loads(text)
-    queries = [q for q in data["queries"] if q.strip()][:3]
-    return (queries or _heuristic_reformulate(question)[0],
-            data["broadened_query"])
+    try:
+        data = await complete_json(
+            system=_REFORMULATE_SYSTEM,
+            user=question,
+            schema=_REFORMULATE_SCHEMA,
+            max_tokens=1024,
+        )
+        queries = [q.strip() for q in data.get("queries", []) if str(q).strip()][:3]
+        broadened = str(data.get("broadened_query", "")).strip()
+        if not queries:
+            raise LLMUnavailable("no usable queries returned")
+        return queries, broadened or _heuristic_reformulate(question)[1]
+    except (LLMUnavailable, KeyError, TypeError, AttributeError) as e:
+        # Search still works without a model; a worse query beats no results.
+        log.warning("reformulation fell back to heuristic: %s", e)
+        return _heuristic_reformulate(question)
 
 
 # ---------------------------------------------------------------------------
@@ -198,45 +197,72 @@ def _paper_context(papers: list[Paper]) -> str:
 async def summarize(question: str, papers: list[Paper]
                     ) -> tuple[bool, list[SummaryClaim], bool, list[str]]:
     """Returns (sufficient_evidence, claims, conflicts_noted, caveats)."""
-    client = _get_client()
     if settings.mock_mode:
         return _mock_summary(papers)
-    if client is None:
-        raise SummaryUnavailable(
-            "AI summaries are not configured on this server (ANTHROPIC_API_KEY missing)."
+
+    user_content = f"Question: {question}\n\nPapers:\n\n{_paper_context(papers)}"
+    try:
+        data = await complete_json(
+            system=_SUMMARY_SYSTEM,
+            user=user_content,
+            schema=_SUMMARY_SCHEMA,
+            max_tokens=4096,
         )
+    except LLMUnavailable as e:
+        raise SummaryUnavailable(str(e)) from e
 
-    user_content = (
-        f"Question: {question}\n\nPapers:\n\n{_paper_context(papers)}"
-    )
-    response = await client.messages.create(
-        model=settings.anthropic_model,
-        # Synthesis reasons over many abstracts; thinking shares this budget.
-        max_tokens=16000,
-        thinking={"type": "adaptive"},
-        output_config={
-            # Citation grounding is the whole product — don't skimp here.
-            "effort": "high",
-            "format": {"type": "json_schema", "schema": _SUMMARY_SCHEMA},
-        },
-        system=_SUMMARY_SYSTEM,
-        messages=[{"role": "user", "content": user_content}],
-    )
-    if response.stop_reason == "refusal":
-        raise SummaryUnavailable("The summary request was declined.")
-    text = next(b.text for b in response.content if b.type == "text")
-    data = json.loads(text)
+    return _validate_summary(data, len(papers))
 
-    n = len(papers)
-    claims = []
-    for c in data["claims"]:
-        idxs = [i for i in c["citation_indexes"] if 1 <= i <= n]
+
+def _validate_summary(data: dict, paper_count: int
+                      ) -> tuple[bool, list[SummaryClaim], bool, list[str]]:
+    """Turn a model's proposed summary into one we're willing to show.
+
+    Kept separate from the request so it can be tested directly, and because
+    this is where the product's central promise is actually enforced: a claim
+    survives only if it points at a paper we really passed in.
+    """
+    claims: list[SummaryClaim] = []
+    seen: set[str] = set()
+
+    for c in data.get("claims") or []:
+        if not isinstance(c, dict):
+            continue
+        text = str(c.get("text", "")).strip()
+        if not text or text.lower() in seen:
+            continue
+
+        raw = c.get("citation_indexes") or []
+        if not isinstance(raw, list):
+            continue
+        # Range-check against the papers actually supplied. A model that
+        # invents "[9]" for an eight-paper set is hallucinating a source, and
+        # an uncited claim is an unattributed assertion — both are dropped
+        # outright rather than shown with a missing or wrong reference.
+        idxs = sorted({
+            int(i) for i in raw
+            if isinstance(i, (int, float)) and not isinstance(i, bool)
+            and 1 <= int(i) <= paper_count
+        })
         if not idxs:
-            continue  # drop uncited claims — grounding is non-negotiable
-        claims.append(SummaryClaim(text=c["text"], citation_indexes=idxs))
+            log.warning("dropped uncited or out-of-range claim: %.80s", text)
+            continue
 
-    return data["sufficient_evidence"] and bool(claims), claims, \
-        data["conflicts_noted"], data["caveats"]
+        seen.add(text.lower())
+        claims.append(SummaryClaim(text=text, citation_indexes=idxs))
+        if len(claims) >= _MAX_CLAIMS:
+            break
+
+    caveats = [
+        str(c).strip() for c in (data.get("caveats") or [])
+        if str(c).strip()
+    ][:_MAX_CAVEATS]
+
+    # `sufficient_evidence` is the model's own judgement, so it is necessary
+    # but not sufficient: if nothing survived validation there is nothing to
+    # show, whatever the model claimed.
+    sufficient = bool(data.get("sufficient_evidence")) and bool(claims)
+    return sufficient, claims, bool(data.get("conflicts_noted")), caveats
 
 
 def _mock_summary(papers: list[Paper]) -> tuple[bool, list[SummaryClaim], bool, list[str]]:
