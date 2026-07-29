@@ -175,8 +175,29 @@ _SUMMARY_SYSTEM = (
     "5. Note limitations (small samples, animal models, short duration) in "
     "caveats.\n"
     "6. If the papers genuinely can't answer the question, set "
-    "sufficient_evidence to false and return no claims."
+    "sufficient_evidence to false and return no claims.\n"
+    "7. Be brief. At most 5 claims, one sentence each, and at most 3 caveats. "
+    "Do not restate the question or pad with background."
 )
+
+
+def _trim_abstract(text: str | None) -> str:
+    """Bound an abstract's length, cutting from the middle.
+
+    Prompt evaluation dominates latency on a local model, and abstracts are
+    most of the prompt. Truncating the tail would be the obvious move and the
+    wrong one: structured abstracts put the finding in the last sentence, so
+    the conclusion the summary needs to cite is exactly what would be lost.
+    Keeping the head and the tail preserves both the setup and the result.
+    """
+    if not text:
+        return "(no abstract available)"
+    limit = settings.max_abstract_chars
+    if len(text) <= limit:
+        return text
+    head = int(limit * 0.55)
+    tail = limit - head
+    return f"{text[:head].rstrip()} […] {text[-tail:].lstrip()}"
 
 
 def _paper_context(papers: list[Paper]) -> str:
@@ -188,7 +209,7 @@ def _paper_context(papers: list[Paper]) -> str:
             f"    {authors} ({p.year or 'n.d.'}), {p.journal or 'unknown venue'}. "
             f"Design: {p.study_type.value}."
             + (" PREPRINT — not peer-reviewed." if p.is_preprint else "")
-            + f"\n    Abstract: {p.abstract or '(no abstract available)'}"
+            + f"\n    Abstract: {_trim_abstract(p.abstract)}"
             + (f"\n    TLDR: {p.tldr}" if p.tldr else "")
         )
     return "\n\n".join(parts)
@@ -200,13 +221,17 @@ async def summarize(question: str, papers: list[Paper]
     if settings.mock_mode:
         return _mock_summary(papers)
 
+    # Cost scales with prompt size on a local model, and the tail of the
+    # ranking rarely changes a five-claim answer. Indexes stay 1-based over
+    # this trimmed list, which is what the citation validation checks against.
+    papers = papers[:settings.summary_max_papers]
     user_content = f"Question: {question}\n\nPapers:\n\n{_paper_context(papers)}"
     try:
         data = await complete_json(
             system=_SUMMARY_SYSTEM,
             user=user_content,
             schema=_SUMMARY_SCHEMA,
-            max_tokens=4096,
+            max_tokens=1536,
         )
     except LLMUnavailable as e:
         raise SummaryUnavailable(str(e)) from e
@@ -258,10 +283,15 @@ def _validate_summary(data: dict, paper_count: int
         if str(c).strip()
     ][:_MAX_CAVEATS]
 
-    # `sufficient_evidence` is the model's own judgement, so it is necessary
-    # but not sufficient: if nothing survived validation there is nothing to
-    # show, whatever the model claimed.
-    sufficient = bool(data.get("sufficient_evidence")) and bool(claims)
+    # Claims outrank the model's own verdict. `sufficient_evidence` is a soft
+    # judgement, and small models set it pessimistically — in testing a 4B
+    # returned four substantive, correctly-cited findings and still flagged the
+    # set insufficient, which discarded all four. Grounding is verified
+    # mechanically above, so surviving claims are the stronger signal; the flag
+    # only decides when too few survive to stand on their own.
+    sufficient = len(claims) >= settings.min_results_threshold or (
+        bool(claims) and bool(data.get("sufficient_evidence"))
+    )
     return sufficient, claims, bool(data.get("conflicts_noted")), caveats
 
 
@@ -274,3 +304,17 @@ def _mock_summary(papers: list[Paper]) -> tuple[bool, list[SummaryClaim], bool, 
         if seed:
             claims.append(SummaryClaim(text=f"{seed.rstrip('.')}.", citation_indexes=[i]))
     return bool(claims), claims, False, ["Mock-mode summary: generated without an LLM."]
+
+
+async def warm_up() -> None:
+    """Cheapest possible request, purely to get the weights resident.
+
+    Uses the real reformulation schema so the server also compiles and caches
+    the grammar it will constrain generation with.
+    """
+    if settings.mock_mode:
+        return
+    # Enough budget to actually close the JSON — too small a cap truncates the
+    # response and the warmup reports a parse failure for a load that worked.
+    await complete_json(system=_REFORMULATE_SYSTEM, user="creatine kidney",
+                        schema=_REFORMULATE_SCHEMA, max_tokens=256)

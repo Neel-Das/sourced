@@ -141,19 +141,29 @@ def _content_terms(question: str) -> list[str]:
     return [w for w in words if len(w) > 2 and w not in _STOPWORDS]
 
 
+def _term_matches(term: str, haystack: str) -> bool:
+    """Whole-word match, tolerating only ordinary inflection.
+
+    Prefix matching is tempting and wrong in this domain: truncating
+    "creatine" to a stem also matches *creatinine*, a different molecule and a
+    routine kidney marker, so every nephrotoxicity paper ever written looks
+    like a paper about creatine supplementation. Word boundaries keep those
+    apart while "kidney" still matches "kidneys".
+    """
+    return re.search(rf"\b{re.escape(term)}(?:s|es|ed|ing)?\b", haystack) is not None
+
+
 def _topical_overlap(p: Paper, terms: list[str]) -> float:
     """Fraction of the question's content terms the paper actually discusses.
 
     Positional rank alone says a paper was returned, not that it is on-topic:
     a heavily-cited paper about one half of the question outranks a paper about
-    all of it. Matching on a stemmed prefix keeps plural/inflected forms
-    ("kidneys", "supplementation") from counting as misses.
+    all of it.
     """
     if not terms:
         return 1.0
     haystack = f"{p.title} {p.abstract or ''}".lower()
-    hits = sum(1 for t in terms if t[:max(4, len(t) - 2)] in haystack)
-    return hits / len(terms)
+    return sum(1 for t in terms if _term_matches(t, haystack)) / len(terms)
 
 
 class UpstreamUnavailable(Exception):
@@ -181,6 +191,25 @@ async def _enrich(client: httpx.AsyncClient, papers: list[Paper]) -> None:
             if meta["open_access"] and not p.open_access:
                 p.open_access = True
                 p.open_access_url = p.open_access_url or meta["open_access_url"]
+
+    # Backfill abstracts. A result with only a title contributes nothing to a
+    # citation-grounded summary except an admission that it couldn't be read,
+    # and OpenAlex has no abstract for a sizeable share of works.
+    missing = [p for p in papers if not p.abstract and p.doi][:50]
+    if missing:
+        try:
+            found = await semantic_scholar.fetch_abstracts_by_doi(
+                client, [p.doi for p in missing]  # type: ignore[misc]
+            )
+        except httpx.HTTPError as e:
+            log.warning("abstract backfill failed: %s", e)
+            found = {}
+        for p in missing:
+            meta = found.get(p.doi or "")
+            if not meta:
+                continue
+            p.abstract = p.abstract or meta.get("abstract")
+            p.tldr = p.tldr or meta.get("tldr")
 
     # Unpaywall for the top few still-unknown OA statuses (cheap, per-DOI).
     unknown_oa = [p for p in papers if not p.open_access and p.doi][:8]

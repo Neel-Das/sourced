@@ -10,20 +10,47 @@ here. Endpoints:
 
 from __future__ import annotations
 
+import asyncio
 import logging
+from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI, HTTPException, Query
 
-from . import pipeline
+from . import llm, pipeline
 from .config import settings
 from .llm import SummaryUnavailable, summarize
 from .schemas import SearchResponse, SummaryRequest, SummaryResponse
 
 logging.basicConfig(level=logging.INFO)
+log = logging.getLogger("sourced.main")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Load the model before the first user needs it.
+
+    A local server loads weights lazily, so without this the first search of
+    the session pays several seconds of load on top of its own work. Fired as
+    a background task: a failure here is not a reason to refuse to start, since
+    search works with no model at all.
+    """
+    async def warm() -> None:
+        try:
+            await llm.warm_up()
+            log.info("model warm: %s via %s", settings.llm_model,
+                     settings.llm_provider)
+        except Exception as e:  # noqa: BLE001 - warmup is strictly best-effort
+            log.info("model warmup skipped (%s)", e)
+
+    task = asyncio.create_task(warm())
+    yield
+    task.cancel()
+
 
 app = FastAPI(title="Sourced", version="0.1.0",
-              description="Peer-reviewed research search backend")
+              description="Peer-reviewed research search backend",
+              lifespan=lifespan)
 
 
 @app.get("/health")
@@ -93,6 +120,15 @@ async def summarize_endpoint(req: SummaryRequest) -> SummaryResponse:
     )
 
 
-def anthropic_rate_limit_errors():
-    import anthropic
-    return anthropic.RateLimitError
+def anthropic_rate_limit_errors() -> tuple[type[BaseException], ...]:
+    """Rate-limit exception types worth translating into a 429.
+
+    Only meaningful on the hosted path, and the SDK is optional now that the
+    default backend is local — so this resolves to an empty tuple (matching
+    nothing) rather than failing the request with an ImportError.
+    """
+    try:
+        import anthropic
+    except ImportError:
+        return ()
+    return (anthropic.RateLimitError,)

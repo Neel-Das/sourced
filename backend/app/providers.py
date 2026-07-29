@@ -24,6 +24,7 @@ trusting the shape. See ``llm.summarize``.
 from __future__ import annotations
 
 import json
+import re
 import logging
 from typing import Any
 
@@ -57,8 +58,13 @@ def _parse(text: str) -> dict:
     Even with constrained decoding, hosted endpoints sometimes wrap output in
     a markdown fence or prepend a sentence. Slicing to the outermost braces
     recovers those without inviting a regex parser.
+
+    Reasoning models are the awkward case over an OpenAI-compatible API: there
+    is no standard way to turn thinking off, so they emit a `<think>` block
+    ahead of the answer. Ollama's native endpoint takes `think: false`; here
+    the block has to be stripped instead.
     """
-    text = text.strip()
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip()
     if text.startswith("```"):
         text = text.split("\n", 1)[-1].rsplit("```", 1)[0]
     try:
@@ -88,6 +94,9 @@ async def _ollama(system: str, user: str, schema: dict, max_tokens: int) -> dict
         # Ollama constrains generation to the schema, which is the closest
         # local equivalent of a structured-output guarantee.
         "format": schema,
+        # Keeps the weights resident between requests, so the next call skips
+        # the reload and can reuse the cached prompt prefix.
+        "keep_alive": settings.llm_keep_alive,
         "options": {
             "temperature": 0.2,          # near-deterministic: this is extraction
             "num_ctx": settings.llm_context_tokens,
@@ -169,7 +178,23 @@ async def _openai_compatible(system: str, user: str, schema: dict,
                         "(check SOURCED_LLM_API_KEY)."
                     )
                 r.raise_for_status()
-                return _parse(r.json()["choices"][0]["message"]["content"])
+                message = r.json()["choices"][0]["message"]
+                content = message.get("content") or ""
+                if not content.strip():
+                    # Seen on endpoints that accept `json_schema` but don't
+                    # honour it: HTTP 200, reasoning populated, answer empty.
+                    # Deliberately *not* substituting the reasoning field —
+                    # that's chain-of-thought, not the response.
+                    last = LLMUnavailable("Endpoint returned no content for "
+                                          "this response_format.")
+                    continue
+                # A parse failure means this format didn't work either, so fall
+                # through to the next variant rather than aborting the chain.
+                try:
+                    return _parse(content)
+                except LLMUnavailable as e:
+                    last = e
+                    continue
             except httpx.ConnectError as e:
                 raise LLMUnavailable(
                     f"Could not reach {settings.llm_base_url}."

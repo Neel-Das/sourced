@@ -40,16 +40,39 @@ class Settings:
     #   openai    — any OpenAI-compatible endpoint; set base URL + key
     #   anthropic — the hosted path, when summary quality is worth the spend
     llm_provider: str = os.getenv("SOURCED_LLM_PROVIDER", "ollama")
-    llm_model: str = os.getenv("SOURCED_LLM_MODEL", "qwen3:8b")
+    # 4B over 8B: measured on an M1, the 8B generates at ~6 tok/s against the
+    # 4B's ~14, and this is schema-constrained extraction rather than
+    # open-ended writing. Grounding is enforced by validation downstream, not
+    # by model size. Set SOURCED_LLM_MODEL=qwen3:8b to trade speed for depth.
+    llm_model: str = os.getenv("SOURCED_LLM_MODEL", "qwen3:4b")
     llm_base_url: str = os.getenv("SOURCED_LLM_BASE_URL",
                                   "http://localhost:11434").rstrip("/")
     llm_api_key: str | None = os.getenv("SOURCED_LLM_API_KEY")
 
-    # Eight abstracts plus the schema and instructions runs well past the 4k
-    # default many local servers ship with; too small and the papers are
-    # silently truncated, which is exactly how ungrounded claims appear.
-    llm_context_tokens: int = int(os.getenv("SOURCED_LLM_CTX", "16384"))
+    # Sized to the real prompt (~1.5–4k tokens once abstracts are trimmed).
+    # Oversizing is not free: the KV cache is allocated up front, and going
+    # from 4k to 16k cost about 30% of end-to-end time in testing.
+    llm_context_tokens: int = int(os.getenv("SOURCED_LLM_CTX", "8192"))
     llm_timeout_seconds: float = float(os.getenv("SOURCED_LLM_TIMEOUT", "180"))
+
+    # How long the server keeps the model resident. This is the single biggest
+    # latency lever: it avoids a multi-second reload per request and lets the
+    # server reuse the cached prompt prefix, which took a warm synthesis from
+    # ~28s to ~7s in testing.
+    llm_keep_alive: str = os.getenv("SOURCED_LLM_KEEP_ALIVE", "30m")
+
+    # Abstracts are the bulk of the prompt and prompt evaluation is the bulk of
+    # the wait. Long ones are trimmed from the middle rather than the tail —
+    # the conclusion is usually the last sentence, and dropping it would strip
+    # the finding the summary is meant to cite.
+    max_abstract_chars: int = int(os.getenv("SOURCED_MAX_ABSTRACT", "1400"))
+
+    # Safety cap on papers fed to the summarizer. Deliberately equal to
+    # results_top_n: trimming below it is a tempting way to cut prompt cost and
+    # a bad trade, because ranking is imperfect and the paper that actually
+    # answers the question is not reliably in the first few. Cutting to six
+    # dropped an RCT at rank seven and left the model summarizing noise.
+    summary_max_papers: int = int(os.getenv("SOURCED_SUMMARY_PAPERS", "8"))
     # Reasoning models emit chain-of-thought ahead of the answer, which breaks
     # constrained JSON decoding.
     llm_disable_thinking: bool = os.getenv("SOURCED_LLM_NO_THINK", "1") == "1"
