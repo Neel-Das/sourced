@@ -124,6 +124,15 @@ _STOPWORDS = {
     "many", "best", "should", "i", "my", "to", "are", "can", "will", "affect",
     "effect", "effects", "good", "bad", "any", "and", "or", "on", "in", "with",
     "have", "has", "it", "its", "be", "there", "when", "why", "which", "from",
+    # Generic biomedical filler. These appear in the title of almost any
+    # clinical paper, so counting them lets a paper look on-topic while missing
+    # the actual subject: "kidney function" matches a kidney-genetics catalog
+    # on two of three terms without the study having anything to do with the
+    # substance being asked about.
+    "function", "functions", "level", "levels", "health", "outcome", "outcomes",
+    "risk", "risks", "benefit", "benefits", "impact", "role", "use", "uses",
+    "associated", "association", "study", "studies", "review", "reviews",
+    "people", "adults", "humans", "human", "patients", "treatment", "therapy",
 }
 
 
@@ -183,6 +192,29 @@ async def _enrich(client: httpx.AsyncClient, papers: list[Paper]) -> None:
         if isinstance(res, dict) and res.get("is_oa"):
             p.open_access = True
             p.open_access_url = p.open_access_url or res.get("oa_url")
+
+
+def _apply_quality_floor(scored: list, overlaps: dict[str, float]) -> list:
+    """Drop results that made the list only because a slot needed filling.
+
+    `rank()` returns the best N, which is not the same as the ones worth
+    showing — without this the API hands back exactly `results_top_n` papers
+    whether or not that many are any good.
+
+    Gates on the *raw* topical overlap rather than the blended
+    `retrieval_match` component: the blend folds in where each source ranked
+    the paper, so a well-placed but off-topic result can clear a threshold
+    meant to ask a much simpler question — is this paper about what was asked?
+    """
+    if not scored:
+        return scored
+    cutoff = scored[0].score * settings.relative_score_floor
+    return [
+        s for s in scored
+        if s.score >= settings.min_result_score
+        and s.score >= cutoff
+        and overlaps.get(s.paper.id, 0.0) >= settings.min_topical_match
+    ]
 
 
 def _is_flagged_retracted(p: Paper) -> bool:
@@ -278,6 +310,7 @@ async def run_search(question: str) -> SearchResponse:
     terms = _content_terms(question)
     rankables = [_to_rankable(p, i, pool, terms) for i, p in enumerate(papers)]
     top, retracted = rank(rankables, top_n=settings.results_top_n)
+    top = _apply_quality_floor(top, {p.id: _topical_overlap(p, terms) for p in papers})
 
     if len(top) < settings.min_results_threshold:
         response = _no_results_response(question, queries, broadened, len(retracted))
@@ -335,8 +368,13 @@ def _mock_search(question: str) -> SearchResponse:
 
     papers = [Paper(**p) for p in fixture["papers"]]
     pool = len(papers)
-    rankables = [_to_rankable(p, i, pool) for i, p in enumerate(papers)]
+    # Pass the question's terms here too, so `retrieval_match` means the same
+    # thing offline as it does live. Without it the mock's match score is pure
+    # fixture position, and the quality floor would be gating on list order.
+    terms = _content_terms(question)
+    rankables = [_to_rankable(p, i, pool, terms) for i, p in enumerate(papers)]
     top, retracted = rank(rankables, top_n=settings.results_top_n)
+    top = _apply_quality_floor(top, {p.id: _topical_overlap(p, terms) for p in papers})
 
     if len(top) < settings.min_results_threshold:
         return _no_results_response(question, queries, broadened, len(retracted))

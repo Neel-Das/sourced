@@ -50,8 +50,27 @@ def test_hypertrophy_meta_analysis_ranks_first():
     body = r.json()
     assert body["status"] == "ok"
     assert body["papers"][0]["study_type"] == "meta_analysis"
-    # Preprint present but down-weighted, not excluded.
-    assert any(p["is_preprint"] for p in body["papers"])
+    # Every paper returned is flagged for preprint status one way or the other,
+    # so the client can label it. That preprints are down-weighted rather than
+    # excluded is a scoring rule, asserted directly in
+    # test_ranking.test_preprint_penalty_applied; it can't be asserted from a
+    # search response, because the relevance floor may legitimately drop a
+    # preprint for being off-topic — as it does here.
+    assert all("is_preprint" in p for p in body["papers"])
+
+
+def test_quality_floor_trims_padding():
+    """The result list is a ceiling, not a quota: weak matches are dropped
+    rather than padded out to results_top_n."""
+    from app.config import settings
+
+    r = client.get("/search", params={"q": "optimal rep range for hypertrophy"})
+    papers = r.json()["papers"]
+    assert 0 < len(papers) <= settings.results_top_n
+    top = papers[0]["score"]
+    for p in papers:
+        assert p["score"] >= settings.min_result_score
+        assert p["score"] >= top * settings.relative_score_floor
 
 
 def test_obscure_query_triggers_no_results_state():

@@ -16,9 +16,29 @@ private enum RiffleFeedback {
     }
 }
 
+/// Highlighter inks. The one place in the app that uses colour: everything
+/// else is monochrome by design, and a marker pass over a page is the natural
+/// exception — it reads as a physical act rather than as UI chrome.
+private enum Highlighter {
+    static let inks: [Color] = [
+        Color(red: 0.99, green: 0.85, blue: 0.28),   // yellow
+        Color(red: 0.53, green: 0.86, blue: 0.60),   // green
+        Color(red: 0.50, green: 0.79, blue: 0.96),   // cyan
+        Color(red: 0.99, green: 0.60, blue: 0.74),   // pink
+        Color(red: 0.99, green: 0.71, blue: 0.40),   // orange
+        Color(red: 0.75, green: 0.67, blue: 0.97),   // violet
+    ]
+
+    /// Marker over white paper wants to be strong; over a dark sheet the same
+    /// value would swallow the text, so it drops to a tint behind it.
+    static func opacity(for scheme: ColorScheme) -> Double {
+        scheme == .dark ? 0.40 : 0.72
+    }
+}
+
 /// Loading state for a search: a riffle of paper sheets sweeping past, each
-/// one surfacing the query's own keywords highlighted as it turns through
-/// centre.
+/// one surfacing the query's own keywords under a highlighter stroke as it
+/// turns through centre.
 ///
 /// The sheets are deliberately abstract — ruled placeholder lines, never
 /// invented titles, authors, or journals. In an app whose whole claim is that
@@ -32,7 +52,7 @@ struct SearchingView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// A full pass of the carousel — brisk, like thumbing a stack.
-    private let cycle: Double = 3.2
+    private let cycle: Double = 2.4
     private let sheetCount = 5
 
     /// Seconds between one sheet reaching centre and the next. Drives haptics.
@@ -63,7 +83,8 @@ struct SearchingView: View {
                 if reduceMotion {
                     // Same composition, held still: a small fanned stack.
                     ForEach(0..<3, id: \.self) { i in
-                        PaperSheet(index: i, keywords: keywords, focus: i == 1 ? 1 : 0.25)
+                        PaperSheet(index: i, lap: 0, keywords: keywords,
+                                   focus: i == 1 ? 1 : 0.25)
                             .rotationEffect(.degrees(Double(i - 1) * 4))
                             .offset(x: CGFloat(i - 1) * 26)
                             .opacity(i == 1 ? 1 : 0.5)
@@ -74,8 +95,13 @@ struct SearchingView: View {
                         let t = context.date.timeIntervalSinceReferenceDate
                         ZStack {
                             ForEach(0..<sheetCount, id: \.self) { i in
-                                let phase = wrap(t / cycle + Double(i) / Double(sheetCount))
+                                let raw = t / cycle + Double(i) / Double(sheetCount)
+                                let phase = dwell(wrap(raw))
                                 PaperSheet(index: i,
+                                           // New layout each time a sheet comes
+                                           // back around, so the same words never
+                                           // sit in the same rows twice.
+                                           lap: Int(floor(raw)),
                                            keywords: keywords,
                                            focus: focus(at: phase))
                                     .modifier(CarouselSlot(phase: phase, travel: travel))
@@ -83,8 +109,10 @@ struct SearchingView: View {
                         }
                         // A sheet is dead centre whenever (t - cycle/2) lands on
                         // a multiple of `beat`, so flooring that quotient ticks
-                        // over exactly on each crossing. onChange fires outside
-                        // the view update, which mutating state here would not.
+                        // over exactly on each crossing. `dwell` fixes 0.5, so
+                        // warping the motion doesn't shift these. onChange fires
+                        // outside the view update, which mutating state here
+                        // would not.
                         .onChange(of: Int(floor((t - cycle / 2) / beat))) { _, _ in
                             RiffleFeedback.tick()
                         }
@@ -95,6 +123,15 @@ struct SearchingView: View {
             .frame(width: geo.size.width, height: geo.size.height)
         }
         .frame(height: 330)
+    }
+
+    /// Warps linear time so sheets whip through the edges and linger at centre.
+    /// Velocity is `1 + k·cos(2πp)` — fastest at the edges, slowest dead centre
+    /// — which buys dwell on the readable sheet without slowing the loop. Fixes
+    /// 0, 0.5 and 1, so the loop stays seamless and haptics stay aligned.
+    private func dwell(_ p: Double) -> Double {
+        let k = 0.62
+        return p + k * sin(2 * .pi * p) / (2 * .pi)
     }
 
     /// 0 at the edges, 1 dead centre — drives the highlight sweep.
@@ -168,6 +205,10 @@ private struct CarouselSlot: ViewModifier {
                               perspective: 0.78)
             // A shallow arc, so the stack reads as riffled rather than sliding.
             .offset(x: signed * 2 * travel, y: d * 12)
+            // Depth of field. Blurring what isn't centred smooths the whole
+            // sweep: the eye stops trying to resolve four sheets at once and
+            // settles on the one being read.
+            .blur(radius: d * 2.4)
             // Falls away steeply: a sheet is essentially gone well before it
             // reaches the edge, which is what makes the loop seamless.
             .opacity(pow(max(0, 1 - d), 1.9))
@@ -179,11 +220,14 @@ private struct CarouselSlot: ViewModifier {
 
 private struct PaperSheet: View {
     let index: Int
+    let lap: Int
     let keywords: [String]
     /// 0…1 — how close this sheet is to centre; sweeps the highlight in.
     let focus: Double
 
-    private var rows: [SheetRow] { SheetRow.layout(page: index, keywords: keywords) }
+    private var rows: [SheetRow] {
+        SheetRow.layout(page: index, lap: lap, keywords: keywords)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -203,9 +247,9 @@ private struct PaperSheet: View {
                     switch row {
                     case .rule(let w):
                         RuleBar(widthFraction: w, height: 5, tone: 0.22)
-                    case .keyword(let word, let trailing):
+                    case .keyword(let word, let trailing, let ink, let tilt):
                         HStack(spacing: 7) {
-                            KeywordMark(word: word, focus: focus)
+                            KeywordMark(word: word, focus: focus, ink: ink, tilt: tilt)
                             RuleBar(widthFraction: trailing, height: 5, tone: 0.22)
                         }
                     }
@@ -241,11 +285,23 @@ private struct RuleBar: View {
     }
 }
 
-/// A real search term, highlighted by a wash that sweeps in from the left as
-/// the sheet reaches centre — a marker pass over the page.
+/// A real search term under a highlighter stroke that sweeps in from the left
+/// as the sheet reaches centre.
+///
+/// The stroke eases out and overshoots the glyphs slightly, the way a marker
+/// does when you don't stop exactly on the word, and sits at a fraction of a
+/// degree off level so it reads as drawn rather than as a filled rectangle.
 private struct KeywordMark: View {
     let word: String
     let focus: Double
+    let ink: Color
+    let tilt: Double
+
+    @Environment(\.colorScheme) private var scheme
+
+    /// Strong ease-out: the stroke arrives fast and settles, rather than
+    /// creeping in linearly with the sheet's position.
+    private var sweep: Double { 1 - pow(1 - focus, 3) }
 
     var body: some View {
         Text(word)
@@ -255,9 +311,11 @@ private struct KeywordMark: View {
             .padding(.horizontal, 4)
             .padding(.vertical, 2)
             .background(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 1.5)
-                    .fill(Theme.link.opacity(0.20))
-                    .scaleEffect(x: focus, anchor: .leading)
+                RoundedRectangle(cornerRadius: 2.5)
+                    .fill(ink.opacity(Highlighter.opacity(for: scheme)))
+                    // Overshoots the text box by a hair at full sweep.
+                    .scaleEffect(x: sweep * 1.04, anchor: .leading)
+                    .rotationEffect(.degrees(tilt))
             }
             .fixedSize()
     }
@@ -267,28 +325,40 @@ private struct KeywordMark: View {
 
 private enum SheetRow {
     case rule(CGFloat)
-    /// A highlighted term plus the width of the rule that follows it.
-    case keyword(String, CGFloat)
+    /// A highlighted term, the width of the rule that follows it, the ink to
+    /// mark it with, and a slight tilt so the stroke looks hand-drawn.
+    case keyword(String, CGFloat, Color, Double)
 
-    /// Layout is a pure function of the page index, so the 60 fps redraw never
-    /// reshuffles a sheet mid-flight.
-    static func layout(page: Int, keywords: [String]) -> [SheetRow] {
-        var rng = SplitMix64(seed: UInt64(bitPattern: Int64(page &+ 1)) &* 0x9E37_79B9_7F4A_7C15)
+    /// Layout is a pure function of (page, lap), so the 60 fps redraw never
+    /// reshuffles a sheet mid-flight — but every time a sheet comes back
+    /// around, `lap` has advanced and it is laid out afresh with different
+    /// words, rows, and inks.
+    static func layout(page: Int, lap: Int, keywords: [String]) -> [SheetRow] {
+        var rng = SplitMix64(
+            seed: UInt64(bitPattern: Int64(page &+ 1) &* 0x9E37_79B9 &+ Int64(lap &* 7919))
+        )
         let rowCount = 10
 
-        // Two highlighted rows per sheet, spaced apart down the page.
+        // One to three highlighted rows, at varying positions down the page.
         var marked: Set<Int> = []
         if !keywords.isEmpty {
-            marked.insert(1 + Int(rng.next() % 3))          // rows 1–3
-            marked.insert(6 + Int(rng.next() % 3))          // rows 6–8
+            let count = 2 + Int(rng.next() % 2)
+            while marked.count < count {
+                marked.insert(1 + Int(rng.next() % UInt64(rowCount - 2)))
+            }
         }
 
-        var wordCursor = page * 2
+        // Start each lap at a different point in the keyword list, so a given
+        // sheet doesn't always draw the same words.
+        var cursor = Int(rng.next() % UInt64(max(keywords.count, 1)))
+
         return (0..<rowCount).map { i in
             if marked.contains(i), !keywords.isEmpty {
-                let word = keywords[wordCursor % keywords.count]
-                wordCursor += 1
-                return .keyword(word, 0.18 + CGFloat(rng.unit()) * 0.28)
+                let word = keywords[cursor % keywords.count]
+                cursor += 1
+                let ink = Highlighter.inks[Int(rng.next() % UInt64(Highlighter.inks.count))]
+                let tilt = (rng.unit() - 0.5) * 1.6      // ±0.8°
+                return .keyword(word, 0.18 + CGFloat(rng.unit()) * 0.28, ink, tilt)
             }
             return .rule(0.48 + CGFloat(rng.unit()) * 0.47)
         }

@@ -76,10 +76,10 @@ STUDY_TYPE_WEIGHTS: dict[StudyType, float] = {
 }
 
 # Component weights — must sum to 1.0 (asserted below).
-W_STUDY = 0.45
-W_IMPACT = 0.25
+W_STUDY = 0.35
+W_IMPACT = 0.20
 W_RECENCY = 0.10
-W_MATCH = 0.20
+W_MATCH = 0.35
 assert abs(W_STUDY + W_IMPACT + W_RECENCY + W_MATCH - 1.0) < 1e-9
 
 # Preprints are flagged and down-weighted, never excluded.

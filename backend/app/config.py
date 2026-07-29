@@ -62,5 +62,20 @@ class Settings:
     results_top_n: int = int(os.getenv("SOURCED_TOP_N", "8"))
     min_results_threshold: int = 2  # below this → no-results state (spec)
 
+    # Quality floor. `results_top_n` is a ceiling, not a quota: a result has to
+    # earn its slot on both counts or it is dropped, so a thin question returns
+    # three papers instead of three papers plus five that merely ranked 4th-8th.
+    # Topical match is the stricter gate of the two — overall score tracks study
+    # design and citations, which a well-credentialed but off-topic paper wins.
+    min_result_score: float = float(os.getenv("SOURCED_MIN_SCORE", "0.35"))
+    min_topical_match: float = float(os.getenv("SOURCED_MIN_MATCH", "0.5"))
+    # Results must also stay within this fraction of the best result's score.
+    # This is the gate that actually varies the count: absolute thresholds are
+    # unreliable because plenty of records arrive with no abstract, so topical
+    # overlap is computed from the title alone and lands low across the board.
+    # A relative cutoff asks the question that matters instead — is this in the
+    # same class as the best thing we found, or is it filler?
+    relative_score_floor: float = float(os.getenv("SOURCED_REL_FLOOR", "0.72"))
+
 
 settings = Settings()
