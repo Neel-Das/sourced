@@ -78,7 +78,7 @@ private struct RerunContainer: View {
         Group {
             switch vm.state {
             case .idle, .loading:
-                LoadingView(message: "Running this search again")
+                SearchingView(query: query, message: "Running this search again")
             case .results(let response):
                 ResultsList(response: response)
             case .noResults(let response):

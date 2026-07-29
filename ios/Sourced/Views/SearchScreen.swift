@@ -12,7 +12,7 @@ struct SearchScreen: View {
                 case .idle:
                     idleView
                 case .loading:
-                    LoadingView(message: "Searching peer-reviewed research")
+                    SearchingView(query: vm.query)
                 case .results(let response):
                     ResultsList(response: response)
                 case .noResults(let response):

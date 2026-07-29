@@ -23,6 +23,16 @@ enum Theme {
     static let rule = Color(uiColor: .separator)
     /// Page background.
     static let paper = Color(uiColor: .systemBackground)
+
+    /// A sheet lying *on* the page. Identical to `paper` in light mode; in dark
+    /// mode it lifts slightly, because a black sheet on a black background has
+    /// nothing but its hairline to distinguish it (and drop shadows don't read
+    /// against black either).
+    static let sheet = Color(uiColor: UIColor { trait in
+        trait.userInterfaceStyle == .dark
+            ? UIColor(white: 0.13, alpha: 1)
+            : .systemBackground
+    })
     /// The single accent, used only for tappable links. A desaturated slate
     /// rather than system blue — it reads as "link" without competing with
     /// the text it sits beside.
