@@ -1,4 +1,20 @@
 import SwiftUI
+import UIKit
+
+/// The soft tick as each sheet turns past. Deliberately faint — this fires
+/// several times a second for as long as the search runs, so anything with
+/// real weight to it would become irritating fast.
+private enum RiffleFeedback {
+    private static let generator = UIImpactFeedbackGenerator(style: .soft)
+
+    static func prepare() { generator.prepare() }
+
+    static func tick() {
+        generator.impactOccurred(intensity: 0.32)
+        // Keeps the Taptic Engine warm so the next tick isn't late.
+        generator.prepare()
+    }
+}
 
 /// Loading state for a search: a riffle of paper sheets sweeping past, each
 /// one surfacing the query's own keywords highlighted as it turns through
@@ -15,9 +31,12 @@ struct SearchingView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// A full pass of the carousel. Slow enough to read a keyword.
-    private let cycle: Double = 6.4
+    /// A full pass of the carousel — brisk, like thumbing a stack.
+    private let cycle: Double = 3.2
     private let sheetCount = 5
+
+    /// Seconds between one sheet reaching centre and the next. Drives haptics.
+    private var beat: Double { cycle / Double(sheetCount) }
 
     private var keywords: [String] { SearchingView.keywords(from: query) }
 
@@ -36,8 +55,9 @@ struct SearchingView: View {
     private var carousel: some View {
         GeometryReader { geo in
             // Kept well inside the bounds so outgoing sheets dissolve in open
-            // space rather than being sliced by the screen edge.
-            let travel = min(geo.size.width * 0.40, 158)
+            // space rather than being sliced by the screen edge. Tight, so the
+            // stack reads as held close rather than spread across the screen.
+            let travel = min(geo.size.width * 0.34, 132)
 
             ZStack {
                 if reduceMotion {
@@ -61,12 +81,20 @@ struct SearchingView: View {
                                     .modifier(CarouselSlot(phase: phase, travel: travel))
                             }
                         }
+                        // A sheet is dead centre whenever (t - cycle/2) lands on
+                        // a multiple of `beat`, so flooring that quotient ticks
+                        // over exactly on each crossing. onChange fires outside
+                        // the view update, which mutating state here would not.
+                        .onChange(of: Int(floor((t - cycle / 2) / beat))) { _, _ in
+                            RiffleFeedback.tick()
+                        }
                     }
+                    .onAppear { RiffleFeedback.prepare() }
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
-        .frame(height: 236)
+        .frame(height: 330)
     }
 
     /// 0 at the edges, 1 dead centre — drives the highlight sweep.
@@ -132,10 +160,12 @@ private struct CarouselSlot: ViewModifier {
         let d = abs(signed) * 2                   // 0 centre → 1 edge
 
         content
-            .scaleEffect(1 - 0.28 * d)
-            .rotation3DEffect(.degrees(signed * 58),
+            .scaleEffect(1 - 0.30 * d)
+            // Deeper perspective reads as a closer camera — the sheets turn
+            // away from you rather than sliding flat past.
+            .rotation3DEffect(.degrees(signed * 64),
                               axis: (x: 0, y: 1, z: 0),
-                              perspective: 0.5)
+                              perspective: 0.78)
             // A shallow arc, so the stack reads as riffled rather than sliding.
             .offset(x: signed * 2 * travel, y: d * 12)
             // Falls away steeply: a sheet is essentially gone well before it
@@ -158,25 +188,25 @@ private struct PaperSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // Title block: two heavier rules standing in for a paper title.
-            RuleBar(widthFraction: 0.88, height: 5, tone: 0.45)
-            RuleBar(widthFraction: 0.62, height: 5, tone: 0.45)
-                .padding(.top, 5)
+            RuleBar(widthFraction: 0.88, height: 7, tone: 0.45)
+            RuleBar(widthFraction: 0.62, height: 7, tone: 0.45)
+                .padding(.top, 7)
 
             Rectangle()
                 .fill(Theme.rule)
                 .frame(height: 0.5)
-                .padding(.top, 11)
-                .padding(.bottom, 11)
+                .padding(.top, 15)
+                .padding(.bottom, 15)
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 13) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                     switch row {
                     case .rule(let w):
-                        RuleBar(widthFraction: w, height: 3.5, tone: 0.22)
+                        RuleBar(widthFraction: w, height: 5, tone: 0.22)
                     case .keyword(let word, let trailing):
-                        HStack(spacing: 5) {
+                        HStack(spacing: 7) {
                             KeywordMark(word: word, focus: focus)
-                            RuleBar(widthFraction: trailing, height: 3.5, tone: 0.22)
+                            RuleBar(widthFraction: trailing, height: 5, tone: 0.22)
                         }
                     }
                 }
@@ -184,8 +214,8 @@ private struct PaperSheet: View {
 
             Spacer(minLength: 0)
         }
-        .padding(14)
-        .frame(width: 166, height: 222, alignment: .topLeading)
+        .padding(19)
+        .frame(width: 234, height: 312, alignment: .topLeading)
         .background(Theme.sheet)
         .overlay(Rectangle().stroke(Theme.rule, lineWidth: Theme.hairline))
         // Just enough lift to separate overlapping sheets; no gradient.
@@ -219,11 +249,11 @@ private struct KeywordMark: View {
 
     var body: some View {
         Text(word)
-            .font(.system(size: 9, weight: .medium, design: .serif))
+            .font(.system(size: 12, weight: .medium, design: .serif))
             .foregroundStyle(Theme.ink.opacity(0.35 + 0.65 * focus))
             .lineLimit(1)
-            .padding(.horizontal, 3)
-            .padding(.vertical, 1.5)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 2)
             .background(alignment: .leading) {
                 RoundedRectangle(cornerRadius: 1.5)
                     .fill(Theme.link.opacity(0.20))
@@ -244,13 +274,13 @@ private enum SheetRow {
     /// reshuffles a sheet mid-flight.
     static func layout(page: Int, keywords: [String]) -> [SheetRow] {
         var rng = SplitMix64(seed: UInt64(bitPattern: Int64(page &+ 1)) &* 0x9E37_79B9_7F4A_7C15)
-        let rowCount = 7
+        let rowCount = 10
 
-        // Two highlighted rows per sheet, never adjacent to the first line.
+        // Two highlighted rows per sheet, spaced apart down the page.
         var marked: Set<Int> = []
         if !keywords.isEmpty {
-            marked.insert(1 + Int(rng.next() % 2))          // row 1 or 2
-            marked.insert(4 + Int(rng.next() % 2))          // row 4 or 5
+            marked.insert(1 + Int(rng.next() % 3))          // rows 1–3
+            marked.insert(6 + Int(rng.next() % 3))          // rows 6–8
         }
 
         var wordCursor = page * 2
