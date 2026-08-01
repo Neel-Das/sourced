@@ -95,16 +95,40 @@ def test_summarize_flow_over_cached_papers():
     body = r.json()
     assert body["status"] == "ok"
     assert body["claims"]
-    # Every claim is grounded in at least one cited paper.
+    # Every claim is grounded in at least one cited paper and carries a
+    # significance tag.
     n = len(body["cited_papers"])
+    valid_sig = {"significant", "not_significant", "mixed", "not_reported"}
     for c in body["claims"]:
         assert c["citation_indexes"]
         assert all(1 <= i <= n for i in c["citation_indexes"])
+        assert c["significance"] in valid_sig
 
 
-def test_summarize_refuses_with_too_few_papers():
+def test_summarize_synthesizes_from_a_single_paper():
+    # One paper is still a synthesis — the summary must not refuse just because
+    # the set is small.
     search = client.get("/search", params={"q": "does creatine affect kidney function"}).json()
     one_id = [search["papers"][0]["id"]]
     r = client.post("/summarize", json={"query": "creatine kidneys", "paper_ids": one_id})
     assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "ok"
+    assert body["claims"]
+
+
+def test_summarize_refuses_only_with_no_papers():
+    # IDs that resolve to nothing (e.g. an expired cache) are the only
+    # insufficient case now — an empty list is rejected by the request schema.
+    r = client.post("/summarize",
+                    json={"query": "creatine kidneys", "paper_ids": ["nope:does-not-exist"]})
+    assert r.status_code == 200
     assert r.json()["status"] == "insufficient_evidence"
+
+
+def test_significance_flags_hedged_null_result():
+    from app.llm import _infer_significance
+    # Hopeful wording over a null result reads as not_significant, not an effect.
+    assert _infer_significance("Creatine may improve renal markers") == "not_significant"
+    assert _infer_significance("No significant difference in eGFR (p=0.34)") == "not_significant"
+    assert _infer_significance("Significant reduction in fatigue (p<0.01)") == "significant"

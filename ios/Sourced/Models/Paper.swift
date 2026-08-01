@@ -113,14 +113,44 @@ struct SearchResponse: Codable {
     var isNoResults: Bool { status == "no_results" }
 }
 
+/// Statistical standing of a claim's underlying finding. Drives a loud marker
+/// on the claim so a hedged "may improve X" over a null result can't read as an
+/// established effect.
+enum Significance: String, Codable {
+    case significant, notSignificant = "not_significant"
+    case mixed, notReported = "not_reported"
+
+    /// nil = don't badge it (an established effect is the unmarked default;
+    /// only the caveats worth flagging get a visible tag).
+    var label: String? {
+        switch self {
+        case .significant: return nil
+        case .notSignificant: return "NOT STATISTICALLY SIGNIFICANT"
+        case .mixed: return "MIXED SIGNIFICANCE"
+        case .notReported: return "SIGNIFICANCE NOT REPORTED"
+        }
+    }
+}
+
 struct SummaryClaim: Codable, Hashable, Identifiable {
     let text: String
     var citationIndexes: [Int] = []
+    var significance: Significance = .notReported
     var id: String { text }
 
     enum CodingKeys: String, CodingKey {
-        case text
+        case text, significance
         case citationIndexes = "citation_indexes"
+    }
+
+    // Unknown/missing significance decodes to notReported rather than failing
+    // the whole response.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        text = try c.decode(String.self, forKey: .text)
+        citationIndexes = try c.decodeIfPresent([Int].self, forKey: .citationIndexes) ?? []
+        significance = (try? c.decodeIfPresent(Significance.self, forKey: .significance))
+            .flatMap { $0 } ?? .notReported
     }
 }
 

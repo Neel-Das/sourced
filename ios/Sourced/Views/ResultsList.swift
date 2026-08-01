@@ -41,6 +41,15 @@ struct ResultsList: View {
                 SummaryView(query: response.query, papers: response.papers)
             }
         }
+        #if DEBUG
+        // Debug launch:  -SOURCED_LAUNCH_SUMMARY 1  opens the synthesis sheet
+        // straight away, so the summary screen can be verified headlessly.
+        .task {
+            if UserDefaults.standard.bool(forKey: "SOURCED_LAUNCH_SUMMARY") {
+                showSummary = true
+            }
+        }
+        #endif
     }
 
     private var header: some View {

@@ -62,6 +62,15 @@ class SummaryClaim(BaseModel):
     citation_indexes: list[int] = Field(
         default=[], description="1-based indexes into the cited paper list"
     )
+    # Statistical standing of the finding. The point of the product is that a
+    # hedged abstract ("X may improve Y") does not get laundered into an
+    # apparent effect — so whether the study actually reached significance is
+    # first-class data the client renders as a visible marker, not buried prose.
+    #   significant     — reached the study's own significance bar
+    #   not_significant — explicitly did NOT reach it (null / n.s. result)
+    #   mixed           — significant on some outcomes, not on others
+    #   not_reported    — abstract states no test result to judge by
+    significance: str = "not_reported"
 
 
 class SummaryResponse(BaseModel):

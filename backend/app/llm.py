@@ -32,6 +32,19 @@ log = logging.getLogger("sourced.llm")
 _MAX_CLAIMS = 12
 _MAX_CAVEATS = 8
 
+_SIGNIFICANCE_VALUES = {"significant", "not_significant", "mixed", "not_reported"}
+
+# Phrases that mark a null / non-significant result even when the surrounding
+# sentence is hopeful. Used only by the offline mock summary; the live path
+# asks the model to judge significance directly.
+_NULL_MARKERS = (
+    "no significant", "not significant", "non-significant", "nonsignificant",
+    "no statistically significant", "did not reach significance",
+    "no difference", "no effect", "failed to", "p > 0.05", "p>0.05",
+    "p = 0.0", "ns)", "not associated",
+)
+_HEDGE_MARKERS = ("may ", "might ", "could ", "suggests", "potential", "trend")
+
 
 class SummaryUnavailable(Exception):
     pass
@@ -147,8 +160,23 @@ _SUMMARY_SCHEMA = {
                         "type": "array", "items": {"type": "integer"},
                         "description": "1-based indexes of the papers supporting this claim",
                     },
+                    "significance": {
+                        "type": "string",
+                        "enum": ["significant", "not_significant",
+                                 "mixed", "not_reported"],
+                        "description": (
+                            "Statistical standing of THIS finding in the cited "
+                            "study. 'significant' = reached the study's own "
+                            "threshold (e.g. p<0.05, CI excludes null). "
+                            "'not_significant' = explicitly did not (n.s., "
+                            "p>0.05, CI crosses null, 'no significant "
+                            "difference', 'may' with a null result). 'mixed' = "
+                            "significant for some outcomes only. 'not_reported' "
+                            "= the abstract gives no test result to judge by."
+                        ),
+                    },
                 },
-                "required": ["text", "citation_indexes"],
+                "required": ["text", "citation_indexes", "significance"],
                 "additionalProperties": False,
             },
         },
@@ -172,11 +200,23 @@ _SUMMARY_SYSTEM = (
     "its own claim citing both sides; never average into false agreement.\n"
     "4. Only use what is in the provided abstracts. No outside knowledge, no "
     "extrapolation beyond what the studies measured.\n"
-    "5. Note limitations (small samples, animal models, short duration) in "
+    "5. Set each claim's `significance`. This is the most important field. A "
+    "study that did NOT reach statistical significance must be marked "
+    "'not_significant' EVEN IF its abstract uses hopeful language like 'may', "
+    "'could', 'suggests', 'trend toward', or 'potential'. Hedged wording over "
+    "a null or non-significant result is 'not_significant', never "
+    "'significant'. When in doubt between significant and not, choose "
+    "not_significant.\n"
+    "6. State the statistical result inside the claim text when the abstract "
+    "gives one — e.g. 'no significant difference (p=0.34)' or 'significant "
+    "reduction (p<0.01)'. Do not describe a non-significant result as if it "
+    "were an effect.\n"
+    "7. Note limitations (small samples, animal models, short duration) in "
     "caveats.\n"
-    "6. If the papers genuinely can't answer the question, set "
-    "sufficient_evidence to false and return no claims.\n"
-    "7. Be brief. At most 5 claims, one sentence each, and at most 3 caveats. "
+    "8. Always produce at least one claim if any paper is relevant to the "
+    "question. Only set sufficient_evidence false when NO provided paper "
+    "addresses the question at all.\n"
+    "9. Be brief. At most 5 claims, one sentence each, and at most 3 caveats. "
     "Do not restate the question or pad with background."
 )
 
@@ -273,8 +313,21 @@ def _validate_summary(data: dict, paper_count: int
             log.warning("dropped uncited or out-of-range claim: %.80s", text)
             continue
 
+        sig = str(c.get("significance", "")).strip().lower()
+        if sig not in _SIGNIFICANCE_VALUES:
+            sig = "not_reported"
+        # Deterministic backstop over the model's own tag. Significance is the
+        # field that matters most and the field a small model most often gets
+        # backwards — in testing it marked "does not significantly alter serum
+        # creatinine" as `significant`. If the claim text itself states a null
+        # result, that is authoritative: it cannot be a significant effect.
+        if sig != "not_significant" and _reads_as_null(text):
+            log.info("significance downgraded to not_significant: %.80s", text)
+            sig = "not_significant"
+
         seen.add(text.lower())
-        claims.append(SummaryClaim(text=text, citation_indexes=idxs))
+        claims.append(SummaryClaim(text=text, citation_indexes=idxs,
+                                   significance=sig))
         if len(claims) >= _MAX_CLAIMS:
             break
 
@@ -283,16 +336,45 @@ def _validate_summary(data: dict, paper_count: int
         if str(c).strip()
     ][:_MAX_CAVEATS]
 
-    # Claims outrank the model's own verdict. `sufficient_evidence` is a soft
-    # judgement, and small models set it pessimistically — in testing a 4B
-    # returned four substantive, correctly-cited findings and still flagged the
-    # set insufficient, which discarded all four. Grounding is verified
-    # mechanically above, so surviving claims are the stronger signal; the flag
-    # only decides when too few survive to stand on their own.
-    sufficient = len(claims) >= settings.min_results_threshold or (
-        bool(claims) and bool(data.get("sufficient_evidence"))
-    )
+    # Any grounded claim is a synthesis worth showing. Grounding is verified
+    # mechanically above, so the model's soft `sufficient_evidence` verdict no
+    # longer gates the result — a single validated, cited claim (even a
+    # not_significant one) beats an "insufficient evidence" wall. Only a set
+    # with zero surviving claims is insufficient.
+    sufficient = bool(claims)
     return sufficient, claims, bool(data.get("conflicts_noted")), caveats
+
+
+def _reads_as_null(text: str) -> bool:
+    """True if the claim text itself asserts a non-significant / null result.
+
+    Narrower than `_infer_significance`: this only fires on explicit null
+    phrasing ("no significant", "does not significantly", "no difference"),
+    not on hedge words — because it *overrides* the model, and a hedge alone
+    ("may improve") is the model's call to make, whereas a literal
+    "no significant difference" is not.
+    """
+    low = text.lower()
+    return any(m in low for m in _NULL_MARKERS) or "not significantly" in low \
+        or "does not significant" in low
+
+
+def _infer_significance(text: str) -> str:
+    """Heuristic significance tag for the offline mock path.
+
+    A crude keyword pass — the live path has the model decide. Kept so the tag
+    exercised in tests reflects the abstract rather than a hardcoded constant,
+    and so a null-result fixture actually shows as not_significant.
+    """
+    low = text.lower()
+    if any(m in low for m in _NULL_MARKERS):
+        return "not_significant"
+    if any(m in low for m in _HEDGE_MARKERS):
+        # Hopeful wording with no significance claim reads as unproven.
+        return "not_significant"
+    if "significant" in low or "p < 0.05" in low or "p<0.05" in low:
+        return "significant"
+    return "not_reported"
 
 
 def _mock_summary(papers: list[Paper]) -> tuple[bool, list[SummaryClaim], bool, list[str]]:
@@ -302,7 +384,11 @@ def _mock_summary(papers: list[Paper]) -> tuple[bool, list[SummaryClaim], bool, 
     for i, p in enumerate(papers, start=1):
         seed = p.tldr or (p.abstract or "").split(". ")[0]
         if seed:
-            claims.append(SummaryClaim(text=f"{seed.rstrip('.')}.", citation_indexes=[i]))
+            claims.append(SummaryClaim(
+                text=f"{seed.rstrip('.')}.",
+                citation_indexes=[i],
+                significance=_infer_significance(seed),
+            ))
     return bool(claims), claims, False, ["Mock-mode summary: generated without an LLM."]
 
 

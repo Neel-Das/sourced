@@ -114,6 +114,11 @@ private struct ClaimRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            if let label = claim.significance.label {
+                SignificanceTag(label: label,
+                                strong: claim.significance == .notSignificant)
+            }
+
             Text(claim.text)
                 .font(Theme.serifBody(16))
                 .foregroundStyle(Theme.ink)
@@ -144,6 +149,33 @@ private struct ClaimRow: View {
     private func paper(for index: Int) -> Paper? {
         let i = index - 1
         return citedPapers.indices.contains(i) ? citedPapers[i] : nil
+    }
+}
+
+/// The one loud element in the summary. A claim over a non-significant result
+/// gets an inverted (filled) tag so it can't be skimmed past as an effect;
+/// weaker qualifiers (mixed / not reported) get a quieter outline. Contrast,
+/// not colour, carries the emphasis — consistent with the rest of the app.
+private struct SignificanceTag: View {
+    let label: String
+    let strong: Bool
+
+    var body: some View {
+        Text(label)
+            .font(Theme.label)
+            .tracking(0.8)
+            .foregroundStyle(strong ? Theme.paper : Theme.muted)
+            .padding(.horizontal, strong ? 7 : 6)
+            .padding(.vertical, strong ? 4 : 3)
+            .background {
+                if strong {
+                    RoundedRectangle(cornerRadius: 3).fill(Theme.ink)
+                } else {
+                    RoundedRectangle(cornerRadius: 3)
+                        .stroke(Theme.rule, lineWidth: Theme.hairline)
+                }
+            }
+            .accessibilityLabel(label.capitalized)
     }
 }
 

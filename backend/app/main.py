@@ -90,13 +90,14 @@ async def search(q: str = Query(min_length=3, max_length=300)) -> SearchResponse
 @app.post("/summarize", response_model=SummaryResponse)
 async def summarize_endpoint(req: SummaryRequest) -> SummaryResponse:
     papers = pipeline.get_cached_papers(req.paper_ids)
-    if len(papers) < settings.min_results_threshold:
-        # Spec: never generate a summary from fewer than 2 peer-reviewed papers.
+    if not papers:
+        # Synthesize whenever there is at least one paper; only a truly empty
+        # set (e.g. an expired cache) has nothing to work with.
         return SummaryResponse(
             status="insufficient_evidence",
             query=req.query,
-            message=("Not enough peer-reviewed evidence to summarize. "
-                     "Re-run the search or open the papers directly."),
+            message=("No papers to summarize — the results may have expired. "
+                     "Re-run the search."),
         )
     try:
         sufficient, claims, conflicts, caveats = await summarize(req.query, papers)
