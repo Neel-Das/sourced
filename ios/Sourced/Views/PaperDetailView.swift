@@ -25,7 +25,7 @@ struct PaperDetailView: View {
                     .padding(.bottom, 12)
 
                 HStack(spacing: 14) {
-                    StudyTypeBadge(studyType: paper.studyType, isPreprint: paper.isPreprint)
+                    StudyTypeBadge(studyType: paper.studyType, isPreprint: paper.isPreprint, colorTier: paper.qualityTier)
                     if let count = paper.citationCount {
                         Text("\(count) CITATION\(count == 1 ? "" : "S")")
                             .font(Theme.label)

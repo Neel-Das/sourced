@@ -85,6 +85,18 @@ struct Paper: Codable, Identifiable, Hashable {
     var journalYear: String {
         [journal, year.map(String.init)].compactMap { $0 }.joined(separator: " · ")
     }
+
+    /// Overall research quality per our ranking (the blended score), bucketed
+    /// for the colour spine. Distinct from study-design tier: a heavily-cited,
+    /// on-topic paper whose design the classifier couldn't label still ranks —
+    /// and reads — as high quality, instead of defaulting to grey.
+    var qualityTier: StudyType.Tier {
+        switch score {
+        case 0.65...: return .strong
+        case 0.52..<0.65: return .moderate
+        default: return .weak
+        }
+    }
 }
 
 struct Suggestion: Codable, Hashable, Identifiable {

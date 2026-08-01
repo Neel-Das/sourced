@@ -80,17 +80,26 @@ struct ResultsList: View {
     }
 }
 
-/// One entry: a hanging index number beside a serif title and its metadata.
+/// One entry: a colour-coded quality spine and a hanging index beside a serif
+/// title and its metadata. The spine's colour is the research-quality tier, so
+/// the list reads as a quality gradient top to bottom.
 struct PaperRow: View {
     let paper: Paper
     let index: Int
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: 11) {
+            // Quality spine — coloured by overall ranking score, stretched to
+            // the row height via maxHeight.
+            RoundedRectangle(cornerRadius: 1.5)
+                .fill(Theme.quality(paper.qualityTier))
+                .frame(width: 3)
+                .frame(maxHeight: .infinity)
+
             Text("\(index)")
                 .font(.system(size: 12, design: .serif))
                 .foregroundStyle(Theme.faint)
-                .frame(width: 16, alignment: .trailing)
+                .frame(width: 14, alignment: .trailing)
                 .padding(.top, 3)
 
             VStack(alignment: .leading, spacing: Theme.rowSpacing) {
@@ -107,7 +116,7 @@ struct PaperRow: View {
                     .lineLimit(2)
 
                 HStack(spacing: 10) {
-                    StudyTypeBadge(studyType: paper.studyType, isPreprint: paper.isPreprint)
+                    StudyTypeBadge(studyType: paper.studyType, isPreprint: paper.isPreprint, colorTier: paper.qualityTier)
                     if paper.openAccess {
                         Text("OPEN ACCESS")
                             .font(Theme.label)

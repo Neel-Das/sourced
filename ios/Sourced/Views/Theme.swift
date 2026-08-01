@@ -42,6 +42,28 @@ enum Theme {
             : UIColor(red: 0.24, green: 0.31, blue: 0.44, alpha: 1)
     })
 
+    /// Research-quality colour, keyed to the evidence tier (the same tier the
+    /// shape mark encodes, so colour is redundant not sole — colourblind-safe).
+    /// Muted, not traffic-light: a calm green / ochre / slate that reads as a
+    /// quality gradient without shouting. Distinct values per appearance so it
+    /// holds contrast on both paper and dark.
+    static func quality(_ tier: StudyType.Tier) -> Color {
+        Color(uiColor: UIColor { t in
+            let dark = t.userInterfaceStyle == .dark
+            switch tier {
+            case .strong:
+                return dark ? UIColor(red: 0.40, green: 0.75, blue: 0.56, alpha: 1)
+                            : UIColor(red: 0.15, green: 0.50, blue: 0.35, alpha: 1)
+            case .moderate:
+                return dark ? UIColor(red: 0.86, green: 0.69, blue: 0.36, alpha: 1)
+                            : UIColor(red: 0.68, green: 0.50, blue: 0.13, alpha: 1)
+            case .weak:
+                return dark ? UIColor(red: 0.56, green: 0.58, blue: 0.62, alpha: 1)
+                            : UIColor(red: 0.53, green: 0.55, blue: 0.58, alpha: 1)
+            }
+        })
+    }
+
     // MARK: Type scale
 
     /// Journal-style headline for paper and screen titles.

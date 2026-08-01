@@ -9,42 +9,52 @@ import SwiftUI
 struct StudyTypeBadge: View {
     let studyType: StudyType
     var isPreprint: Bool = false
+    /// Colour tier — the paper's overall ranking quality. Kept separate from
+    /// design so there is ONE colour meaning across the row (quality); the
+    /// mark's *shape* carries study design.
+    var colorTier: StudyType.Tier
 
-    private var tier: StudyType.Tier {
+    /// Study-design tier drives the mark's shape (filled/half/hollow).
+    private var designTier: StudyType.Tier {
         isPreprint ? .weak : studyType.tier
     }
 
     var body: some View {
         HStack(spacing: 5) {
-            EvidenceMark(tier: tier)
+            EvidenceMark(shape: designTier, color: colorTier)
             Text((isPreprint ? "Preprint" : studyType.label).uppercased())
                 .font(Theme.label)
                 .tracking(0.8)
+                .foregroundStyle(Theme.quality(colorTier))
         }
-        .foregroundStyle(Theme.muted)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(
-            "\(isPreprint ? "Preprint" : studyType.label), \(tier.accessibilityDescription)"
+            "\(isPreprint ? "Preprint" : studyType.label), \(designTier.accessibilityDescription)"
         )
     }
 }
 
-/// Small circular tier mark: filled, half-filled, or hollow.
+/// Circular mark: *shape* is the study-design tier (filled = meta-analysis /
+/// systematic review / RCT, half = observational, hollow = weak design), and
+/// *colour* is the paper's overall ranking quality. Shape survives if colour
+/// is lost, so the design signal is never colour-only.
 struct EvidenceMark: View {
-    let tier: StudyType.Tier
+    let shape: StudyType.Tier
+    let color: StudyType.Tier
     var size: CGFloat = 7
+
+    private var tint: Color { Theme.quality(color) }
 
     var body: some View {
         ZStack {
             Circle()
-                .stroke(Theme.muted, lineWidth: Theme.hairline)
-            switch tier {
+                .stroke(tint, lineWidth: 1)
+            switch shape {
             case .strong:
-                Circle().fill(Theme.muted)
+                Circle().fill(tint)
             case .moderate:
-                // Half-filled: the dot masked to its leading half.
                 Circle()
-                    .fill(Theme.muted)
+                    .fill(tint)
                     .mask(alignment: .leading) {
                         Rectangle().frame(width: size / 2)
                     }

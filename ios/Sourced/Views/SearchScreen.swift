@@ -27,7 +27,11 @@ struct SearchScreen: View {
                 }
             }
             .background(Theme.paper)
-            .navigationTitle("Sourced")
+            // No app-name chrome — the search field is the whole interface.
+            // Empty inline title keeps the bar compact and reclaims the space
+            // the large "Sourced" title used to take.
+            .navigationTitle("")
+            .navigationBarTitleDisplayMode(.inline)
             // Pinned rather than the default collapsing placement: typing your
             // own question is the whole app, so the field must never be a
             // scroll-to-reveal affordance.
