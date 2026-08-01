@@ -134,8 +134,21 @@ async def _ollama(system: str, user: str, schema: dict, max_tokens: int) -> dict
 
 async def _openai_compatible(system: str, user: str, schema: dict,
                              max_tokens: int) -> dict:
+    # The schema goes in the prompt, not just the response_format. Native
+    # json_schema support is uneven across the free tiers (Groq's
+    # llama-3.3-70b rejects it), and generic json_object mode only guarantees
+    # *valid* JSON, not the right keys — a model left to itself returns
+    # "search_queries" where the code reads "queries". Stating the schema in
+    # the prompt fixes the key names on every endpoint, and the literal word
+    # "json" it contains also satisfies Groq's json_object requirement that the
+    # prompt mention JSON.
+    schema_instruction = (
+        "\n\nRespond with a single JSON object, and nothing else — no prose, "
+        "no markdown fences. It must match this JSON schema exactly, using "
+        "these exact keys:\n" + json.dumps(schema)
+    )
     messages = [
-        {"role": "system", "content": system},
+        {"role": "system", "content": system + schema_instruction},
         {"role": "user", "content": user},
     ]
     base = {
@@ -148,9 +161,10 @@ async def _openai_compatible(system: str, user: str, schema: dict,
     if settings.llm_api_key:
         headers["Authorization"] = f"Bearer {settings.llm_api_key}"
 
-    # Strict schema support is uneven across the free tiers, so degrade in
-    # steps: schema → generic JSON mode → plain text. `_parse` plus the
-    # caller's validation cover whatever the endpoint actually honours.
+    # Degrade in steps: native strict schema → generic JSON mode → plain text.
+    # The schema is already in the prompt, so even the plain variant produces
+    # correctly-keyed JSON; `_parse` plus the caller's validation cover the
+    # rest.
     variants = [
         {**base, "response_format": {
             "type": "json_schema",
