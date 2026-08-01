@@ -31,6 +31,35 @@ def _load_dotenv() -> None:
 _load_dotenv()
 
 
+_MODEL_DEFAULTS = {
+    "ollama": "qwen3:4b",
+    "openai": "llama-3.3-70b-versatile",   # Groq's default workhorse
+    "anthropic": os.getenv("SOURCED_ANTHROPIC_MODEL", "claude-opus-5"),
+}
+_BASE_URL_DEFAULTS = {
+    "ollama": "http://localhost:11434",
+    # openai / anthropic have no universal host; openai must set one.
+}
+
+
+def _provider_model() -> str:
+    explicit = os.getenv("SOURCED_LLM_MODEL")
+    if explicit:
+        return explicit
+    provider = os.getenv("SOURCED_LLM_PROVIDER", "ollama")
+    return _MODEL_DEFAULTS.get(provider, "qwen3:4b")
+
+
+def _provider_base_url() -> str:
+    explicit = os.getenv("SOURCED_LLM_BASE_URL")
+    provider = os.getenv("SOURCED_LLM_PROVIDER", "ollama")
+    # For a hosted provider the URL from .env is authoritative; for ollama the
+    # local default is, so a stale hosted URL left in .env can't misroute it.
+    if provider == "ollama":
+        return _BASE_URL_DEFAULTS["ollama"].rstrip("/")
+    return (explicit or "").rstrip("/")
+
+
 class Settings:
     # Which backend answers the two LLM calls (query reformulation and the
     # citation-grounded summary). Both are extraction-shaped tasks against a
@@ -40,13 +69,14 @@ class Settings:
     #   openai    — any OpenAI-compatible endpoint; set base URL + key
     #   anthropic — the hosted path, when summary quality is worth the spend
     llm_provider: str = os.getenv("SOURCED_LLM_PROVIDER", "ollama")
-    # 4B over 8B: measured on an M1, the 8B generates at ~6 tok/s against the
-    # 4B's ~14, and this is schema-constrained extraction rather than
-    # open-ended writing. Grounding is enforced by validation downstream, not
-    # by model size. Set SOURCED_LLM_MODEL=qwen3:8b to trade speed for depth.
-    llm_model: str = os.getenv("SOURCED_LLM_MODEL", "qwen3:4b")
-    llm_base_url: str = os.getenv("SOURCED_LLM_BASE_URL",
-                                  "http://localhost:11434").rstrip("/")
+    # Model and base URL resolve per provider, so switching provider is one
+    # line — you don't also have to swap the model string from a Groq name to
+    # an Ollama tag and back. SOURCED_LLM_MODEL / SOURCED_LLM_BASE_URL still
+    # override when set. Ollama: 4B over 8B measured ~14 vs ~6 tok/s on an M1,
+    # and this is schema-constrained extraction, so speed wins; grounding is
+    # enforced by validation downstream, not model size.
+    llm_model: str = _provider_model()
+    llm_base_url: str = _provider_base_url()
     llm_api_key: str | None = os.getenv("SOURCED_LLM_API_KEY")
 
     # Sized to the real prompt (~1.5–4k tokens once abstracts are trimmed).
