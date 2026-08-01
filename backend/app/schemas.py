@@ -5,11 +5,30 @@ These mirror the Swift `Codable` models in the iOS app — keep the two in sync.
 
 from __future__ import annotations
 
+import html
+import re
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .ranking import StudyType
+
+# Sources hand back titles/abstracts with markup that must never reach the UI:
+# JATS/HTML tags (<i>, <sub>, <SUBTITLE>), sometimes HTML-entity-escaped first
+# (&lt;SUBTITLE&gt;), plus stray entities (&amp;, &#x2009;). A garbled title is
+# the most visible quality tell in the whole app, so clean it centrally.
+_TAG_RE = re.compile(r"<[^>]+>")
+_WS_RE = re.compile(r"\s+")
+
+
+def _clean_text(value: str) -> str:
+    # Unescape twice: the raw text may be entity-escaped markup
+    # ("&lt;i&gt;") that only becomes strippable tags after one pass.
+    text = html.unescape(html.unescape(value))
+    # Replace tags with a space, not nothing, so "A<sub>B" doesn't fuse into
+    # "AB"; the whitespace collapse then tidies any doubles.
+    text = _TAG_RE.sub(" ", text)
+    return _WS_RE.sub(" ", text).strip()
 
 
 class Paper(BaseModel):
@@ -32,6 +51,13 @@ class Paper(BaseModel):
     score_components: dict[str, float] = {}
     ranking_explanations: list[str] = []
     relevance_blurb: Optional[str] = None
+
+    @field_validator("title", "abstract", "tldr")
+    @classmethod
+    def _strip_markup(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return v
+        return _clean_text(v)
 
 
 class Suggestion(BaseModel):

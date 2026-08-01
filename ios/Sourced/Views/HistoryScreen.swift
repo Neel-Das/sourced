@@ -33,7 +33,7 @@ struct HistoryScreen: View {
 
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(item.query)
-                                        .font(Theme.display(16, weight: .regular))
+                                        .displayTitle(16, weight: .regular)
                                         .foregroundStyle(Theme.ink)
                                         .fixedSize(horizontal: false, vertical: true)
                                     HStack(spacing: 5) {

@@ -12,11 +12,14 @@ struct ResultsList: View {
                 header
 
                 ForEach(Array(response.papers.enumerated()), id: \.element.id) { index, paper in
-                    NavigationLink(value: paper) {
-                        PaperRow(paper: paper, index: index + 1)
+                    VStack(spacing: 0) {
+                        NavigationLink(value: paper) {
+                            PaperRow(paper: paper, index: index + 1)
+                        }
+                        .buttonStyle(RowPressStyle())
+                        Rule()
                     }
-                    .buttonStyle(.plain)
-                    Rule()
+                    .staggeredAppear(index)
                 }
             }
             .padding(.bottom, 8)
@@ -26,15 +29,24 @@ struct ResultsList: View {
             PaperDetailView(paper: paper)
         }
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 0) {
-                Rule()
-                Button("Synthesize the evidence") { showSummary = true }
-                    .buttonStyle(QuietButtonStyle())
-                    .padding(.horizontal, Theme.margin)
-                    .padding(.top, 12)
-                    .padding(.bottom, 8)
-            }
-            .background(Theme.paper)
+            Button("Synthesize the evidence") { showSummary = true }
+                .buttonStyle(QuietButtonStyle())
+                .padding(.horizontal, Theme.margin)
+                .padding(.top, 14)
+                .padding(.bottom, 8)
+                // Solid backing so the button never collides with content
+                // scrolling under it, topped by a short fade that softens the
+                // edge instead of a hard 1px rule.
+                .background {
+                    Theme.paper.ignoresSafeArea(edges: .bottom)
+                }
+                .overlay(alignment: .top) {
+                    LinearGradient(colors: [Theme.paper.opacity(0), Theme.paper],
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: 20)
+                        .offset(y: -20)
+                        .allowsHitTesting(false)
+                }
         }
         .sheet(isPresented: $showSummary) {
             NavigationStack {
@@ -83,7 +95,7 @@ struct PaperRow: View {
 
             VStack(alignment: .leading, spacing: Theme.rowSpacing) {
                 Text(paper.title)
-                    .font(Theme.display(17, weight: .medium))
+                    .displayTitle(17, weight: .medium)
                     .foregroundStyle(Theme.ink)
                     .lineSpacing(2)
                     .multilineTextAlignment(.leading)

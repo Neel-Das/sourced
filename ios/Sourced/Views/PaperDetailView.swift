@@ -10,7 +10,7 @@ struct PaperDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text(paper.title)
-                    .font(Theme.display(23))
+                    .displayTitle(23)
                     .foregroundStyle(Theme.ink)
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)

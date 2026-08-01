@@ -74,7 +74,7 @@ struct SearchScreen: View {
                         Task { await vm.runSearch(context: context) }
                     } label: {
                         Text(prompt)
-                            .font(Theme.display(16, weight: .regular))
+                            .displayTitle(16, weight: .regular)
                             .foregroundStyle(Theme.ink)
                             .multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -82,7 +82,7 @@ struct SearchScreen: View {
                             .padding(.vertical, 15)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(RowPressStyle())
                     Rule()
                 }
             }

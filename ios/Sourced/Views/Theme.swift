@@ -54,6 +54,13 @@ enum Theme {
         .system(size: size, weight: .regular, design: .serif)
     }
 
+    /// Size-specific tracking. Large serif display text reads too loose at its
+    /// default spacing, so it tightens (~-0.02em); small text is left alone.
+    /// One fixed letter-spacing value is wrong at some size — this scales it.
+    static func displayTracking(_ size: CGFloat) -> CGFloat {
+        size >= 15 ? size * -0.022 : 0
+    }
+
     /// Small letterspaced label for section headers and tags.
     static let label = Font.system(size: 11, weight: .semibold).width(.expanded)
 
@@ -89,6 +96,15 @@ struct Rule: View {
     }
 }
 
+/// Serif title with size-appropriate tracking baked in. Use for every display
+/// heading so tracking is never a fixed value applied at the wrong size.
+extension View {
+    func displayTitle(_ size: CGFloat = 21, weight: Font.Weight = .semibold) -> some View {
+        self.font(Theme.display(size, weight: weight))
+            .tracking(Theme.displayTracking(size))
+    }
+}
+
 /// A quiet, bordered action. Replaces `.borderedProminent` — no fill, no tint.
 struct QuietButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -104,6 +120,50 @@ struct QuietButtonStyle: ButtonStyle {
                             lineWidth: Theme.hairline)
             )
             .contentShape(Rectangle())
+            // Scale + opacity on press: instant, physical feedback that the
+            // control heard the tap. Subtle (0.97) per the design skills.
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .animation(.easeOut(duration: 0.13), value: configuration.isPressed)
+    }
+}
+
+/// Press feedback for full-width tappable rows (results, prompts, history).
+/// Rows were dead taps before — a slight scale + dim confirms the press. Kept
+/// small (0.985) because a large scale on a wide row looks like it detaches.
+struct RowPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.985 : 1)
             .opacity(configuration.isPressed ? 0.6 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+/// Staggered entrance: each row fades and rises in, delayed by its index, so a
+/// results list arrives as a cascade rather than a single pop. Decorative and
+/// one-shot; disabled under Reduce Motion.
+struct StaggeredAppear: ViewModifier {
+    let index: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown || reduceMotion ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : 6)
+            .onAppear {
+                guard !reduceMotion, !shown else { return }
+                // Cap the delay so a long list doesn't crawl; 40ms between
+                // rows is lively without feeling slow.
+                let delay = Double(min(index, 8)) * 0.04
+                withAnimation(.easeOut(duration: 0.3).delay(delay)) { shown = true }
+            }
+    }
+}
+
+extension View {
+    func staggeredAppear(_ index: Int) -> some View {
+        modifier(StaggeredAppear(index: index))
     }
 }

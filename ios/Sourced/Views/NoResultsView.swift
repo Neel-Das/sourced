@@ -10,7 +10,7 @@ struct NoResultsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text("No strong peer-reviewed research found")
-                    .font(Theme.display(21))
+                    .displayTitle(21)
                     .foregroundStyle(Theme.ink)
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)

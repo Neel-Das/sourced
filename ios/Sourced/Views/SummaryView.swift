@@ -48,7 +48,7 @@ struct SummaryView: View {
                 SectionLabel("Synthesis")
                     .padding(.bottom, 8)
                 Text(query)
-                    .font(Theme.display(20))
+                    .displayTitle(20)
                     .foregroundStyle(Theme.ink)
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
