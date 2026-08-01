@@ -99,6 +99,13 @@ async def summarize_endpoint(req: SummaryRequest) -> SummaryResponse:
             message=("No papers to summarize — the results may have expired. "
                      "Re-run the search."),
         )
+
+    # Same query + same papers → same synthesis. Skip the slow model call.
+    cache_key = pipeline.summary_cache_key(req.query, req.paper_ids)
+    cached = pipeline.summary_cache.get(cache_key)
+    if cached is not None:
+        return cached
+
     try:
         sufficient, claims, conflicts, caveats = await summarize(req.query, papers)
     except SummaryUnavailable as e:
@@ -108,6 +115,8 @@ async def summarize_endpoint(req: SummaryRequest) -> SummaryResponse:
                             headers={"Retry-After": "20"})
 
     if not sufficient:
+        # Not cached: an empty result is usually the model underperforming on a
+        # given run, and a retry may do better — don't pin the failure.
         return SummaryResponse(
             status="insufficient_evidence",
             query=req.query,
@@ -115,10 +124,12 @@ async def summarize_endpoint(req: SummaryRequest) -> SummaryResponse:
             message=("The retrieved papers don't contain enough directly "
                      "relevant peer-reviewed evidence to answer this question."),
         )
-    return SummaryResponse(
+    response = SummaryResponse(
         status="ok", query=req.query, claims=claims,
         conflicts_noted=conflicts, caveats=caveats, cited_papers=papers,
     )
+    pipeline.summary_cache.set(cache_key, response)
+    return response
 
 
 def anthropic_rate_limit_errors() -> tuple[type[BaseException], ...]:

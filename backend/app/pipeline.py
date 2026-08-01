@@ -382,6 +382,16 @@ def get_cached_papers(paper_ids: list[str]) -> list[Paper]:
     return found
 
 
+# Synthesis is the slow call, and its inputs (query + the exact paper set) are
+# stable, so the same "Synthesize" tap should never pay for it twice.
+summary_cache = TTLCache(ttl_seconds=settings.cache_ttl_seconds)
+
+
+def summary_cache_key(query: str, paper_ids: list[str]) -> str:
+    # Sorted, so the key doesn't depend on the order ids arrive in.
+    return normalize_query(query) + "|" + "|".join(sorted(paper_ids))
+
+
 # ---------------------------------------------------------------------------
 # Mock mode — serve recorded fixtures for offline dev / end-to-end tests
 # ---------------------------------------------------------------------------
