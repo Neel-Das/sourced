@@ -50,13 +50,12 @@ struct SummaryView: View {
                 Text(query)
                     .displayTitle(20)
                     .foregroundStyle(Theme.ink)
-                    .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 16)
 
                 if response.conflictsNoted {
                     Text("Findings conflict across these studies. Both sides are attributed below.")
-                        .font(Theme.serifBody(14))
+                        .serifText(14)
                         .foregroundStyle(Theme.muted)
                         .italic()
                         .fixedSize(horizontal: false, vertical: true)
@@ -86,9 +85,8 @@ struct SummaryView: View {
                     VStack(alignment: .leading, spacing: 9) {
                         ForEach(response.caveats, id: \.self) { caveat in
                             Text("— " + caveat)
-                                .font(Theme.serifBody(14))
+                                .serifText(14)
                                 .foregroundStyle(Theme.muted)
-                                .lineSpacing(3)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -98,7 +96,6 @@ struct SummaryView: View {
                 Text("Every claim above is attributed to specific studies. Sourced never reports a consensus the papers don't support.")
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.faint)
-                    .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, Theme.margin)
@@ -120,9 +117,8 @@ private struct ClaimRow: View {
             }
 
             Text(claim.text)
-                .font(Theme.serifBody(16))
+                .serifText(16)
                 .foregroundStyle(Theme.ink)
-                .lineSpacing(5)
                 .fixedSize(horizontal: false, vertical: true)
 
             // Reference marks, wrapping like a citation line.
@@ -162,8 +158,7 @@ private struct SignificanceTag: View {
 
     var body: some View {
         Text(label)
-            .font(Theme.label)
-            .tracking(0.8)
+            .labelText()
             .foregroundStyle(strong ? Theme.paper : Theme.muted)
             .padding(.horizontal, strong ? 7 : 6)
             .padding(.vertical, strong ? 4 : 3)

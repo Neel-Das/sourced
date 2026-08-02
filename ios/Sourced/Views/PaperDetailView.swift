@@ -12,15 +12,14 @@ struct PaperDetailView: View {
                 Text(paper.title)
                     .displayTitle(23)
                     .foregroundStyle(Theme.ink)
-                    .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 14)
 
                 Text(paper.authorsShort)
-                    .font(Theme.meta)
+                    .metaText()
                     .foregroundStyle(Theme.ink)
                 Text(paper.journalYear)
-                    .font(Theme.meta)
+                    .metaText()
                     .foregroundStyle(Theme.muted)
                     .padding(.bottom, 12)
 
@@ -28,8 +27,7 @@ struct PaperDetailView: View {
                     StudyTypeBadge(studyType: paper.studyType, isPreprint: paper.isPreprint, colorTier: paper.qualityTier)
                     if let count = paper.citationCount {
                         Text("\(count) CITATION\(count == 1 ? "" : "S")")
-                            .font(Theme.label)
-                            .tracking(0.8)
+                            .labelText()
                             .foregroundStyle(Theme.muted)
                     }
                 }
@@ -46,9 +44,8 @@ struct PaperDetailView: View {
                     SectionLabel("Abstract")
                         .padding(.bottom, 10)
                     Text(abstract)
-                        .font(Theme.serifBody(16))
+                        .serifText(16)
                         .foregroundStyle(Theme.ink)
-                        .lineSpacing(5)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -67,7 +64,7 @@ struct PaperDetailView: View {
                     .font(.system(size: 15, weight: .medium))
             } else if paper.openAccess {
                 Text("Open access available")
-                    .font(Theme.meta)
+                    .metaText()
                     .foregroundStyle(Theme.muted)
             }
             if let urlString = paper.url, let url = URL(string: urlString) {
@@ -98,7 +95,7 @@ struct PaperDetailView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(paper.rankingExplanations, id: \.self) { line in
                         Text("— " + line)
-                            .font(Theme.serifBody(14))
+                            .serifText(14)
                             .foregroundStyle(Theme.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     }

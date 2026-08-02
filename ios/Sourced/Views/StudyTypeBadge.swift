@@ -23,8 +23,7 @@ struct StudyTypeBadge: View {
         HStack(spacing: 5) {
             EvidenceMark(shape: designTier, color: colorTier)
             Text((isPreprint ? "Preprint" : studyType.label).uppercased())
-                .font(Theme.label)
-                .tracking(0.8)
+                .labelText()
                 .foregroundStyle(Theme.quality(colorTier))
         }
         .accessibilityElement(children: .ignore)

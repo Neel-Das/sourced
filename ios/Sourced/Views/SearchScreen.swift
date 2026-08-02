@@ -60,9 +60,8 @@ struct SearchScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Answers assembled only from peer-reviewed research — never blogs, forums, or unattributed AI claims.")
-                    .font(Theme.serifBody(16))
+                    .serifText(16)
                     .foregroundStyle(Theme.muted)
-                    .lineSpacing(4)
                     .padding(.horizontal, Theme.margin)
                     .padding(.top, 4)
                     .padding(.bottom, 28)
@@ -104,7 +103,7 @@ struct LoadingView: View {
             ProgressView()
                 .controlSize(.small)
             Text(message)
-                .font(Theme.serifBody(15))
+                .serifText(15)
                 .foregroundStyle(Theme.muted)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -120,10 +119,9 @@ struct RetryStateView: View {
         VStack(spacing: 16) {
             SectionLabel("Unavailable")
             Text(message)
-                .font(Theme.serifBody(16))
+                .serifText(16)
                 .foregroundStyle(Theme.muted)
                 .multilineTextAlignment(.center)
-                .lineSpacing(3)
             if retryable {
                 Button("Try again", action: onRetry)
                     .buttonStyle(QuietButtonStyle())

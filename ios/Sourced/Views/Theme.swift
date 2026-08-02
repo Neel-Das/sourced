@@ -42,6 +42,22 @@ enum Theme {
             : UIColor(red: 0.24, green: 0.31, blue: 0.44, alpha: 1)
     })
 
+    /// Action accent — the colour of things you can *do*, as opposed to the
+    /// quality scale (green/ochre/slate) which describes what you're reading.
+    /// A violet-indigo deliberately outside the quality ramp so an action can
+    /// never be mistaken for an evidence rating.
+    static let action = Color(uiColor: UIColor { t in
+        t.userInterfaceStyle == .dark
+            ? UIColor(red: 0.55, green: 0.50, blue: 0.93, alpha: 1)
+            : UIColor(red: 0.36, green: 0.31, blue: 0.80, alpha: 1)
+    })
+
+    static let actionDeep = Color(uiColor: UIColor { t in
+        t.userInterfaceStyle == .dark
+            ? UIColor(red: 0.38, green: 0.33, blue: 0.80, alpha: 1)
+            : UIColor(red: 0.26, green: 0.20, blue: 0.66, alpha: 1)
+    })
+
     /// Research-quality colour, keyed to the evidence tier (the same tier the
     /// shape mark encodes, so colour is redundant not sole — colourblind-safe).
     /// Muted, not traffic-light: a calm green / ochre / slate that reads as a
@@ -83,6 +99,18 @@ enum Theme {
         size >= 15 ? size * -0.022 : 0
     }
 
+    /// Extra line spacing, which tracks size *inversely*: large headings want
+    /// tight leading (the eye already has a big shape to follow), body copy
+    /// wants it looser to stay readable across a full measure. Returned as
+    /// SwiftUI `lineSpacing` (extra points between lines, not total height).
+    static func leading(_ size: CGFloat) -> CGFloat {
+        switch size {
+        case ..<15: return size * 0.22   // small text: most air, proportionally
+        case ..<20: return size * 0.18   // body / running text
+        default:    return size * 0.10   // display: tight
+        }
+    }
+
     /// Small letterspaced label for section headers and tags.
     static let label = Font.system(size: 11, weight: .semibold).width(.expanded)
 
@@ -103,8 +131,7 @@ struct SectionLabel: View {
 
     var body: some View {
         Text(text.uppercased())
-            .font(Theme.label)
-            .tracking(0.9)
+            .labelText()
             .foregroundStyle(Theme.muted)
     }
 }
@@ -118,12 +145,64 @@ struct Rule: View {
     }
 }
 
-/// Serif title with size-appropriate tracking baked in. Use for every display
-/// heading so tracking is never a fixed value applied at the wrong size.
+/// Serif title that scales with Dynamic Type and carries size-appropriate
+/// tracking and leading.
+///
+/// A hand-tuned `Font.system(size:)` opts out of every system typography
+/// feature — most importantly Dynamic Type, so the app ignored the reader's
+/// text-size setting entirely. `@ScaledMetric` restores that: it yields a
+/// multiplier for the current content-size category, which is applied to the
+/// designed size. The tuned proportions survive; the text now grows.
+private struct ScaledSerif: ViewModifier {
+    let size: CGFloat
+    let weight: Font.Weight
+    /// Multiplier for the current Dynamic Type setting (1.0 at Large).
+    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
+
+    func body(content: Content) -> some View {
+        let s = size * scale
+        return content
+            .font(.system(size: s, weight: weight, design: .serif))
+            // Tracking and leading are both size-derived, so they must be
+            // computed from the *scaled* size, not the designed one.
+            .tracking(Theme.displayTracking(s))
+            .lineSpacing(Theme.leading(s))
+    }
+}
+
+/// Sans-serif UI text (metadata, labels) that scales with Dynamic Type.
+private struct ScaledSans: ViewModifier {
+    let size: CGFloat
+    let weight: Font.Weight
+    let expanded: Bool
+    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
+
+    func body(content: Content) -> some View {
+        let base = Font.system(size: size * scale, weight: weight)
+        return content.font(expanded ? base.width(.expanded) : base)
+    }
+}
+
 extension View {
+    /// Serif display heading — paper titles, screen headers, prompts.
     func displayTitle(_ size: CGFloat = 21, weight: Font.Weight = .semibold) -> some View {
-        self.font(Theme.display(size, weight: weight))
-            .tracking(Theme.displayTracking(size))
+        modifier(ScaledSerif(size: size, weight: weight))
+    }
+
+    /// Serif running text — abstracts, synthesized claims.
+    func serifText(_ size: CGFloat = 16) -> some View {
+        modifier(ScaledSerif(size: size, weight: .regular))
+    }
+
+    /// Letterspaced small-caps label. Scales, unlike the old fixed 11pt.
+    func labelText() -> some View {
+        modifier(ScaledSans(size: 11, weight: .semibold, expanded: true))
+            .tracking(0.8)
+    }
+
+    /// Metadata line — authors, journal, year.
+    func metaText(_ size: CGFloat = 13, weight: Font.Weight = .regular) -> some View {
+        modifier(ScaledSans(size: size, weight: weight, expanded: false))
     }
 }
 

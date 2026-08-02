@@ -29,8 +29,7 @@ struct ResultsList: View {
             PaperDetailView(paper: paper)
         }
         .safeAreaInset(edge: .bottom) {
-            Button("Synthesize the evidence") { showSummary = true }
-                .buttonStyle(QuietButtonStyle())
+            SynthesizeButton { showSummary = true }
                 .padding(.horizontal, Theme.margin)
                 .padding(.top, 14)
                 .padding(.bottom, 8)
@@ -106,12 +105,11 @@ struct PaperRow: View {
                 Text(paper.title)
                     .displayTitle(17, weight: .medium)
                     .foregroundStyle(Theme.ink)
-                    .lineSpacing(2)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Text(paper.authorsShort + " · " + paper.journalYear)
-                    .font(Theme.meta)
+                    .metaText()
                     .foregroundStyle(Theme.muted)
                     .lineLimit(2)
 
@@ -119,17 +117,15 @@ struct PaperRow: View {
                     StudyTypeBadge(studyType: paper.studyType, isPreprint: paper.isPreprint, colorTier: paper.qualityTier)
                     if paper.openAccess {
                         Text("OPEN ACCESS")
-                            .font(Theme.label)
-                            .tracking(0.8)
+                            .labelText()
                             .foregroundStyle(Theme.muted)
                     }
                 }
 
                 if let blurb = paper.relevanceBlurb {
                     Text(blurb)
-                        .font(Theme.serifBody(14))
+                        .serifText(14)
                         .foregroundStyle(Theme.muted)
-                        .lineSpacing(2)
                         .lineLimit(3)
                         .padding(.top, 1)
                 }

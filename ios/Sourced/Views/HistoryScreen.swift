@@ -13,10 +13,9 @@ struct HistoryScreen: View {
                     VStack(spacing: 10) {
                         SectionLabel("No searches yet")
                         Text("Questions you ask appear here. Tap one to run it again.")
-                            .font(Theme.serifBody(15))
+                            .serifText(15)
                             .foregroundStyle(Theme.muted)
                             .multilineTextAlignment(.center)
-                            .lineSpacing(3)
                     }
                     .padding(.horizontal, 40)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

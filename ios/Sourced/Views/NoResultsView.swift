@@ -12,15 +12,13 @@ struct NoResultsView: View {
                 Text("No strong peer-reviewed research found")
                     .displayTitle(21)
                     .foregroundStyle(Theme.ink)
-                    .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 10)
 
                 Text(response.message ??
                      "We couldn't find peer-reviewed studies specific to this question.")
-                    .font(Theme.serifBody(15))
+                    .serifText(15)
                     .foregroundStyle(Theme.muted)
-                    .lineSpacing(4)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 20)
 
@@ -40,7 +38,6 @@ struct NoResultsView: View {
                     Text("Reputable guideline and review starting points — shown because there were no research results, not as results.")
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.faint)
-                        .lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.bottom, 12)
                     Rule()

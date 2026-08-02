@@ -150,13 +150,12 @@ struct SearchingView: View {
     private var caption: some View {
         VStack(spacing: 12) {
             Text(message)
-                .font(Theme.serifBody(15))
+                .serifText(15)
                 .foregroundStyle(Theme.muted)
 
             if !keywords.isEmpty {
                 Text(keywords.prefix(4).joined(separator: " · ").uppercased())
-                    .font(Theme.label)
-                    .tracking(0.9)
+                    .labelText()
                     .foregroundStyle(Theme.faint)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 32)
