@@ -17,7 +17,13 @@ struct SummaryView: View {
         Group {
             switch vm.state {
             case .idle, .loading:
-                LoadingView(message: "Synthesizing peer-reviewed evidence")
+                VStack(spacing: 26) {
+                    GooeyLoader()
+                    Text("synthesizing peer-reviewed evidence")
+                        .serifText(15)
+                        .foregroundStyle(Theme.muted)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             case .summary(let response):
                 summaryContent(response)
             case .insufficient(let message):

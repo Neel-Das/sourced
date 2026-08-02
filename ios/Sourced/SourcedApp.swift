@@ -15,9 +15,9 @@ struct RootView: View {
     var body: some View {
         TabView {
             SearchScreen()
-                .tabItem { Label("Search", systemImage: "magnifyingglass") }
+                .tabItem { Label("search", systemImage: "magnifyingglass") }
             HistoryScreen()
-                .tabItem { Label("History", systemImage: "clock") }
+                .tabItem { Label("history", systemImage: "clock") }
         }
         // One restrained accent across the app; no system blue.
         .tint(Theme.link)

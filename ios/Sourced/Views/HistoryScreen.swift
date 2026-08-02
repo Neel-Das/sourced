@@ -57,7 +57,7 @@ struct HistoryScreen: View {
                 }
             }
             .background(Theme.paper)
-            .navigationTitle("History")
+            .navigationTitle("history")
         }
     }
 

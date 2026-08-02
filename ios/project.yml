@@ -14,7 +14,7 @@ targets:
     info:
       path: Sourced/Info.plist
       properties:
-        CFBundleDisplayName: Sourced
+        CFBundleDisplayName: sourced
         UILaunchScreen: {}
         # Allow http://localhost during local development against the backend.
         NSAppTransportSecurity:

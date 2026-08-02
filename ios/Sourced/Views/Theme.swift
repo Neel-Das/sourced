@@ -44,18 +44,22 @@ enum Theme {
 
     /// Action accent — the colour of things you can *do*, as opposed to the
     /// quality scale (green/ochre/slate) which describes what you're reading.
-    /// A violet-indigo deliberately outside the quality ramp so an action can
-    /// never be mistaken for an evidence rating.
+    ///
+    /// Cyan through deep blue: chosen to suit the liquid metaball loader the
+    /// action leads into, so the button and the thing it summons read as the
+    /// same substance. Sits well clear of the quality ramp — the evidence
+    /// green is dark and desaturated, this is bright and blue — so an action
+    /// can never be mistaken for an evidence rating.
     static let action = Color(uiColor: UIColor { t in
         t.userInterfaceStyle == .dark
-            ? UIColor(red: 0.55, green: 0.50, blue: 0.93, alpha: 1)
-            : UIColor(red: 0.36, green: 0.31, blue: 0.80, alpha: 1)
+            ? UIColor(red: 0.24, green: 0.78, blue: 0.95, alpha: 1)
+            : UIColor(red: 0.06, green: 0.60, blue: 0.84, alpha: 1)
     })
 
     static let actionDeep = Color(uiColor: UIColor { t in
         t.userInterfaceStyle == .dark
-            ? UIColor(red: 0.38, green: 0.33, blue: 0.80, alpha: 1)
-            : UIColor(red: 0.26, green: 0.20, blue: 0.66, alpha: 1)
+            ? UIColor(red: 0.16, green: 0.48, blue: 0.90, alpha: 1)
+            : UIColor(red: 0.08, green: 0.33, blue: 0.72, alpha: 1)
     })
 
     /// Research-quality colour, keyed to the evidence tier (the same tier the
