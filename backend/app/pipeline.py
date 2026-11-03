@@ -279,6 +279,7 @@ async def _enrich(client: httpx.AsyncClient, papers: list[Paper]) -> None:
         if isinstance(res, dict) and res.get("is_oa"):
             p.open_access = True
             p.open_access_url = p.open_access_url or res.get("oa_url")
+            p.open_access_pdf_url = p.open_access_pdf_url or res.get("pdf_url")
 
 
 def _apply_quality_floor(scored: list, overlaps: dict[str, float]) -> list:

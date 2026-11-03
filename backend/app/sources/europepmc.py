@@ -23,30 +23,12 @@ import xml.etree.ElementTree as ET
 
 import httpx
 
+from .sections import assemble, section_rank
+
 BASE = "https://www.ebi.ac.uk/europepmc/webservices/rest"
 
 log = logging.getLogger("sourced.europepmc")
 
-# Section titles worth reading, most valuable first. A paper states its finding
-# in the conclusion and supports it in the results; methods is what the design
-# section is restated from. Introduction and the reference list are skipped —
-# they are mostly other people's work, and including them invites a summary
-# built from a paper's background rather than its own contribution.
-_SECTION_PRIORITY = (
-    ("conclusion", 1),
-    ("discussion", 2),
-    ("results", 3),
-    ("findings", 3),
-    ("method", 4),
-    ("materials", 4),
-    ("design", 4),
-    ("participants", 4),
-    ("intervention", 4),
-)
-
-_SKIP_SECTIONS = ("reference", "acknowledg", "funding", "conflict",
-                  "competing interest", "supplementary", "author contribution",
-                  "abbreviation", "ethics")
 
 
 async def _resolve_pmcid(client: httpx.AsyncClient, *,
@@ -91,17 +73,6 @@ async def _resolve_pmcid(client: httpx.AsyncClient, *,
     return None
 
 
-def _section_rank(title: str) -> int | None:
-    """Priority for a section title, or None to skip it entirely."""
-    low = title.lower().strip()
-    if any(s in low for s in _SKIP_SECTIONS):
-        return None
-    for keyword, rank in _SECTION_PRIORITY:
-        if keyword in low:
-            return rank
-    return None
-
-
 def _text_of(element: ET.Element) -> str:
     """Flatten a JATS element to plain text, dropping inline markup.
 
@@ -136,7 +107,7 @@ def _extract_sections(xml: str) -> list[tuple[int, str, str]]:
     for sec in body.iter("sec"):
         title_el = sec.find("title")
         title = (title_el.text or "").strip() if title_el is not None else ""
-        rank = _section_rank(title)
+        rank = section_rank(title)
         if rank is None:
             continue
         # Paragraphs only, so a subsection's text isn't also collected by its
@@ -145,30 +116,6 @@ def _extract_sections(xml: str) -> list[tuple[int, str, str]]:
         if len(text) > 80:
             out.append((rank, title, text))
     return out
-
-
-def _assemble(sections: list[tuple[int, str, str]], max_chars: int) -> str:
-    """Pack the highest-priority sections into a budget.
-
-    Sections are chosen by priority but emitted in document order, so the text
-    still reads as a paper rather than as a conclusion followed by its methods.
-    """
-    chosen: list[tuple[int, str, str]] = []
-    used = 0
-    for item in sorted(range(len(sections)), key=lambda i: (sections[i][0], i)):
-        _, title, text = sections[item]
-        cost = len(title) + len(text) + 4
-        if used + cost > max_chars:
-            # Truncate the first section that overflows, then stop: a partial
-            # conclusion beats dropping it for a shorter methods section.
-            remaining = max_chars - used - len(title) - 4
-            if remaining > 300:
-                chosen.append((item, title, text[:remaining].rsplit(" ", 1)[0] + "…"))
-            break
-        chosen.append((item, title, text))
-        used += cost
-    chosen.sort(key=lambda c: c[0])
-    return "\n\n".join(f"{title}: {text}" for _, title, text in chosen)
 
 
 async def fetch_full_text(client: httpx.AsyncClient, *, pmid: str | None,
@@ -188,7 +135,7 @@ async def fetch_full_text(client: httpx.AsyncClient, *, pmid: str | None,
         sections = _extract_sections(r.text)
         if not sections:
             return None
-        return _assemble(sections, max_chars) or None
+        return assemble(sections, max_chars) or None
     except httpx.HTTPError as e:
         log.info("full text fetch failed (%s); falling back to abstract", e)
         return None

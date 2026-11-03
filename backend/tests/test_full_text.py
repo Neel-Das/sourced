@@ -8,7 +8,8 @@ come back as "no clear finding".
 import httpx
 import pytest
 
-from app.sources import europepmc
+from app.sources import europepmc, oa_pdf
+from app.sources import sections as sections_mod
 
 JATS = """<?xml version="1.0"?>
 <article><front><article-meta><title-group>
@@ -63,13 +64,13 @@ def test_table_contents_are_dropped():
 
 
 def test_conclusions_outrank_methods_under_a_tight_budget():
-    packed = europepmc._assemble(sections(), max_chars=260)
+    packed = sections_mod.assemble(sections(), max_chars=260)
     assert "Conclusions" in packed
     assert "Materials and Methods" not in packed
 
 
 def test_assemble_keeps_document_order():
-    packed = europepmc._assemble(sections(), max_chars=10_000)
+    packed = sections_mod.assemble(sections(), max_chars=10_000)
     assert packed.index("Materials and Methods") < packed.index("Results")
     assert packed.index("Results") < packed.index("Conclusions")
 
@@ -108,3 +109,94 @@ async def test_a_closed_paper_is_not_fetched():
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as c:
         assert await europepmc._resolve_pmcid(c, pmid="12345678", doi=None) is None
+
+
+# --- open-access PDFs ------------------------------------------------------
+#
+# Europe PMC only has what was deposited there, so a journal publishing
+# openly on its own server needs the PDF path. A PDF carries no structure,
+# so sections come from the typography.
+
+PDF_TEXT = """Journal of Things, Vol 4
+
+Introduction
+Caffeine has been studied widely and the literature is large, with many
+earlier reports summarised here at enough length to clear the body floor.
+
+Methods
+Twelve elite athletes received 3 mg/kg caffeine or placebo in a double-
+blind crossover, with maximal performance measured after each condition
+and perceived exertion recorded on a standard scale at the same points.
+
+Results
+No differences were observed between conditions in maximal performance,
+and the anthro-
+pometric characteristics of the group were heterogeneous with respect to
+body mass and fat free mass across the twelve participants studied here.
+
+Conclusion
+The current findings suggest that supplementation with a caffeine dose of
+3 mg/kg body mass does not have any ergogenic effect on maximal
+performance, and did not improve perceived exertion in these athletes.
+
+References
+Astorino and Roberson 2010, and a further long list of other people's
+studies that are emphatically not this paper's own findings at all here.
+"""
+
+
+def pdf_sections():
+    return oa_pdf._split_sections(PDF_TEXT)
+
+
+def test_headings_recovered_from_flat_text():
+    titles = [t.lower() for _, t, _ in pdf_sections()]
+    assert "results" in titles and "conclusion" in titles and "methods" in titles
+
+
+def test_pdf_introduction_and_references_excluded():
+    titles = [t.lower() for _, t, _ in pdf_sections()]
+    assert "introduction" not in titles
+    assert "references" not in titles
+
+
+def test_words_split_across_a_column_break_are_rejoined():
+    """"anthro-\\npometric" reaches the model as two unknown tokens otherwise."""
+    results = next(b for _, t, b in pdf_sections() if t.lower() == "results")
+    assert "anthropometric" in results
+    assert "anthro- pometric" not in results
+
+
+def test_real_hyphenated_compounds_survive():
+    methods = next(b for _, t, b in pdf_sections() if t.lower() == "methods")
+    assert "double-blind" in methods
+
+
+def test_a_sentence_mentioning_results_is_not_a_heading():
+    text = ("Discussion\nOur results show an effect that was large and clear, "
+            "and the conclusion we draw from these results is set out at "
+            "sufficient length here to count as a real section body.\n")
+    titles = [t.lower() for _, t, _ in oa_pdf._split_sections(text)]
+    assert titles == ["discussion"]
+
+
+@pytest.mark.asyncio
+async def test_an_interstitial_page_is_not_treated_as_a_paper():
+    """Publishers answer automated PDF requests with a holding page.
+
+    In testing one journal's own /track/pdf/ link returned 3 KB of HTML with
+    HTTP 200. Extracting that would put the page's navigation text on screen
+    as though it were the study.
+    """
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, html="<html><body>Just a moment…</body></html>")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as c:
+        assert await oa_pdf.fetch_full_text(c, "https://example.org/paper.pdf") is None
+
+
+@pytest.mark.asyncio
+async def test_no_pdf_link_is_not_an_error():
+    async with httpx.AsyncClient(transport=httpx.MockTransport(
+            lambda r: httpx.Response(200))) as c:
+        assert await oa_pdf.fetch_full_text(c, None) is None

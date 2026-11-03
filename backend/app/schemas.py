@@ -46,6 +46,9 @@ class Paper(BaseModel):
     citation_count: Optional[int] = None
     open_access: bool = False
     open_access_url: Optional[str] = None
+    # Direct link to a free, legal PDF, when one exists. Read for full text
+    # only when Europe PMC has no deposit for the paper.
+    open_access_pdf_url: Optional[str] = None
     tldr: Optional[str] = None            # Semantic Scholar TLDR, when available
     score: float = 0.0
     score_components: dict[str, float] = {}

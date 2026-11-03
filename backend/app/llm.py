@@ -28,7 +28,7 @@ import httpx
 from .config import settings
 from .providers import LLMRateLimited, LLMUnavailable, complete_json
 from .schemas import Paper, SummaryClaim
-from .sources import europepmc
+from .sources import europepmc, oa_pdf
 
 log = logging.getLogger("sourced.llm")
 
@@ -644,9 +644,15 @@ async def _source_text(paper: Paper) -> tuple[str, bool]:
     results and conclusions are what actually answer the question.
     """
     try:
-        async with httpx.AsyncClient(timeout=20.0) as client:
+        async with httpx.AsyncClient(timeout=25.0) as client:
             full = await europepmc.fetch_full_text(
                 client, pmid=paper.pmid, doi=paper.doi)
+            if not full:
+                # Europe PMC only has what was deposited there. A journal
+                # that publishes openly on its own server is just as readable
+                # — the PDF Unpaywall points at is the same paper.
+                full = await oa_pdf.fetch_full_text(
+                    client, paper.open_access_pdf_url)
     except Exception as e:  # noqa: BLE001 — never fail the explainer over this
         log.info("full text lookup failed for %s: %s", paper.id, e)
         full = None
