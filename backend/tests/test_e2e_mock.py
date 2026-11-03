@@ -166,3 +166,44 @@ def test_explain_is_empty_rather_than_invented_without_an_abstract():
     bare = Paper(id="test:1", title="A study of something", authors=[],
                  journal="J", year=2020, abstract=None)
     assert asyncio.run(explain_paper(bare)) == ("", "")
+
+
+# --- significance tagging --------------------------------------------------
+#
+# The tag is the product's core honesty claim, and it fails in two opposite
+# directions: calling a null result an effect, and calling a verified effect
+# unreported. Both leave the reader unable to tell what the study found.
+
+def test_explicit_positive_result_reads_as_significant():
+    from app.llm import _reads_as_significant
+    assert _reads_as_significant("Creatine significantly increased lean mass")
+    assert _reads_as_significant("Significant reduction in fatigue (p<0.01)")
+    assert _reads_as_significant("Statistically significant improvement in VO2max")
+
+
+def test_null_phrasing_does_not_read_as_significant():
+    """The negative forms contain the positive ones as substrings."""
+    from app.llm import _reads_as_significant
+    assert not _reads_as_significant("No significant difference in eGFR (p=0.34)")
+    assert not _reads_as_significant("did not significantly affect mood scores")
+    # A reported p-value says a test was run, not that it passed.
+    assert not _reads_as_significant("A trend toward improvement (p=0.08)")
+
+
+def test_hedged_wording_is_neither():
+    from app.llm import _reads_as_null, _reads_as_significant
+    assert not _reads_as_significant("Vitamin D may improve mood")
+    assert not _reads_as_null("Vitamin D may improve mood")
+
+
+def test_a_claim_reading_both_ways_is_mixed_not_null():
+    """Significant on one outcome, null on another, is 'mixed'.
+
+    Collapsing it to 'not_significant' — which the null backstop used to do,
+    because "no significant" appears in the sentence — reports the real
+    finding in the first half as if the study had found nothing.
+    """
+    from app.llm import _reads_as_null, _reads_as_significant
+    text = ("Short-term supplementation produces significant reductions "
+            "(SMD -0.45), while longer durations show no significant effect")
+    assert _reads_as_null(text) and _reads_as_significant(text)

@@ -137,14 +137,43 @@ enum Significance: String, Codable {
     case significant, notSignificant = "not_significant"
     case mixed, notReported = "not_reported"
 
-    /// nil = don't badge it (an established effect is the unmarked default;
-    /// only the caveats worth flagging get a visible tag).
-    var label: String? {
+    /// Every state is badged, including the good one.
+    ///
+    /// Leaving a significant result unmarked made the badge's *absence* carry
+    /// the meaning, and absence is unreadable: a verified effect looked
+    /// exactly like a claim whose tag happened not to render. Telling those
+    /// two apart is the whole job, so each state says what it is.
+    var label: String {
         switch self {
-        case .significant: return nil
+        case .significant: return "STATISTICALLY SIGNIFICANT"
         case .notSignificant: return "NOT STATISTICALLY SIGNIFICANT"
         case .mixed: return "MIXED SIGNIFICANCE"
         case .notReported: return "SIGNIFICANCE NOT REPORTED"
+        }
+    }
+
+    /// Carries the same distinction as the colour, so the badge still reads
+    /// in grayscale and for colour-blind readers.
+    var symbolName: String {
+        switch self {
+        case .significant: return "checkmark.circle.fill"
+        case .notSignificant: return "slash.circle.fill"
+        case .mixed: return "circle.lefthalf.filled"
+        case .notReported: return "questionmark.circle"
+        }
+    }
+
+    /// Spoken form — plain English, since the label is compressed shorthand.
+    var accessibilityDescription: String {
+        switch self {
+        case .significant:
+            return "Statistically significant: the study's result met its own significance threshold."
+        case .notSignificant:
+            return "Not statistically significant: the study did not find a reliable effect."
+        case .mixed:
+            return "Mixed significance: significant for some outcomes but not others."
+        case .notReported:
+            return "Significance not reported: the abstract gives no test result to judge by."
         }
     }
 }

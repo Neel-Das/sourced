@@ -39,6 +39,28 @@ class LLMUnavailable(Exception):
     """No model could be reached, or it returned something unusable."""
 
 
+class LLMRateLimited(LLMUnavailable):
+    """The provider is throttling us — distinct because it is temporary.
+
+    A subclass so every existing `except LLMUnavailable` still catches it,
+    while the API layer can tell the user to retry in a moment instead of
+    showing them a raw HTTP error.
+    """
+
+    def __init__(self, retry_after: int = 20):
+        self.retry_after = retry_after
+        super().__init__("The summarization model is rate-limited right now. "
+                         "Try again in a moment.")
+
+
+def _retry_after(response: httpx.Response, default: int = 20) -> int:
+    raw = response.headers.get("Retry-After", "")
+    try:
+        return max(1, min(300, int(float(raw))))
+    except (TypeError, ValueError):
+        return default
+
+
 async def complete_json(system: str, user: str, schema: dict,
                         max_tokens: int = 4096) -> dict:
     """Ask the configured provider for JSON matching `schema`."""
@@ -181,6 +203,10 @@ async def _openai_compatible(system: str, user: str, schema: dict,
             try:
                 r = await client.post(f"{settings.llm_base_url}/chat/completions",
                                       json=payload, headers=headers)
+                if r.status_code == 429:
+                    # Not a format problem, so trying the other variants just
+                    # burns more of a budget that is already exhausted.
+                    raise LLMRateLimited(_retry_after(r))
                 if r.status_code in (400, 404, 422):
                     # Almost always "this endpoint doesn't do that response
                     # format" — try the next, simpler shape.

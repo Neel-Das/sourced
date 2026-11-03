@@ -23,7 +23,7 @@ import logging
 import re
 
 from .config import settings
-from .providers import LLMUnavailable, complete_json
+from .providers import LLMRateLimited, LLMUnavailable, complete_json
 from .schemas import Paper, SummaryClaim
 
 log = logging.getLogger("sourced.llm")
@@ -44,6 +44,15 @@ _NULL_MARKERS = (
     "p = 0.0", "ns)", "not associated",
 )
 _HEDGE_MARKERS = ("may ", "might ", "could ", "suggests", "potential", "trend")
+
+
+class SummaryRateLimited(Exception):
+    """The model is throttling us; the caller should tell the user to retry."""
+
+    def __init__(self, retry_after: int = 20):
+        self.retry_after = retry_after
+        super().__init__("The summarization model is busy right now. "
+                         "Try again in a moment.")
 
 
 class SummaryUnavailable(Exception):
@@ -277,13 +286,23 @@ _SUMMARY_SYSTEM = (
     "its own claim citing both sides; never average into false agreement.\n"
     "4. Only use what is in the provided abstracts. No outside knowledge, no "
     "extrapolation beyond what the studies measured.\n"
-    "5. Set each claim's `significance`. This is the most important field. A "
-    "study that did NOT reach statistical significance must be marked "
-    "'not_significant' EVEN IF its abstract uses hopeful language like 'may', "
-    "'could', 'suggests', 'trend toward', or 'potential'. Hedged wording over "
-    "a null or non-significant result is 'not_significant', never "
-    "'significant'. When in doubt between significant and not, choose "
-    "not_significant.\n"
+    "5. Set each claim's `significance` from what the abstract actually "
+    "reports. This is the most important field, and all four values are in "
+    "active use — pick the one that is true, not the cautious one:\n"
+    "   - 'significant': the abstract reports a result that met its own "
+    "threshold — a p-value below it, a confidence interval excluding the "
+    "null, or wording like 'significantly greater'. Mark these. A verified "
+    "effect is a finding, and leaving it unmarked hides it.\n"
+    "   - 'not_significant': the abstract reports a test that did NOT meet "
+    "the threshold. This holds EVEN IF the wording is hopeful — 'may', "
+    "'could', 'suggests', 'trend toward', 'potential' over a null result is "
+    "'not_significant', never 'significant'.\n"
+    "   - 'mixed': significant on some outcomes but not others.\n"
+    "   - 'not_reported': the abstract gives no test result to judge by. "
+    "This is also the right answer when you are unsure. Do NOT fall back to "
+    "'not_significant', which asserts the study looked and found nothing — "
+    "a claim the abstract did not make, and as much a misreading as calling "
+    "a null result an effect.\n"
     "6. State the statistical result inside the claim text when the abstract "
     "gives one — e.g. 'no significant difference (p=0.34)' or 'significant "
     "reduction (p<0.01)'. Do not describe a non-significant result as if it "
@@ -350,6 +369,8 @@ async def summarize(question: str, papers: list[Paper]
             schema=_SUMMARY_SCHEMA,
             max_tokens=1536,
         )
+    except LLMRateLimited as e:
+        raise SummaryRateLimited(e.retry_after) from e
     except LLMUnavailable as e:
         raise SummaryUnavailable(str(e)) from e
 
@@ -398,9 +419,26 @@ def _validate_summary(data: dict, paper_count: int
         # backwards — in testing it marked "does not significantly alter serum
         # creatinine" as `significant`. If the claim text itself states a null
         # result, that is authoritative: it cannot be a significant effect.
-        if sig != "not_significant" and _reads_as_null(text):
-            log.info("significance downgraded to not_significant: %.80s", text)
-            sig = "not_significant"
+        reads_null = _reads_as_null(text)
+        reads_sig = _reads_as_significant(text)
+        if reads_null and reads_sig:
+            # Both readings present — the claim reports an effect on one
+            # thing and none on another. Collapsing that to either pole
+            # misreports half of it, and the direction the old backstop
+            # collapsed it in ("no significant" wins) buried real findings.
+            corrected = "mixed"
+        elif reads_null:
+            corrected = "not_significant"
+        elif reads_sig and sig == "not_reported":
+            # Under-marking a real effect is the same class of error as
+            # over-marking one: it leaves the reader unable to tell a
+            # verified finding from an untested assertion.
+            corrected = "significant"
+        else:
+            corrected = sig
+        if corrected != sig:
+            log.info("significance %s -> %s: %.80s", sig, corrected, text)
+            sig = corrected
 
         seen.add(text.lower())
         claims.append(SummaryClaim(text=text, citation_indexes=idxs,
@@ -434,6 +472,39 @@ def _reads_as_null(text: str) -> bool:
     low = text.lower()
     return any(m in low for m in _NULL_MARKERS) or "not significantly" in low \
         or "does not significant" in low
+
+
+# Explicit positive-result markers. Only consulted when the claim does NOT
+# also read as null, so "no significant difference (p=0.34)" can't match on
+# the substring "significant" or on carrying a p-value at all.
+_SIGNIFICANT_MARKERS = (
+    "statistically significant", "significantly increase",
+    "significantly greater", "significantly higher", "significantly improve",
+    "significantly reduce", "significantly lower", "significantly decrease",
+    "significant improvement", "significant increase", "significant reduction",
+    "significant difference", "significant effect",
+)
+
+_P_VALUE_SIGNIFICANT = re.compile(r"p\s*[<≤]\s*0?\.0*[1-5]\b")
+
+# Null phrasing is cut out before looking for positive markers, because the
+# negative forms contain the positive ones: "no significant difference" would
+# otherwise match on "significant difference".
+_NULL_PHRASES = _NULL_MARKERS + ("not significantly", "does not significant")
+
+
+def _reads_as_significant(text: str) -> bool:
+    """True if the claim asserts a result that DID meet its threshold.
+
+    Mirror of `_reads_as_null`, and independent of it: a claim can read as
+    both, which is what a genuinely mixed finding looks like. The caller
+    decides what the combination means.
+    """
+    low = text.lower()
+    for phrase in _NULL_PHRASES:
+        low = low.replace(phrase, " ")
+    return (any(m in low for m in _SIGNIFICANT_MARKERS)
+            or _P_VALUE_SIGNIFICANT.search(low) is not None)
 
 
 def _infer_significance(text: str) -> str:
@@ -550,6 +621,8 @@ async def explain_paper(paper: Paper) -> tuple[str, str]:
     try:
         data = await complete_json(system=_EXPLAIN_SYSTEM, user=user,
                                    schema=_EXPLAIN_SCHEMA, max_tokens=900)
+    except LLMRateLimited as e:
+        raise SummaryRateLimited(e.retry_after) from e
     except LLMUnavailable as e:
         raise SummaryUnavailable(str(e)) from e
 

@@ -92,6 +92,19 @@ enum Theme {
     /// Muted, not traffic-light: a calm green / ochre / slate that reads as a
     /// quality gradient without shouting. Distinct values per appearance so it
     /// holds contrast on both paper and dark.
+    /// Statistical standing of a synthesized claim. Reuses the same green /
+    /// amber / red reading as the ranking bars so one colour language runs
+    /// through the app; "not reported" is slate because it is an absence of
+    /// evidence, not a weak result.
+    static func significance(_ s: Significance) -> Color {
+        switch s {
+        case .significant: return score(1.0)
+        case .mixed: return score(0.5)
+        case .notSignificant: return score(0.0)
+        case .notReported: return quality(.weak)
+        }
+    }
+
     static func quality(_ tier: StudyType.Tier) -> Color {
         Color(uiColor: UIColor { t in
             let dark = t.userInterfaceStyle == .dark

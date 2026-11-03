@@ -117,10 +117,7 @@ private struct ClaimRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let label = claim.significance.label {
-                SignificanceTag(label: label,
-                                strong: claim.significance == .notSignificant)
-            }
+            SignificanceTag(significance: claim.significance)
 
             Text(claim.text)
                 .serifText(16)
@@ -154,29 +151,44 @@ private struct ClaimRow: View {
     }
 }
 
-/// The one loud element in the summary. A claim over a non-significant result
-/// gets an inverted (filled) tag so it can't be skimmed past as an effect;
-/// weaker qualifiers (mixed / not reported) get a quieter outline. Contrast,
-/// not colour, carries the emphasis — consistent with the rest of the app.
+/// Says, on every claim, whether the underlying result actually reached
+/// statistical significance.
+///
+/// Three signals carry the same distinction, deliberately: the word, the
+/// colour (the app's green / amber / red reading), and the symbol's shape.
+/// A reader skimming, a reader who can't separate red from green, and a
+/// reader on a grayscale display all get it.
+///
+/// A non-significant result keeps the loudest treatment — a solid fill rather
+/// than a tint — because it is the one a hurried reader is most likely to
+/// misread as an effect.
 private struct SignificanceTag: View {
-    let label: String
-    let strong: Bool
+    let significance: Significance
+
+    private var isNull: Bool { significance == .notSignificant }
+    private var tint: Color { Theme.significance(significance) }
 
     var body: some View {
-        Text(label)
-            .labelText()
-            .foregroundStyle(strong ? Theme.paper : Theme.muted)
-            .padding(.horizontal, strong ? 7 : 6)
-            .padding(.vertical, strong ? 4 : 3)
-            .background {
-                if strong {
-                    RoundedRectangle(cornerRadius: 3).fill(Theme.ink)
-                } else {
-                    RoundedRectangle(cornerRadius: 3)
-                        .stroke(Theme.rule, lineWidth: Theme.hairline)
-                }
-            }
-            .accessibilityLabel(label.capitalized)
+        HStack(spacing: 5) {
+            Image(systemName: significance.symbolName)
+                .font(.system(size: 10, weight: .semibold))
+            Text(significance.label)
+                .labelText()
+                // "NOT STATISTICALLY SIGNIFICANT" is long, and at the largest
+                // accessibility sizes it would otherwise truncate — losing the
+                // "NOT" and inverting the meaning. Shrink rather than clip.
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .foregroundStyle(isNull ? Theme.paper : tint)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 4)
+        .background {
+            RoundedRectangle(cornerRadius: 3)
+                .fill(isNull ? tint : tint.opacity(0.12))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(significance.accessibilityDescription)
     }
 }
 

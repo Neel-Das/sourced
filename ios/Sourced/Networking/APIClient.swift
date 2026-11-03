@@ -4,7 +4,7 @@ import Foundation
 /// Anthropic directly — everything is proxied so keys stay server-side.
 enum APIError: LocalizedError {
     case badURL
-    case rateLimited(retryAfter: Int)
+    case rateLimited(retryAfter: Int, message: String?)
     case server(status: Int, message: String?)
     case decoding(Error)
     case transport(Error)
@@ -12,7 +12,10 @@ enum APIError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .badURL: return "Invalid request."
-        case .rateLimited: return "The research databases are busy. Tap retry in a moment."
+        // A 429 can come from a research database or from the summarization
+        // model, so prefer the server's own wording over a guess.
+        case .rateLimited(_, let message):
+            return message ?? "The research databases are busy. Tap retry in a moment."
         case .server(_, let message): return message ?? "The server had a problem. Please retry."
         case .decoding: return "Couldn't read the server's response."
         case .transport: return "Network error. Check your connection and retry."
@@ -95,7 +98,7 @@ struct APIClient {
             catch { throw APIError.decoding(error) }
         case 429:
             let retry = Int(http.value(forHTTPHeaderField: "Retry-After") ?? "15") ?? 15
-            throw APIError.rateLimited(retryAfter: retry)
+            throw APIError.rateLimited(retryAfter: retry, message: decodeDetail(data))
         default:
             throw APIError.server(status: http.statusCode, message: decodeDetail(data))
         }

@@ -20,7 +20,8 @@ from fastapi import FastAPI, HTTPException, Query
 
 from . import llm, pipeline
 from .config import settings
-from .llm import SummaryUnavailable, explain_paper, summarize
+from .llm import (SummaryRateLimited, SummaryUnavailable,
+                  explain_paper, summarize)
 from .schemas import (ExplainRequest, ExplainResponse, SearchResponse,
                       SummaryRequest, SummaryResponse)
 
@@ -110,6 +111,11 @@ async def summarize_endpoint(req: SummaryRequest) -> SummaryResponse:
 
     try:
         sufficient, claims, conflicts, caveats = await summarize(req.query, papers)
+    except SummaryRateLimited as e:
+        # A throttled provider is a wait, not a failure — say so, and let the
+        # client offer retry rather than showing a raw upstream error.
+        raise HTTPException(status_code=429, detail=str(e),
+                            headers={"Retry-After": str(e.retry_after)})
     except SummaryUnavailable as e:
         raise HTTPException(status_code=503, detail=str(e))
     except anthropic_rate_limit_errors() as e:  # type: ignore[misc]
@@ -157,6 +163,9 @@ async def explain_endpoint(req: ExplainRequest) -> ExplainResponse:
 
     try:
         verdict, design = await explain_paper(paper)
+    except SummaryRateLimited as e:
+        raise HTTPException(status_code=429, detail=str(e),
+                            headers={"Retry-After": str(e.retry_after)})
     except SummaryUnavailable as e:
         raise HTTPException(status_code=503, detail=str(e))
 
