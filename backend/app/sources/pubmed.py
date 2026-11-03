@@ -30,6 +30,15 @@ async def search(client: httpx.AsyncClient, query: str, retmax: int = 20) -> lis
     return await _fetch(client, pmids)
 
 
+async def fetch_by_pmids(client: httpx.AsyncClient, pmids: list[str]) -> list[Paper]:
+    """Full records for known PMIDs, used to backfill missing abstracts.
+
+    PubMed holds abstracts that neither OpenAlex nor Semantic Scholar return,
+    and a record with no abstract is one the app can say nothing about.
+    """
+    return await _fetch(client, pmids)
+
+
 async def _fetch(client: httpx.AsyncClient, pmids: list[str]) -> list[Paper]:
     params: dict = {"db": "pubmed", "id": ",".join(pmids), "retmode": "xml"}
     if settings.ncbi_api_key:

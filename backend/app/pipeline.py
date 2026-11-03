@@ -269,6 +269,27 @@ async def _enrich(client: httpx.AsyncClient, papers: list[Paper]) -> None:
             p.abstract = p.abstract or meta.get("abstract")
             p.tldr = p.tldr or meta.get("tldr")
 
+    # Still missing, but we know the PMID. PubMed holds abstracts that neither
+    # OpenAlex nor Semantic Scholar returned, and asking it is the difference
+    # between a paper that can be read and one the app can only apologise for
+    # — an abstract-less record yields no verdict, no design and not even a
+    # statement of purpose. Runs after Semantic Scholar because it only helps
+    # the remainder, and is keyed on PMID where that pass is keyed on DOI.
+    still_missing = [p for p in papers if not p.abstract and p.pmid][:20]
+    if still_missing:
+        try:
+            fetched = await pubmed.fetch_by_pmids(
+                client, [p.pmid for p in still_missing]  # type: ignore[misc]
+            )
+        except httpx.HTTPError as e:
+            log.warning("pubmed abstract backfill failed: %s", e)
+            fetched = []
+        by_pmid = {f.pmid: f for f in fetched if f.pmid}
+        for p in still_missing:
+            src = by_pmid.get(p.pmid)
+            if src and src.abstract:
+                p.abstract = src.abstract
+
     # Unpaywall for the top few still-unknown OA statuses (cheap, per-DOI).
     unknown_oa = [p for p in papers if not p.open_access and p.doi][:8]
     oa_results = await asyncio.gather(
