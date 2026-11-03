@@ -33,7 +33,7 @@ _load_dotenv()
 
 _MODEL_DEFAULTS = {
     "ollama": "qwen3:4b",
-    "openai": "llama-3.3-70b-versatile",   # Groq's default workhorse
+    "openai": "openai/gpt-oss-120b",       # Groq's largest chat model
     "anthropic": os.getenv("SOURCED_ANTHROPIC_MODEL", "claude-opus-5"),
 }
 _BASE_URL_DEFAULTS = {
