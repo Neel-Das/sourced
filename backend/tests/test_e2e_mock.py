@@ -132,3 +132,37 @@ def test_significance_flags_hedged_null_result():
     assert _infer_significance("Creatine may improve renal markers") == "not_significant"
     assert _infer_significance("No significant difference in eGFR (p=0.34)") == "not_significant"
     assert _infer_significance("Significant reduction in fatigue (p<0.01)") == "significant"
+
+
+def test_explain_returns_verdict_and_design_for_a_cached_paper():
+    search = client.get("/search", params={"q": "does creatine affect kidney function"})
+    paper = search.json()["papers"][0]
+
+    r = client.post("/explain", json={"paper_id": paper["id"]})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["paper_id"] == paper["id"]
+    assert body["verdict"]
+    assert body["design"]
+
+
+def test_explain_404s_for_an_uncached_paper():
+    r = client.post("/explain", json={"paper_id": "nope:does-not-exist"})
+    assert r.status_code == 404
+
+
+def test_explain_is_empty_rather_than_invented_without_an_abstract():
+    """A record with no abstract gets no explainer.
+
+    This is the invariant that matters: the alternative — a fluent method
+    section inferred from the title and study type — is a fabrication, and
+    indistinguishable from a real one to the reader.
+    """
+    import asyncio
+
+    from app.llm import explain_paper
+    from app.schemas import Paper
+
+    bare = Paper(id="test:1", title="A study of something", authors=[],
+                 journal="J", year=2020, abstract=None)
+    assert asyncio.run(explain_paper(bare)) == ("", "")

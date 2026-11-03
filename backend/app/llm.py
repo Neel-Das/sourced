@@ -404,3 +404,92 @@ async def warm_up() -> None:
     # response and the warmup reports a parse failure for a load that worked.
     await complete_json(system=_REFORMULATE_SYSTEM, user="creatine kidney",
                         schema=_REFORMULATE_SCHEMA, max_tokens=256)
+
+
+# ---------------------------------------------------------------------------
+# Plain-language explainer for a single paper
+# ---------------------------------------------------------------------------
+
+_EXPLAIN_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "verdict": {
+            "type": "string",
+            "description": "What this study actually found, in 1-2 plain "
+                           "sentences a non-researcher understands. Empty "
+                           "string if the abstract does not state a finding.",
+        },
+        "design": {
+            "type": "string",
+            "description": "How the study was run, in plain language: who or "
+                           "what was studied, how many, what was given, for "
+                           "how long, what was compared against, what was "
+                           "measured. Empty string if the abstract does not "
+                           "describe the method.",
+        },
+    },
+    "required": ["verdict", "design"],
+    "additionalProperties": False,
+}
+
+_EXPLAIN_SYSTEM = (
+    "You restate one research abstract for a curious non-specialist. Rules:\n"
+    "1. Use ONLY what the abstract says. No outside knowledge, no inference "
+    "about methods that aren't described, no filling gaps with what such a "
+    "study usually does.\n"
+    "2. If the abstract does not state the finding, return an empty verdict. "
+    "If it does not describe the method, return an empty design. An empty "
+    "string is the correct answer — never guess to fill the field.\n"
+    "3. verdict: what was found, 1-2 sentences. Carry the statistical result "
+    "with it — if the effect was not significant, say so plainly rather than "
+    "repeating hedged phrasing like 'may improve'.\n"
+    "4. design: concrete and specific — group sizes, doses, duration, the "
+    "comparison (placebo / control / crossover), and the outcome measured, "
+    "whenever the abstract gives them. Say 'N participants' style numbers if "
+    "present. Plain words, no jargon: 'randomly split into two groups' beats "
+    "'parallel-arm randomised allocation'.\n"
+    "5. No preamble. Do not start with 'This study' every time; vary and be "
+    "direct."
+)
+
+
+async def explain_paper(paper: Paper) -> tuple[str, str]:
+    """Returns (verdict, design) in plain language, or empty strings.
+
+    Both are derived strictly from the abstract. A paper with no abstract gets
+    no explainer — inventing a plausible method section for a study we cannot
+    read is exactly the failure this app exists to avoid.
+    """
+    if not (paper.abstract or "").strip():
+        return "", ""
+    if settings.mock_mode:
+        return _mock_explain(paper)
+
+    user = (
+        f"Title: {paper.title}\n"
+        f"Design (classifier's guess, may be wrong): {paper.study_type.value}\n\n"
+        f"Abstract:\n{_trim_abstract(paper.abstract)}"
+    )
+    try:
+        data = await complete_json(system=_EXPLAIN_SYSTEM, user=user,
+                                   schema=_EXPLAIN_SCHEMA, max_tokens=900)
+    except LLMUnavailable as e:
+        raise SummaryUnavailable(str(e)) from e
+
+    return (str(data.get("verdict", "")).strip(),
+            str(data.get("design", "")).strip())
+
+
+def _mock_explain(paper: Paper) -> tuple[str, str]:
+    """Deterministic offline explainer: the abstract's own last and first
+    sentences, which in a structured abstract are roughly the conclusion and
+    the setup. Crude by design — mock mode exists to exercise the plumbing,
+    not to stand in for the model's output.
+    """
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", paper.abstract or "")
+                 if s.strip()]
+    if not sentences:
+        return "", ""
+    verdict = sentences[-1]
+    design = sentences[0] if len(sentences) > 1 else ""
+    return verdict, design

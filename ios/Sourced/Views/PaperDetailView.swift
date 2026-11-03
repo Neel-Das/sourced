@@ -1,9 +1,19 @@
 import SwiftUI
 
 /// A single paper, set as a title page: serif title, metadata block, then the
-/// abstract as running text.
+/// paper itself in layers the reader opens as needed.
+///
+/// The layers run from most digested to most raw — what it found, how it was
+/// run, the abstract verbatim, then why it ranked where it did. Verdict opens
+/// by default because it is the thing the reader came for; the rest stay
+/// collapsed so the page reads as a title page rather than a wall of prose.
 struct PaperDetailView: View {
     let paper: Paper
+
+    @StateObject private var explainer = ExplanationViewModel()
+    @State private var showVerdict = true
+    @State private var showDesign = false
+    @State private var showAbstract = false
     @State private var showScoring = false
 
     var body: some View {
@@ -37,17 +47,35 @@ struct PaperDetailView: View {
 
                 Rule().padding(.vertical, 20)
 
-                scoringSection
+                CollapsibleSection(title: "Verdict",
+                                   trailingNote: explainerNote,
+                                   isExpanded: $showVerdict) {
+                    explanationBody(\.verdict,
+                                    fallback: "This abstract doesn't state a clear finding.")
+                }
+
+                Rule().padding(.vertical, 20)
+
+                CollapsibleSection(title: "Experimental design",
+                                   trailingNote: explainerNote,
+                                   isExpanded: $showDesign) {
+                    explanationBody(\.design,
+                                    fallback: "This abstract doesn't describe how the study was run.")
+                }
 
                 if let abstract = paper.abstract {
                     Rule().padding(.vertical, 20)
-                    SectionLabel("Abstract")
-                        .padding(.bottom, 10)
-                    Text(abstract)
-                        .serifText(16)
-                        .foregroundStyle(Theme.ink)
-                        .fixedSize(horizontal: false, vertical: true)
+                    CollapsibleSection(title: "Abstract", isExpanded: $showAbstract) {
+                        Text(abstract)
+                            .serifText(16)
+                            .foregroundStyle(Theme.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+
+                Rule().padding(.vertical, 20)
+
+                scoringSection
             }
             .padding(.horizontal, Theme.margin)
             .padding(.vertical, 16)
@@ -55,6 +83,51 @@ struct PaperDetailView: View {
         .background(Theme.paper)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .task { await explainer.load(paper: paper) }
+    }
+
+    /// Short status beside the chevron on both model-written sections, so a
+    /// collapsed section says whether opening it will show anything yet.
+    private var explainerNote: String? {
+        switch explainer.state {
+        case .idle, .loading: return "reading…"
+        case .unavailable: return "no abstract"
+        case .failed: return "unavailable"
+        case .loaded: return nil
+        }
+    }
+
+    /// Renders one field of the explanation, or the matching placeholder.
+    @ViewBuilder
+    private func explanationBody(_ field: KeyPath<PaperExplanation, String>,
+                                 fallback: String) -> some View {
+        switch explainer.state {
+        case .idle, .loading:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Reading the abstract")
+                    .serifText(14)
+                    .foregroundStyle(Theme.faint)
+            }
+        case .unavailable:
+            SectionProse(text: "", fallback:
+                "This record arrived without an abstract, so there is nothing to "
+                + "restate. Open the full text above to read the study itself.")
+        case .failed(let message):
+            SectionProse(text: "", fallback: message)
+        case .loaded(let explanation):
+            VStack(alignment: .leading, spacing: 8) {
+                SectionProse(text: explanation[keyPath: field], fallback: fallback)
+                if !explanation[keyPath: field].isEmpty {
+                    // Short enough to read as a provenance label rather than a
+                    // sentence, since it sits under both model-written
+                    // sections and a full line would repeat as noise.
+                    Text("From the abstract.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.faint)
+                }
+            }
+        }
     }
 
     @ViewBuilder private var links: some View {
@@ -75,48 +148,30 @@ struct PaperDetailView: View {
     }
 
     private var scoringSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.18)) { showScoring.toggle() }
-            } label: {
-                HStack {
-                    SectionLabel("Why this ranks here")
-                    Spacer()
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 10, weight: .semibold))
+        CollapsibleSection(title: "Why this ranks here", isExpanded: $showScoring) {
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(paper.rankingExplanations, id: \.self) { line in
+                    Text("— " + line)
+                        .serifText(14)
                         .foregroundStyle(Theme.muted)
-                        .rotationEffect(.degrees(showScoring ? 0 : -90))
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
 
-            if showScoring {
-                VStack(alignment: .leading, spacing: 12) {
-                    ForEach(paper.rankingExplanations, id: \.self) { line in
-                        Text("— " + line)
-                            .serifText(14)
-                            .foregroundStyle(Theme.muted)
-                            .fixedSize(horizontal: false, vertical: true)
+                VStack(spacing: 8) {
+                    ForEach(scoreRows, id: \.0) { name, value in
+                        ScoreBar(label: name, value: value)
                     }
-
-                    VStack(spacing: 8) {
-                        ForEach(scoreRows, id: \.0) { name, value in
-                            ScoreBar(label: name, value: value)
-                        }
-                    }
-                    .padding(.top, 4)
-
-                    HStack {
-                        Text("Overall")
-                            .font(.system(size: 12, weight: .semibold))
-                        Spacer()
-                        Text(String(format: "%.3f", paper.score))
-                            .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                    }
-                    .foregroundStyle(Theme.ink)
                 }
-                .padding(.top, 14)
+                .padding(.top, 4)
+
+                HStack {
+                    Text("Overall")
+                        .font(.system(size: 12, weight: .semibold))
+                    Spacer()
+                    Text(String(format: "%.3f", paper.score))
+                        .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                }
+                .foregroundStyle(Theme.ink)
             }
         }
     }

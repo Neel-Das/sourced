@@ -449,3 +449,9 @@ def _load_fixture_for(question: str) -> dict | None:
         if any(kw in q for kw in fixture.get("match_keywords", [])):
             return fixture
     return None
+
+
+# Plain-language verdict/design per paper. Keyed by paper id alone: the
+# explainer reads only that paper's abstract, so it is query-independent and
+# stays valid across searches within the TTL.
+explain_cache = TTLCache(ttl_seconds=settings.cache_ttl_seconds)

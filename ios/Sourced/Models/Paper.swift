@@ -188,3 +188,23 @@ struct SummaryResponse: Codable {
 
     var isSufficient: Bool { status == "ok" }
 }
+
+/// Plain-language restatement of one paper, read off its abstract alone.
+///
+/// Both fields can legitimately come back empty — a record with no abstract,
+/// or one whose abstract never describes its method, has nothing to restate.
+/// The UI says so rather than filling the gap, which is the whole point: a
+/// confident method section the paper never stated would be a fabrication.
+struct PaperExplanation: Codable {
+    let paperID: String
+    var verdict: String = ""
+    var design: String = ""
+
+    enum CodingKeys: String, CodingKey {
+        case paperID = "paper_id"
+        case verdict, design
+    }
+
+    var hasVerdict: Bool { !verdict.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    var hasDesign: Bool { !design.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+}

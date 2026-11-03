@@ -107,3 +107,21 @@ class SummaryResponse(BaseModel):
     caveats: list[str] = []
     cited_papers: list[Paper] = []
     message: Optional[str] = None
+
+
+class ExplainRequest(BaseModel):
+    paper_id: str
+
+
+class ExplainResponse(BaseModel):
+    """Plain-language restatement of one paper, derived only from its abstract.
+
+    Both fields are optional on purpose. A record with no abstract, or an
+    abstract that never describes its method, yields an empty string — the
+    client renders that as "not stated in the abstract" rather than receiving
+    a confident-sounding method section the paper never supported.
+    """
+
+    paper_id: str
+    verdict: str = ""
+    design: str = ""

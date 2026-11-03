@@ -56,6 +56,18 @@ struct APIClient {
         return try await send(req)
     }
 
+    /// Plain-language verdict + experimental design for one paper. Separate
+    /// call from `summarize` because it is per-paper and query-independent, so
+    /// it is fetched when a detail view opens rather than on the results path.
+    func explain(paperID: String) async throws -> PaperExplanation {
+        let url = baseURL.appendingPathComponent("explain")
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONEncoder().encode(["paper_id": paperID])
+        return try await send(req)
+    }
+
     private func get<T: Decodable>(_ url: URL) async throws -> T {
         try await send(URLRequest(url: url))
     }

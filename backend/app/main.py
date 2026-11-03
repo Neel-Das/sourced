@@ -6,6 +6,7 @@ here. Endpoints:
     GET  /health
     GET  /search?q=...          → ranked papers or the no-results state
     POST /summarize             → citation-grounded AI summary (lazy, on tap)
+    POST /explain               → plain-language verdict + design for one paper
 """
 
 from __future__ import annotations
@@ -19,8 +20,9 @@ from fastapi import FastAPI, HTTPException, Query
 
 from . import llm, pipeline
 from .config import settings
-from .llm import SummaryUnavailable, summarize
-from .schemas import SearchResponse, SummaryRequest, SummaryResponse
+from .llm import SummaryUnavailable, explain_paper, summarize
+from .schemas import (ExplainRequest, ExplainResponse, SearchResponse,
+                      SummaryRequest, SummaryResponse)
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("sourced.main")
@@ -131,6 +133,40 @@ async def summarize_endpoint(req: SummaryRequest) -> SummaryResponse:
     pipeline.summary_cache.set(cache_key, response)
     return response
 
+
+@app.post("/explain", response_model=ExplainResponse)
+async def explain_endpoint(req: ExplainRequest) -> ExplainResponse:
+    """Restate one paper's finding and method in plain language.
+
+    Separate from /summarize because it answers a different question: the
+    summary is cross-paper and query-scoped, this is one paper read on its own
+    terms. Fetched lazily when a detail view opens, so the search path never
+    waits on it.
+    """
+    papers = pipeline.get_cached_papers([req.paper_id])
+    if not papers:
+        raise HTTPException(
+            status_code=404,
+            detail="That paper is no longer cached. Re-run the search.",
+        )
+    paper = papers[0]
+
+    cached = pipeline.explain_cache.get(paper.id)
+    if cached is not None:
+        return cached
+
+    try:
+        verdict, design = await explain_paper(paper)
+    except SummaryUnavailable as e:
+        raise HTTPException(status_code=503, detail=str(e))
+
+    response = ExplainResponse(paper_id=paper.id, verdict=verdict, design=design)
+    # Only cache a real answer. An empty pair from a model hiccup would
+    # otherwise be pinned for the whole TTL; an abstract-less paper returns
+    # empty deterministically and costs nothing to recompute.
+    if verdict or design:
+        pipeline.explain_cache.set(paper.id, response)
+    return response
 
 def anthropic_rate_limit_errors() -> tuple[type[BaseException], ...]:
     """Rate-limit exception types worth translating into a 429.
