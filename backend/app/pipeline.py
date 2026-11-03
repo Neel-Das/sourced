@@ -153,17 +153,75 @@ def _term_matches(term: str, haystack: str) -> bool:
     return re.search(rf"\b{re.escape(term)}(?:s|es|ed|ing)?\b", haystack) is not None
 
 
-def _topical_overlap(p: Paper, terms: list[str]) -> float:
-    """Fraction of the question's content terms the paper actually discusses.
+def _topical_overlap(p: Paper, concepts: list[list[str]]) -> float:
+    """Fraction of the question's concepts the paper actually discusses.
 
     Positional rank alone says a paper was returned, not that it is on-topic:
     a heavily-cited paper about one half of the question outranks a paper about
     all of it.
+
+    Each concept is a group of surface forms for the same thing, and any one
+    of them counts. Matching a single spelling is too brittle to gate on: a
+    paper that says "dihydrotestosterone" is as much about DHT as one that
+    says "DHT", and scoring it zero drops exactly the papers the question
+    asked for.
     """
-    if not terms:
+    if not concepts:
         return 1.0
     haystack = f"{p.title} {p.abstract or ''}".lower()
-    return sum(1 for t in terms if _term_matches(t, haystack)) / len(terms)
+    hits = sum(1 for aliases in concepts
+               if any(_term_matches(a, haystack) for a in aliases))
+    return hits / len(concepts)
+
+
+def _usable_concepts(concepts: list[list[str]], papers: list[Paper]) -> list[list[str]]:
+    """Drop concepts that no retrieved paper mentions in any form.
+
+    A concept matched by nothing in the pool carries no information about
+    which papers are better — it only drags every score down by the same
+    amount, and it is the signature of a term the literature does not use:
+    a misspelling, or a coinage the user brought to the question. Gating on
+    it rejects the entire pool and reports "no results" for a search whose
+    retrieval worked fine.
+
+    Dropping it is deliberately not the same as loosening the floor. The
+    surviving concepts are still required in full, so this re-opens the
+    specific case where the floor was measuring our own vocabulary rather
+    than the papers.
+    """
+    if not concepts:
+        return concepts
+    haystacks = [f"{p.title} {p.abstract or ''}".lower() for p in papers]
+    usable = [
+        aliases for aliases in concepts
+        if any(_term_matches(a, h) for h in haystacks for a in aliases)
+    ]
+    if not usable:
+        # Nothing in the question matched anything retrieved. There is no
+        # topical signal to gate on, so let the quality floor's other two
+        # tests decide rather than rejecting everything on a blank reading.
+        log.info("no query concept matched any retrieved paper; "
+                 "topical gating disabled for this search")
+    if len(usable) < len(concepts):
+        dropped = [a[0] for a in concepts if a not in usable]
+        log.info("ignoring concepts absent from the whole pool: %s", dropped)
+    return usable
+
+
+def _concepts_for(question: str, llm_concepts: list[list[str]]) -> list[list[str]]:
+    """Concept groups to score against, preferring the reformulator's.
+
+    The model's version is spelled the way the literature spells it and
+    carries abbreviations alongside their expansions, which is the whole
+    point — the question's raw words are only a fallback for when no model
+    answered.
+    """
+    cleaned = [
+        [a for a in aliases if a not in _STOPWORDS]
+        for aliases in llm_concepts
+    ]
+    cleaned = [a for a in cleaned if a]
+    return cleaned or [[t] for t in _content_terms(question)]
 
 
 class UpstreamUnavailable(Exception):
@@ -252,7 +310,7 @@ def _is_flagged_retracted(p: Paper) -> bool:
 
 
 def _to_rankable(p: Paper, idx: int, pool: int,
-                 terms: list[str] | None = None) -> RankablePaper:
+                 concepts: list[list[str]] | None = None) -> RankablePaper:
     # Prefer the per-source rank stamped at retrieval; fall back to position in
     # the combined list only for papers that never went through _retrieve
     # (mock-mode fixtures, which are already stored in relevance order).
@@ -260,12 +318,12 @@ def _to_rankable(p: Paper, idx: int, pool: int,
     rank_, pool_ = (int(sc["_rank"]), int(sc["_pool"])) \
         if "_rank" in sc and "_pool" in sc else (idx, pool)
 
-    if terms:
+    if concepts:
         # Blend where the source ranked it with whether it is actually about
         # the question, then re-encode on a 0..100 scale (pool 101 keeps
         # rank/(pool-1) exact) so ranking.py's pure scorer stays unchanged.
         blended = 0.4 * retrieval_match_score(rank_, pool_) \
-            + 0.6 * _topical_overlap(p, terms)
+            + 0.6 * _topical_overlap(p, concepts)
         rank_, pool_ = int(round((1.0 - blended) * 100)), 101
     return RankablePaper(
         id=p.id,
@@ -317,7 +375,7 @@ async def run_search(question: str) -> SearchResponse:
         search_cache.set(cache_key, response)
         return response
 
-    queries, broadened = await reformulate_query(question)
+    queries, broadened, llm_concepts = await reformulate_query(question)
 
     async with httpx.AsyncClient(timeout=20.0) as client:
         papers = await _retrieve(client, queries)
@@ -336,10 +394,10 @@ async def run_search(question: str) -> SearchResponse:
         await _enrich(client, papers)
 
     pool = len(papers)
-    terms = _content_terms(question)
-    rankables = [_to_rankable(p, i, pool, terms) for i, p in enumerate(papers)]
+    concepts = _usable_concepts(_concepts_for(question, llm_concepts), papers)
+    rankables = [_to_rankable(p, i, pool, concepts) for i, p in enumerate(papers)]
     top, retracted = rank(rankables, top_n=settings.results_top_n)
-    top = _apply_quality_floor(top, {p.id: _topical_overlap(p, terms) for p in papers})
+    top = _apply_quality_floor(top, {p.id: _topical_overlap(p, concepts) for p in papers})
 
     if len(top) < settings.min_results_threshold:
         response = _no_results_response(question, queries, broadened, len(retracted))
@@ -410,10 +468,10 @@ def _mock_search(question: str) -> SearchResponse:
     # Pass the question's terms here too, so `retrieval_match` means the same
     # thing offline as it does live. Without it the mock's match score is pure
     # fixture position, and the quality floor would be gating on list order.
-    terms = _content_terms(question)
-    rankables = [_to_rankable(p, i, pool, terms) for i, p in enumerate(papers)]
+    concepts = _usable_concepts([[t] for t in _content_terms(question)], papers)
+    rankables = [_to_rankable(p, i, pool, concepts) for i, p in enumerate(papers)]
     top, retracted = rank(rankables, top_n=settings.results_top_n)
-    top = _apply_quality_floor(top, {p.id: _topical_overlap(p, terms) for p in papers})
+    top = _apply_quality_floor(top, {p.id: _topical_overlap(p, concepts) for p in papers})
 
     if len(top) < settings.min_results_threshold:
         return _no_results_response(question, queries, broadened, len(retracted))

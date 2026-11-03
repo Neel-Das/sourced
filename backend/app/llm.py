@@ -66,8 +66,36 @@ _REFORMULATE_SCHEMA = {
             "type": "string",
             "description": "A single broader fallback query for the no-results state",
         },
+        "concepts": {
+            "type": "array",
+            "description": (
+                "The distinct things the question is about, 1-4 of them. Each "
+                "carries every surface form a paper might use for it, because "
+                "these are matched literally against titles and abstracts."
+            ),
+            "items": {
+                "type": "object",
+                "properties": {
+                    "term": {
+                        "type": "string",
+                        "description": "Canonical, correctly spelled name",
+                    },
+                    "aliases": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": (
+                            "Other forms of the SAME concept: the abbreviation "
+                            "and its expansion, generic and brand names, the "
+                            "adjective form. Not broader or related topics."
+                        ),
+                    },
+                },
+                "required": ["term", "aliases"],
+                "additionalProperties": False,
+            },
+        },
     },
-    "required": ["queries", "broadened_query"],
+    "required": ["queries", "broadened_query", "concepts"],
     "additionalProperties": False,
 }
 
@@ -77,7 +105,19 @@ _REFORMULATE_SYSTEM = (
     "biomedical terminology (e.g. 'building muscle' -> 'resistance training "
     "hypertrophy skeletal muscle'). Return 2-3 focused queries plus one "
     "broader fallback query. Queries are plain keyword strings — no boolean "
-    "operators, no field tags."
+    "operators, no field tags.\n\n"
+    "Also break the question into the 1-4 distinct concepts it is about, each "
+    "with every surface form a paper might use for that same concept. These "
+    "are string-matched against titles and abstracts, so they decide whether "
+    "a retrieved paper counts as on-topic:\n"
+    "- Correct the user's spelling. 'minoxydyl' is the concept 'minoxidil'.\n"
+    "- Always pair an abbreviation with its expansion, in both directions: "
+    "DHT and dihydrotestosterone; VO2max and maximal oxygen uptake.\n"
+    "- Include the adjective and noun forms a paper might use "
+    "('androgen', 'androgenic', 'androgenetic').\n"
+    "- Keep each concept ONE thing. Do not list broader topics, related "
+    "conditions, or outcomes as aliases — an alias must be a name for the "
+    "same thing, or off-topic papers will score as relevant."
 )
 
 
@@ -115,10 +155,44 @@ def _heuristic_reformulate(question: str) -> tuple[list[str], str]:
     return queries or [question], broadened
 
 
-async def reformulate_query(question: str) -> tuple[list[str], str]:
-    """Returns (search_queries, broadened_fallback_query)."""
+def _parse_concepts(raw: object) -> list[list[str]]:
+    """Normalize the model's concepts into alias groups.
+
+    Each group is one concept's surface forms; a paper matching any form
+    counts as discussing that concept. Returned empty when the model gives
+    nothing usable, which the caller treats as "fall back to the question's
+    own words".
+    """
+    groups: list[list[str]] = []
+    if not isinstance(raw, list):
+        return groups
+    for entry in raw[:4]:
+        if not isinstance(entry, dict):
+            continue
+        forms = [entry.get("term", "")] + list(entry.get("aliases") or [])
+        seen: list[str] = []
+        for f in forms:
+            f = str(f).strip().lower()
+            # Single characters and stray punctuation match far too much.
+            if len(f) > 1 and f not in seen:
+                seen.append(f)
+        if seen:
+            groups.append(seen[:8])
+    return groups
+
+
+async def reformulate_query(question: str) -> tuple[list[str], str, list[list[str]]]:
+    """Returns (search_queries, broadened_fallback_query, concept_alias_groups).
+
+    The concepts matter as much as the queries. Retrieval and relevance
+    scoring used to disagree about vocabulary — the model would quietly
+    correct a misspelling for the database query, then the pipeline would
+    score the results against the user's original typo and find that nothing
+    was on topic. Handing both out of the same call keeps them in step.
+    """
     if settings.mock_mode:
-        return _heuristic_reformulate(question)
+        queries, broadened = _heuristic_reformulate(question)
+        return queries, broadened, []
 
     try:
         data = await complete_json(
@@ -131,11 +205,14 @@ async def reformulate_query(question: str) -> tuple[list[str], str]:
         broadened = str(data.get("broadened_query", "")).strip()
         if not queries:
             raise LLMUnavailable("no usable queries returned")
-        return queries, broadened or _heuristic_reformulate(question)[1]
+        return (queries,
+                broadened or _heuristic_reformulate(question)[1],
+                _parse_concepts(data.get("concepts")))
     except (LLMUnavailable, KeyError, TypeError, AttributeError) as e:
         # Search still works without a model; a worse query beats no results.
         log.warning("reformulation fell back to heuristic: %s", e)
-        return _heuristic_reformulate(question)
+        queries, broadened = _heuristic_reformulate(question)
+        return queries, broadened, []
 
 
 # ---------------------------------------------------------------------------
