@@ -28,7 +28,7 @@ import httpx
 from .config import settings
 from .providers import LLMRateLimited, LLMUnavailable, complete_json
 from .schemas import Paper, SummaryClaim
-from .sources import europepmc, oa_pdf
+from .sources import europepmc, oa_pdf, unpaywall
 
 log = logging.getLogger("sourced.llm")
 
@@ -635,6 +635,27 @@ class Explanation(NamedTuple):
     read_full_text: bool = False
 
 
+async def _pdf_url_for(paper_client: httpx.AsyncClient, paper: Paper) -> str | None:
+    """The paper's free-PDF link, asking Unpaywall only if we don't have it.
+
+    The search path queries Unpaywall only for papers whose open-access
+    status is still unknown, which excludes exactly the papers most likely to
+    have a readable file — the ones another source already flagged as open.
+    Rather than widen that call for every result, the link is resolved here,
+    on the one paper the reader actually opened.
+    """
+    if paper.open_access_pdf_url:
+        return paper.open_access_pdf_url
+    if not paper.doi:
+        return None
+    info = await unpaywall.check_oa(paper_client, paper.doi)
+    if not info:
+        return None
+    # Cached on the paper so reopening it inside the TTL costs nothing.
+    paper.open_access_pdf_url = info.get("pdf_url")
+    return paper.open_access_pdf_url
+
+
 async def _source_text(paper: Paper) -> tuple[str, bool]:
     """The best text available for this paper, and whether it is the full one.
 
@@ -651,8 +672,8 @@ async def _source_text(paper: Paper) -> tuple[str, bool]:
                 # Europe PMC only has what was deposited there. A journal
                 # that publishes openly on its own server is just as readable
                 # — the PDF Unpaywall points at is the same paper.
-                full = await oa_pdf.fetch_full_text(
-                    client, paper.open_access_pdf_url)
+                pdf_url = await _pdf_url_for(client, paper)
+                full = await oa_pdf.fetch_full_text(client, pdf_url)
     except Exception as e:  # noqa: BLE001 — never fail the explainer over this
         log.info("full text lookup failed for %s: %s", paper.id, e)
         full = None

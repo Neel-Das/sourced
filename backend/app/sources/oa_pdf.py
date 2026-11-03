@@ -10,6 +10,14 @@ reports as a free, legal copy, and a response that is not actually a PDF is
 discarded rather than scraped — publishers commonly answer an automated
 request with an interstitial page, and that page is not the paper.
 
+Requests go out as themselves. No browser user-agent is spoofed and no bot
+check is worked around: a publisher that declines an automated request has
+declined it, and this falls back to the abstract. Measured across five
+open-access PDFs, four of the large publishers (Springer, BioMed Central,
+Taylor & Francis, Elsevier) refuse, and the one independent journal serves
+its file without complaint. That is the real shape of the coverage this
+adds — small and independent open-access journals, not the big houses.
+
 A PDF carries no structure, so sections are recovered from the typography:
 a short line on its own that reads like a heading. That is less reliable
 than Europe PMC's tagged XML, which is why this runs second.
