@@ -59,15 +59,9 @@ struct SearchScreen: View {
     private var idleView: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Answers assembled only from peer-reviewed research — never blogs, forums, or unattributed AI claims.")
-                    .serifText(16)
-                    .foregroundStyle(Theme.muted)
-                    .padding(.horizontal, Theme.margin)
-                    .padding(.top, 4)
-                    .padding(.bottom, 28)
-
                 SectionLabel("Start with")
                     .padding(.horizontal, Theme.margin)
+                    .padding(.top, 2)
                     .padding(.bottom, 10)
                 Rule()
 
