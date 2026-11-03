@@ -53,6 +53,23 @@ class LLMRateLimited(LLMUnavailable):
                          "Try again in a moment.")
 
 
+def _is_unknown_model(response: httpx.Response) -> bool:
+    """True when the host is rejecting the model name, not the request shape.
+
+    Providers signal this inconsistently — 404 with `model_not_found`, or 400
+    with prose — so both the code and the body are consulted, and the check is
+    kept narrow enough that a genuine response-format rejection still falls
+    through to the next variant.
+    """
+    if response.status_code not in (400, 404):
+        return False
+    body = response.text[:600].lower()
+    return ("model_not_found" in body
+            or "does not exist" in body
+            or ("model" in body and "not found" in body)
+            or ("unknown model" in body))
+
+
 def _retry_after(response: httpx.Response, default: int = 20) -> int:
     raw = response.headers.get("Retry-After", "")
     try:
@@ -207,6 +224,18 @@ async def _openai_compatible(system: str, user: str, schema: dict,
                     # Not a format problem, so trying the other variants just
                     # burns more of a budget that is already exhausted.
                     raise LLMRateLimited(_retry_after(r))
+                if _is_unknown_model(r):
+                    # Not a format problem: the host does not have this model,
+                    # so every variant will fail the same way. Degrading
+                    # through them turns a one-line config error into a
+                    # generic "LLM request failed" — which is how a
+                    # decommissioned model once broke synthesis silently.
+                    raise LLMUnavailable(
+                        f"{settings.llm_base_url} has no model "
+                        f"'{settings.llm_model}'. Set SOURCED_LLM_MODEL to one "
+                        "this host serves — a model name is per-provider, so "
+                        "changing SOURCED_LLM_BASE_URL means changing it too."
+                    )
                 if r.status_code in (400, 404, 422):
                     # Almost always "this endpoint doesn't do that response
                     # format" — try the next, simpler shape.
