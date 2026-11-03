@@ -228,12 +228,28 @@ struct PaperExplanation: Codable {
     let paperID: String
     var verdict: String = ""
     var design: String = ""
+    /// What the paper set out to do. Stands in for the verdict when the paper
+    /// reports no result of its own — a review, an editorial, a protocol.
+    var purpose: String = ""
+    /// True when an open-access full text was read rather than the abstract.
+    var readFullText: Bool = false
 
     enum CodingKeys: String, CodingKey {
         case paperID = "paper_id"
-        case verdict, design
+        case readFullText = "read_full_text"
+        case verdict, design, purpose
     }
 
-    var hasVerdict: Bool { !verdict.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
-    var hasDesign: Bool { !design.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    var hasVerdict: Bool { !verdict.isBlank }
+    var hasDesign: Bool { !design.isBlank }
+    var hasPurpose: Bool { !purpose.isBlank }
+
+    /// Where the restatement came from, for the provenance line.
+    var sourceNote: String {
+        readFullText ? "From the paper's full text." : "From the abstract."
+    }
+}
+
+extension String {
+    var isBlank: Bool { trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }

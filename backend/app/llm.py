@@ -21,10 +21,14 @@ from __future__ import annotations
 
 import logging
 import re
+from typing import NamedTuple
+
+import httpx
 
 from .config import settings
 from .providers import LLMRateLimited, LLMUnavailable, complete_json
 from .schemas import Paper, SummaryClaim
+from .sources import europepmc
 
 log = logging.getLogger("sourced.llm")
 
@@ -572,62 +576,129 @@ _EXPLAIN_SCHEMA = {
             "description": "How the study was run, in plain language: who or "
                            "what was studied, how many, what was given, for "
                            "how long, what was compared against, what was "
-                           "measured. Empty string if the abstract does not "
+                           "measured. Empty string if the source does not "
                            "describe the method.",
         },
+        "purpose": {
+            "type": "string",
+            "description": "What this paper set out to do — the question it "
+                           "asked or the ground it covers. Always fill this "
+                           "in. It is what the reader sees when the paper "
+                           "reports no finding of its own.",
+        },
     },
-    "required": ["verdict", "design"],
+    "required": ["verdict", "design", "purpose"],
     "additionalProperties": False,
 }
 
 _EXPLAIN_SYSTEM = (
-    "You restate one research abstract for a curious non-specialist. Rules:\n"
-    "1. Use ONLY what the abstract says. No outside knowledge, no inference "
-    "about methods that aren't described, no filling gaps with what such a "
-    "study usually does.\n"
-    "2. If the abstract does not state the finding, return an empty verdict. "
-    "If it does not describe the method, return an empty design. An empty "
-    "string is the correct answer — never guess to fill the field.\n"
+    "You restate one research paper for a curious non-specialist. You are "
+    "given its full text when an open-access copy exists, and its abstract "
+    "otherwise. Rules:\n"
+    "1. Use ONLY what the provided text says. No outside knowledge, no "
+    "inference about methods that aren't described, no filling gaps with what "
+    "such a study usually does.\n"
+    "2. Read for the finding before concluding there isn't one. Papers state "
+    "results in many places — a conclusion, a results passage, a single "
+    "sentence late in a discussion. An abstract that opens with background "
+    "often still states its outcome in the last sentence. Look through the "
+    "whole text you were given.\n"
     "3. verdict: what was found, 1-2 sentences. Carry the statistical result "
     "with it — if the effect was not significant, say so plainly rather than "
     "repeating hedged phrasing like 'may improve'.\n"
-    "4. design: concrete and specific — group sizes, doses, duration, the "
+    "4. Leave verdict empty ONLY if the paper genuinely reports no result of "
+    "its own — a narrative review, an editorial, a protocol, a commentary, or "
+    "a record whose text was never supplied. Do not leave it empty because "
+    "the finding was hard to locate or is hedged. A null result IS a finding: "
+    "report it.\n"
+    "5. purpose: always fill this in, whether or not there is a verdict — the "
+    "question the paper asked or the ground it covers, in one plain sentence. "
+    "For a paper with no finding this is what the reader gets instead, so it "
+    "has to say what the paper is actually for, not that it lacks results.\n"
+    "6. design: concrete and specific — group sizes, doses, duration, the "
     "comparison (placebo / control / crossover), and the outcome measured, "
-    "whenever the abstract gives them. Say 'N participants' style numbers if "
+    "whenever the text gives them. Say 'N participants' style numbers if "
     "present. Plain words, no jargon: 'randomly split into two groups' beats "
-    "'parallel-arm randomised allocation'.\n"
-    "5. No preamble. Do not start with 'This study' every time; vary and be "
+    "'parallel-arm randomised allocation'. For a review, say what it reviewed "
+    "and how it selected the studies. Empty only if the text never says.\n"
+    "7. No preamble. Do not start with 'This study' every time; vary and be "
     "direct."
 )
 
 
-async def explain_paper(paper: Paper) -> tuple[str, str]:
-    """Returns (verdict, design) in plain language, or empty strings.
+class Explanation(NamedTuple):
+    verdict: str
+    design: str
+    purpose: str
+    # Which text the answer came from, so the UI can say so rather than
+    # claiming "from the abstract" over something read in the full paper.
+    read_full_text: bool = False
 
-    Both are derived strictly from the abstract. A paper with no abstract gets
-    no explainer — inventing a plausible method section for a study we cannot
-    read is exactly the failure this app exists to avoid.
+
+async def _source_text(paper: Paper) -> tuple[str, bool]:
+    """The best text available for this paper, and whether it is the full one.
+
+    An abstract is written to introduce a paper, not to report it: plenty
+    state only background and scope, which is how a real study ends up
+    looking like it has no finding. When an open-access copy exists, its
+    results and conclusions are what actually answer the question.
     """
-    if not (paper.abstract or "").strip():
-        return "", ""
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            full = await europepmc.fetch_full_text(
+                client, pmid=paper.pmid, doi=paper.doi)
+    except Exception as e:  # noqa: BLE001 — never fail the explainer over this
+        log.info("full text lookup failed for %s: %s", paper.id, e)
+        full = None
+
+    if full:
+        # The abstract rides along: it is the author's own one-paragraph
+        # statement of the result and is often the cleanest sentence in the
+        # paper, so dropping it loses signal even when the body is available.
+        abstract = _trim_abstract(paper.abstract) if paper.abstract else ""
+        head = f"Abstract:\n{abstract}\n\n" if abstract else ""
+        return f"{head}Full text (selected sections):\n{full}", True
+
+    return f"Abstract:\n{_trim_abstract(paper.abstract or '')}", False
+
+
+async def explain_paper(paper: Paper) -> Explanation:
+    """Plain-language verdict, design and purpose for one paper.
+
+    All three are derived strictly from the paper's own text — its full text
+    when an open-access copy exists, its abstract otherwise. A record with
+    neither gets nothing: inventing a plausible method section for a study we
+    cannot read is exactly the failure this app exists to avoid.
+    """
+    has_abstract = bool((paper.abstract or "").strip())
+    # A paper with no abstract may still have full text, so this is not an
+    # early exit on its own — only a paper with neither is hopeless.
+    source, read_full = await _source_text(paper)
+    if not read_full and not has_abstract:
+        return Explanation("", "", "")
     if settings.mock_mode:
-        return _mock_explain(paper)
+        verdict, design = _mock_explain(paper)
+        return Explanation(verdict, design, "")
 
     user = (
         f"Title: {paper.title}\n"
         f"Design (classifier's guess, may be wrong): {paper.study_type.value}\n\n"
-        f"Abstract:\n{_trim_abstract(paper.abstract)}"
+        f"{source}"
     )
     try:
         data = await complete_json(system=_EXPLAIN_SYSTEM, user=user,
-                                   schema=_EXPLAIN_SCHEMA, max_tokens=900)
+                                   schema=_EXPLAIN_SCHEMA, max_tokens=1100)
     except LLMRateLimited as e:
         raise SummaryRateLimited(e.retry_after) from e
     except LLMUnavailable as e:
         raise SummaryUnavailable(str(e)) from e
 
-    return (str(data.get("verdict", "")).strip(),
-            str(data.get("design", "")).strip())
+    return Explanation(
+        verdict=str(data.get("verdict", "")).strip(),
+        design=str(data.get("design", "")).strip(),
+        purpose=str(data.get("purpose", "")).strip(),
+        read_full_text=read_full,
+    )
 
 
 def _mock_explain(paper: Paper) -> tuple[str, str]:

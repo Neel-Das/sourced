@@ -162,18 +162,23 @@ async def explain_endpoint(req: ExplainRequest) -> ExplainResponse:
         return cached
 
     try:
-        verdict, design = await explain_paper(paper)
+        explanation = await explain_paper(paper)
     except SummaryRateLimited as e:
         raise HTTPException(status_code=429, detail=str(e),
                             headers={"Retry-After": str(e.retry_after)})
     except SummaryUnavailable as e:
         raise HTTPException(status_code=503, detail=str(e))
 
-    response = ExplainResponse(paper_id=paper.id, verdict=verdict, design=design)
-    # Only cache a real answer. An empty pair from a model hiccup would
-    # otherwise be pinned for the whole TTL; an abstract-less paper returns
-    # empty deterministically and costs nothing to recompute.
-    if verdict or design:
+    verdict, design = explanation.verdict, explanation.design
+    response = ExplainResponse(
+        paper_id=paper.id, verdict=verdict, design=design,
+        purpose=explanation.purpose,
+        read_full_text=explanation.read_full_text,
+    )
+    # Only cache a real answer. An empty result from a model hiccup would
+    # otherwise be pinned for the whole TTL; a paper with no readable text
+    # returns empty deterministically and costs nothing to recompute.
+    if verdict or design or explanation.purpose:
         pipeline.explain_cache.set(paper.id, response)
     return response
 

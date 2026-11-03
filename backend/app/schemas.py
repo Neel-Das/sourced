@@ -125,3 +125,10 @@ class ExplainResponse(BaseModel):
     paper_id: str
     verdict: str = ""
     design: str = ""
+    # What the paper set out to do. Shown in place of the verdict when the
+    # paper reports no result of its own — a review, an editorial, a protocol
+    # — so that case says what the paper is for rather than only what it
+    # isn't.
+    purpose: str = ""
+    # True when an open-access full text was read, not just the abstract.
+    read_full_text: bool = False

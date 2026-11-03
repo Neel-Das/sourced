@@ -50,8 +50,7 @@ struct PaperDetailView: View {
                 CollapsibleSection(title: "Verdict",
                                    trailingNote: explainerNote,
                                    isExpanded: $showVerdict) {
-                    explanationBody(\.verdict,
-                                    fallback: "This abstract doesn't state a clear finding.")
+                    explanationBody(\.verdict, kind: .verdict)
                 }
 
                 Rule().padding(.vertical, 20)
@@ -59,8 +58,7 @@ struct PaperDetailView: View {
                 CollapsibleSection(title: "Experimental design",
                                    trailingNote: explainerNote,
                                    isExpanded: $showDesign) {
-                    explanationBody(\.design,
-                                    fallback: "This abstract doesn't describe how the study was run.")
+                    explanationBody(\.design, kind: .design)
                 }
 
                 if let abstract = paper.abstract {
@@ -97,36 +95,68 @@ struct PaperDetailView: View {
         }
     }
 
+    private enum ExplanationKind { case verdict, design }
+
     /// Renders one field of the explanation, or the matching placeholder.
+    ///
+    /// The verdict has a second string to fall back on. A review, editorial or
+    /// protocol reports no result of its own, and saying only "no clear
+    /// finding" tells the reader nothing about a paper that may still be worth
+    /// opening — so that case shows what the paper is actually for.
     @ViewBuilder
     private func explanationBody(_ field: KeyPath<PaperExplanation, String>,
-                                 fallback: String) -> some View {
+                                 kind: ExplanationKind) -> some View {
         switch explainer.state {
         case .idle, .loading:
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("Reading the abstract")
+                Text("Reading the paper")
                     .serifText(14)
                     .foregroundStyle(Theme.faint)
             }
         case .unavailable:
             SectionProse(text: "", fallback:
-                "This record arrived without an abstract, so there is nothing to "
-                + "restate. Open the full text above to read the study itself.")
+                "This record arrived without an abstract and has no open-access "
+                + "full text, so there is nothing to restate. Open the publisher "
+                + "link above to read the study itself.")
         case .failed(let message):
             SectionProse(text: "", fallback: message)
         case .loaded(let explanation):
+            let body = explanation[keyPath: field]
             VStack(alignment: .leading, spacing: 8) {
-                SectionProse(text: explanation[keyPath: field], fallback: fallback)
-                if !explanation[keyPath: field].isEmpty {
+                if !body.isBlank {
+                    SectionProse(text: body, fallback: "")
                     // Short enough to read as a provenance label rather than a
                     // sentence, since it sits under both model-written
                     // sections and a full line would repeat as noise.
-                    Text("From the abstract.")
+                    Text(explanation.sourceNote)
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.faint)
+                } else if kind == .verdict, explanation.hasPurpose {
+                    Text("This paper reports no finding of its own. What it covers:")
+                        .serifText(14)
+                        .foregroundStyle(Theme.faint)
+                        .fixedSize(horizontal: false, vertical: true)
+                    SectionProse(text: explanation.purpose, fallback: "")
+                    Text(explanation.sourceNote)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.faint)
+                } else {
+                    SectionProse(text: "", fallback: emptyMessage(for: kind,
+                                                                  explanation: explanation))
                 }
             }
+        }
+    }
+
+    private func emptyMessage(for kind: ExplanationKind,
+                              explanation: PaperExplanation) -> String {
+        let source = explanation.readFullText ? "full text" : "abstract"
+        switch kind {
+        case .verdict:
+            return "This paper's \(source) doesn't state a finding."
+        case .design:
+            return "This paper's \(source) doesn't describe how the study was run."
         }
     }
 

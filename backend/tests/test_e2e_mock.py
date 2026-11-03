@@ -163,9 +163,12 @@ def test_explain_is_empty_rather_than_invented_without_an_abstract():
     from app.llm import explain_paper
     from app.schemas import Paper
 
+    # No abstract, and no identifier that could resolve to an open-access
+    # full text — so there is no text to read at all.
     bare = Paper(id="test:1", title="A study of something", authors=[],
-                 journal="J", year=2020, abstract=None)
-    assert asyncio.run(explain_paper(bare)) == ("", "")
+                 journal="J", year=2020, abstract=None, pmid=None, doi=None)
+    result = asyncio.run(explain_paper(bare))
+    assert (result.verdict, result.design, result.purpose) == ("", "", "")
 
 
 # --- significance tagging --------------------------------------------------
