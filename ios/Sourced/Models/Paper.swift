@@ -20,15 +20,20 @@ enum StudyType: String, Codable, CaseIterable {
         switch self {
         case .metaAnalysis: return "Meta-analysis"
         case .systematicReview: return "Systematic review"
-        case .rct: return "RCT"
-        case .cohort: return "Cohort"
+        // Plain language over initialisms and Latin: the badge has to say
+        // what kind of source this is to someone who isn't a researcher.
+        case .rct: return "Randomized trial"
+        case .cohort: return "Cohort study"
         case .caseControl: return "Case-control"
         case .crossSectional: return "Cross-sectional"
-        case .narrativeReview: return "Review"
+        // "Review" alone was ambiguous against "Systematic review" above.
+        case .narrativeReview: return "Narrative review"
         case .caseReport: return "Case report"
-        case .animal: return "Animal"
-        case .inVitro: return "In-vitro"
-        case .unknown: return "Unclassified"
+        case .animal: return "Animal study"
+        case .inVitro: return "Lab study"
+        // Not a verdict on the paper — the design just wasn't stated in the
+        // metadata we get. "Unclassified" read like a quality judgment.
+        case .unknown: return "Design unclear"
         }
     }
 

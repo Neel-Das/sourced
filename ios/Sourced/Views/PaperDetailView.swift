@@ -148,15 +148,15 @@ private struct ScoreBar: View {
                         .fill(Theme.rule)
                         .frame(height: 3)
                     Rectangle()
-                        .fill(Theme.muted)
+                        .fill(Theme.score(value))
                         .frame(width: geo.size.width * min(max(value, 0), 1), height: 3)
                 }
                 .frame(height: geo.size.height, alignment: .center)
             }
             .frame(width: 88, height: 12)
             Text(String(format: "%.2f", value))
-                .font(.system(size: 12).monospacedDigit())
-                .foregroundStyle(Theme.faint)
+                .font(.system(size: 12, weight: .medium).monospacedDigit())
+                .foregroundStyle(Theme.score(value))
         }
     }
 }

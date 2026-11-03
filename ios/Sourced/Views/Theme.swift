@@ -62,6 +62,31 @@ enum Theme {
             : UIColor(red: 0.08, green: 0.33, blue: 0.72, alpha: 1)
     })
 
+    /// Per-criterion score colour for the ranking breakdown: green strong,
+    /// amber middling, red weak.
+    ///
+    /// Deliberately a different ramp from `quality(_:)`. That one rates a
+    /// whole paper, where red would say "bad research" — wrong, since a
+    /// narrative review is lower in the evidence hierarchy but not bad. These
+    /// bars rate one criterion at a time, where red genuinely means "scores
+    /// poorly on this axis", which is the useful thing to show.
+    static func score(_ value: Double) -> Color {
+        Color(uiColor: UIColor { t in
+            let dark = t.userInterfaceStyle == .dark
+            switch value {
+            case 0.67...:
+                return dark ? UIColor(red: 0.40, green: 0.78, blue: 0.55, alpha: 1)
+                            : UIColor(red: 0.13, green: 0.55, blue: 0.35, alpha: 1)
+            case 0.40..<0.67:
+                return dark ? UIColor(red: 0.90, green: 0.72, blue: 0.34, alpha: 1)
+                            : UIColor(red: 0.72, green: 0.52, blue: 0.10, alpha: 1)
+            default:
+                return dark ? UIColor(red: 0.95, green: 0.50, blue: 0.47, alpha: 1)
+                            : UIColor(red: 0.74, green: 0.23, blue: 0.20, alpha: 1)
+            }
+        })
+    }
+
     /// Research-quality colour, keyed to the evidence tier (the same tier the
     /// shape mark encodes, so colour is redundant not sole — colourblind-safe).
     /// Muted, not traffic-light: a calm green / ochre / slate that reads as a
