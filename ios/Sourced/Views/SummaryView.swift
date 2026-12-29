@@ -70,7 +70,8 @@ struct SummaryView: View {
         guard let response else {
             return "Reading \(papers.count) paper\(papers.count == 1 ? "" : "s")"
         }
-        let count = response.citedPapers.count
+        // Papers a claim rests on, not every paper that was read.
+        let count = Set(response.claims.flatMap(\.citationIndexes)).count
         return "What \(count) paper\(count == 1 ? " says" : "s say")"
     }
 

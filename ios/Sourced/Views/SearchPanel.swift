@@ -15,8 +15,7 @@ struct SearchPanel: View {
         "how much protein is optimal for muscle growth",
         "how does caffeine affect sleep quality",
         "does creatine affect kidney function",
-        "does running lower blood pressure",
-        "is it ok to lift weights every day",
+        "does exercise lower blood pressure",
         "does intermittent fasting help fat loss",
         "does magnesium improve sleep",
     ]

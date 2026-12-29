@@ -23,14 +23,24 @@ final class SummaryViewModel: ObservableObject {
     @Published private(set) var state: State = .idle
 
     private let api: APIClient
-    init(api: APIClient = APIClient()) { self.api = api }
+    private let library: Library
+    init(api: APIClient = APIClient(), library: Library = .shared) {
+        self.api = api
+        self.library = library
+    }
 
     /// Lazy: only called on the "Summarize findings" tap, never automatically.
     func summarize(query: String, papers: [Paper]) async {
+        // Same question, same papers: the answer already written still stands.
+        if let saved = library.summary(for: query, papers: papers) {
+            state = .summary(saved)
+            return
+        }
         state = .loading
         do {
             let response = try await api.summarize(query: query, paperIDs: papers.map(\.id))
             if response.isSufficient {
+                library.save(response, for: query, papers: papers)
                 state = .summary(response)
             } else {
                 state = .insufficient(response.message ??

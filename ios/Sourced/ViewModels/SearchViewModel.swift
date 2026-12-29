@@ -25,13 +25,15 @@ final class SearchViewModel: ObservableObject {
     @Published private(set) var state: State = .idle
 
     private let api: APIClient
+    private let library: Library
     private var lastAttemptedQuery: String = ""
     /// Search stays reachable while one is running, so only the latest may
     /// write its answer.
     private var latestRun = 0
 
-    init(api: APIClient = APIClient()) {
+    init(api: APIClient = APIClient(), library: Library = .shared) {
         self.api = api
+        self.library = library
     }
 
     func runSearch(context: ModelContext?) async {
@@ -49,16 +51,43 @@ final class SearchViewModel: ObservableObject {
                 record(context, query: trimmed, count: 0, hadResults: false)
             } else {
                 state = .results(response)
+                library.save(response, for: trimmed)
                 record(context, query: trimmed, count: response.papers.count, hadResults: true)
             }
         } catch let error as APIError {
+            let saved = error.isRetryable ? await onPhone(trimmed) : nil
             guard run == latestRun else { return }
+            if let saved {
+                state = .results(saved)
+                record(context, query: trimmed, count: saved.papers.count, hadResults: true)
+                return
+            }
+            if case .transport = error {
+                state = .failed(error.localizedDescription
+                                + " Nothing saved on this phone covers that yet.", retryable: true)
+                return
+            }
             state = .failed(error.errorDescription ?? "Something went wrong.",
                             retryable: error.isRetryable)
         } catch {
             guard run == latestRun else { return }
             state = .failed(error.localizedDescription, retryable: true)
         }
+    }
+
+    /// What this phone already holds on a question: its own past answer, or
+    /// failing that, saved papers on the same topic.
+    private func onPhone(_ question: String) async -> SearchResponse? {
+        let library = library
+        return await Task.detached {
+            library.search(for: question) ?? library.papers(matching: question)
+        }.value
+    }
+
+    /// A synthesis needs the model, unless one was already written.
+    func canSynthesize(_ response: SearchResponse) -> Bool {
+        response.origin == .live
+            || library.summary(for: response.query, papers: response.papers) != nil
     }
 
     func retry(context: ModelContext?) async {

@@ -28,12 +28,21 @@ final class ExplanationViewModel: ObservableObject {
     @Published private(set) var state: State = .idle
 
     private let api: APIClient
-    init(api: APIClient = APIClient()) { self.api = api }
+    private let library: Library
+    init(api: APIClient = APIClient(), library: Library = .shared) {
+        self.api = api
+        self.library = library
+    }
 
     func load(paper: Paper) async {
         // Guard against the repeated `.task` fires SwiftUI can issue when a
         // detail view is re-identified during a push animation.
         if case .idle = state {} else { return }
+
+        if let saved = library.explanation(for: paper.id) {
+            state = .loaded(saved)
+            return
+        }
 
         guard let abstract = paper.abstract,
               !abstract.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
@@ -43,8 +52,14 @@ final class ExplanationViewModel: ObservableObject {
 
         state = .loading
         do {
-            state = .loaded(try await api.explain(paperID: paper.id))
+            let explanation = try await api.explain(paperID: paper.id)
+            library.save(explanation)
+            state = .loaded(explanation)
         } catch let error as APIError {
+            if case .transport = error {
+                state = .failed(error.localizedDescription + " The abstract is saved below.")
+                return
+            }
             state = .failed(error.errorDescription ?? "Couldn't read this paper.")
         } catch {
             state = .failed(error.localizedDescription)

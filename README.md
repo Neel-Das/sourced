@@ -120,6 +120,19 @@ smaller models.
 - Upstream 429s surface to the client as an HTTP 429 with `Retry-After`; the iOS
   app renders a retry state, never a crash or blank screen.
 
+### Working offline
+
+The iOS app keeps every search, synthesis and paper breakdown it fetches
+(`ios/Sourced/Storage/Library.swift`). When the backend can't be reached it shows
+the saved answer to the same question, or else saved papers on the same topic,
+and says so on the page. Deleting a question from History deletes its copy too.
+
+`ios/Sourced/Resources/StarterLibrary.json` ships with the app so a fresh install
+has something to read. Rebuild it from `backend/` with
+`python -m scripts.build_starter_library`, which refuses any paper that isn't
+CC BY or CC0. Don't build it from `fixtures/`: those records are for tests, and
+some are invented.
+
 ---
 
 ## The ranking module (core IP)

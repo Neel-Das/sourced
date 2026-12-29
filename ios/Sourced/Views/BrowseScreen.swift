@@ -104,7 +104,9 @@ struct BrowseScreen: View {
             case .loading, .results:
                 // One view for both, so results settle into the page that was
                 // already there. A new question is a new page.
-                ResultsList(query: vm.query, response: results)
+                ResultsList(query: vm.query, response: results) {
+                    Task { await vm.retry(context: context) }
+                }
                     .id(vm.query)
             case .noResults(let response):
                 NoResultsView(response: response) { search($0) }
@@ -134,7 +136,7 @@ struct BrowseScreen: View {
                     ReadPaperButton(url: url)
                         .transition(.opacity)
                 }
-            } else if results != nil {
+            } else if let results, vm.canSynthesize(results) {
                 SynthesizeButton { showSummary = true }
                     .transition(.opacity)
             }

@@ -6,6 +6,7 @@ struct ResultsList: View {
     let query: String
     /// Nil while the search is running.
     let response: SearchResponse?
+    let onRefresh: () -> Void
 
     var body: some View {
         ScrollView {
@@ -15,6 +16,8 @@ struct ResultsList: View {
                     .padding(.horizontal, Theme.margin)
                     .padding(.top, 20)
                     .padding(.bottom, 14)
+
+                if let provenance { offlineNote(provenance) }
 
                 ZStack(alignment: .top) {
                     if let response {
@@ -31,7 +34,38 @@ struct ResultsList: View {
 
     private var status: String {
         guard let count = response?.papers.count else { return "Searching the research" }
-        return "\(count) peer-reviewed paper\(count == 1 ? "" : "s")"
+        let noun = count == 1 ? "paper" : "papers"
+        return response?.origin == .live ? "\(count) peer-reviewed \(noun)"
+                                         : "\(count) saved \(noun)"
+    }
+
+    /// Says plainly when these aren't fresh results. Nil when they are.
+    private var provenance: String? {
+        switch response?.origin {
+        case .saved(let date):
+            return "Couldn't connect. Showing what was saved "
+                + date.formatted(.dateTime.month(.abbreviated).day().year()) + "."
+        case .matched:
+            return "Couldn't connect. These are papers on your phone about the same topic."
+        case .live, nil:
+            return nil
+        }
+    }
+
+    private func offlineNote(_ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(text)
+                .metaText(14)
+                .foregroundStyle(Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Button("Try again", action: onRefresh)
+                .metaText(14, weight: .medium)
+                .foregroundStyle(Theme.link)
+                .accessibilityIdentifier("results.refresh")
+        }
+        .padding(.horizontal, Theme.margin)
+        .padding(.bottom, 10)
     }
 
     private func papers(_ response: SearchResponse) -> some View {

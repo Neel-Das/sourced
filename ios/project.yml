@@ -29,3 +29,22 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         # The catalog holds colours only; there is no app icon yet.
         ASSETCATALOG_COMPILER_APPICON_NAME: ""
+  SourcedTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - SourcedTests
+    dependencies:
+      - target: Sourced
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+        PRODUCT_BUNDLE_IDENTIFIER: com.sourced.app.tests
+schemes:
+  Sourced:
+    build:
+      targets:
+        Sourced: all
+        SourcedTests: [test]
+    test:
+      targets: [SourcedTests]

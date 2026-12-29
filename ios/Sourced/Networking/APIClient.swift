@@ -18,8 +18,16 @@ enum APIError: LocalizedError {
             return message ?? "The research databases are busy. Tap retry in a moment."
         case .server(_, let message): return message ?? "The server had a problem. Please retry."
         case .decoding: return "Couldn't read the server's response."
-        case .transport: return "Network error. Check your connection and retry."
+        case .transport:
+            return isOffline ? "You're offline." : "Can't reach Sourced right now."
         }
+    }
+
+    /// The phone itself has no connection, as opposed to the server being away.
+    var isOffline: Bool {
+        guard case .transport(let error) = self, let code = (error as? URLError)?.code
+        else { return false }
+        return [.notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff].contains(code)
     }
 
     /// True for states the UI should offer an explicit retry button for.
@@ -79,6 +87,12 @@ struct APIClient {
         let data: Data
         let response: URLResponse
         do {
+            // Knock first. The real request has to be allowed minutes, so on
+            // its own it would take minutes to notice nobody is there.
+            _ = try await URLSession.shared.data(
+                for: URLRequest(url: baseURL.appendingPathComponent("health"),
+                                cachePolicy: .reloadIgnoringLocalCacheData,
+                                timeoutInterval: 4))
             var request = request
             // URLSession defaults to 60s, which a locally-hosted model can
             // exceed on a long synthesis — an 8B model on a laptop takes

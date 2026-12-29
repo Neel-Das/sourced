@@ -63,6 +63,8 @@ struct Paper: Codable, Identifiable, Hashable {
     var citationCount: Int?
     var openAccess: Bool = false
     var openAccessURL: String?
+    /// Set only on papers shipped with the app, whose licence asks for credit.
+    var license: String?
     var tldr: String?
     var score: Double = 0
     var scoreComponents: [String: Double] = [:]
@@ -70,7 +72,7 @@ struct Paper: Codable, Identifiable, Hashable {
     var relevanceBlurb: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, title, authors, journal, year, doi, pmid, url, abstract
+        case id, title, authors, journal, year, doi, pmid, url, abstract, license
         case studyType = "study_type"
         case isPreprint = "is_preprint"
         case citationCount = "citation_count"
@@ -119,6 +121,17 @@ struct SearchResponse: Codable {
     var message: String?
     var suggestions: [Suggestion] = []
     var broadenedQuery: String?
+    /// Where this copy came from. Set on the phone, never sent or stored.
+    var origin: Origin = .live
+
+    enum Origin: Equatable {
+        /// Just fetched.
+        case live
+        /// The answer to this question as it stood on a date.
+        case saved(Date)
+        /// Put together from papers on the phone; nobody asked exactly this.
+        case matched
+    }
 
     enum CodingKeys: String, CodingKey {
         case status, query, papers, message, suggestions

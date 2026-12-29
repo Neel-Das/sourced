@@ -67,7 +67,10 @@ struct HistorySheet: View {
     }
 
     private func delete(_ offsets: IndexSet) {
-        for index in offsets { context.delete(history[index]) }
+        for index in offsets {
+            Library.shared.remove(question: history[index].query)
+            context.delete(history[index])
+        }
         try? context.save()
     }
 }

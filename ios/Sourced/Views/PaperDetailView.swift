@@ -59,10 +59,17 @@ struct PaperDetailView: View {
                 if let abstract = paper.abstract {
                     Rule().padding(.vertical, 20)
                     CollapsibleSection(title: "Abstract", isExpanded: $showAbstract) {
-                        Text(abstract)
-                            .bodyText()
-                            .foregroundStyle(Theme.ink)
-                            .fixedSize(horizontal: false, vertical: true)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(abstract)
+                                .bodyText()
+                                .foregroundStyle(Theme.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if let license = paper.license {
+                                Text("© \(paper.authorsShort) Shared under \(license).")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(Theme.faint)
+                            }
+                        }
                     }
                 }
 
@@ -82,7 +89,13 @@ struct PaperDetailView: View {
         .background(Theme.paper.ignoresSafeArea())
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await explainer.load(paper: paper) }
+        .task {
+            await explainer.load(paper: paper)
+            // Nothing digested to read, so open the next best thing.
+            if case .failed = explainer.state {
+                withAnimation(reduceMotion ? nil : Motion.disclosure) { showAbstract = true }
+            }
+        }
     }
 
     /// Short status beside the chevron on both model-written sections, so a
