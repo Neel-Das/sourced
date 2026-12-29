@@ -34,8 +34,8 @@ targets:
         MARKETING_VERSION: "2.0"
         CURRENT_PROJECT_VERSION: "5"
         SOURCED_API_URL: "http://localhost:8077"
-        # The catalog holds colours only; there is no app icon yet.
-        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        # Drawn by scripts/make_app_icon.swift.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   SourcedTests:
     type: bundle.unit-test
     platform: iOS
