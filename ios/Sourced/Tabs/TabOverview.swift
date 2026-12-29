@@ -275,7 +275,7 @@ struct CardFace: View {
             .background(Theme.paper)
             .clipped()
             .accessibilityHidden(true)
-            .task(id: tab.question) {
+            .task(id: "\(picture == nil) \(tab.question)") {
                 guard picture == nil, tab.model?.results == nil else { return }
                 let question = tab.question
                 saved = await Task.detached { Library.shared.search(for: question) }.value
