@@ -32,6 +32,19 @@ struct ReadPaperButton: View {
     }
 }
 
+/// "Read paper" for a page outside the tabs, whose bar has it otherwise.
+struct ReadingBar: ViewModifier {
+    let paper: Paper
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            if let url = paper.readingURL {
+                ReadPaperButton(url: url).padding(.bottom, Theme.barMargin)
+            }
+        }
+    }
+}
+
 private struct WebPage: UIViewControllerRepresentable {
     let url: URL
 

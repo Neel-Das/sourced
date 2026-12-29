@@ -53,6 +53,7 @@ struct OnboardingView: View {
         .sheet(item: $openPaper) { paper in
             NavigationStack {
                 PaperDetailView(paper: paper)
+                    .modifier(ReadingBar(paper: paper))
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) {
                             CloseButton { openPaper = nil }

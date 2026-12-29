@@ -51,6 +51,7 @@ struct SummaryView: View {
         .onDisappear { retry?.cancel() }
         .navigationDestination(item: $selectedPaper) { paper in
             PaperDetailView(paper: paper)
+                .modifier(ReadingBar(paper: paper))
         }
     }
 
