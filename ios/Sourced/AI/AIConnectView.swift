@@ -259,6 +259,8 @@ private struct ClaudeKeySheet: View {
     @State private var key = ""
     @State private var problem: String?
     @State private var check: Task<Void, Never>?
+    /// What the problem on screen is about.
+    @State private var checked = ""
     @Environment(\.dismiss) private var dismiss
     @FocusState private var isTyping: Bool
 
@@ -346,16 +348,18 @@ private struct ClaudeKeySheet: View {
         .presentationCornerRadius(30)
         .presentationBackground(Theme.paper)
         .animation(Motion.state, value: problem)
-        .onChange(of: key) { problem = nil }
+        .onChange(of: key) { if key != checked { problem = nil } }
         .onAppear { isTyping = true }
         .onDisappear {
             check?.cancel()
             key = ""
+            checked = ""
         }
     }
 
     private func add() {
         guard check == nil, !key.isBlank else { return }
+        checked = key
         check = Task {
             defer { check = nil }
             do {
