@@ -3,9 +3,8 @@ import SwiftUI
 /// AI-synthesized summary with tappable inline citations. Triggered only from
 /// the "Synthesize the evidence" button — never generated automatically.
 ///
-/// Set like a review article: each claim is running serif prose followed by
-/// superscript-style reference marks, so the citation is attached to the
-/// sentence rather than floating in a tinted chip.
+/// Each claim is running serif prose with its sources directly beneath, as
+/// tappable pills numbered the way the results page numbers them.
 struct SummaryView: View {
     let query: String
     let papers: [Paper]
@@ -19,8 +18,8 @@ struct SummaryView: View {
             case .idle, .loading:
                 VStack(spacing: 26) {
                     GooeyLoader()
-                    Text("synthesizing peer-reviewed evidence")
-                        .serifText(15)
+                    Text("Reading \(papers.count) papers")
+                        .metaText(15)
                         .foregroundStyle(Theme.muted)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -41,7 +40,7 @@ struct SummaryView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Done") { dismiss() }
+                CloseButton { dismiss() }
             }
         }
         .task { await vm.summarize(query: query, papers: papers) }
@@ -53,13 +52,9 @@ struct SummaryView: View {
     private func summaryContent(_ response: SummaryResponse) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                SectionLabel("Synthesis")
-                    .padding(.bottom, 8)
-                Text(query)
-                    .displayTitle(20)
-                    .foregroundStyle(Theme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.bottom, 16)
+                Headline(primary: query.sentenceCased,
+                         secondary: "What \(response.citedPapers.count) papers say.", breaks: true)
+                    .padding(.bottom, 20)
 
                 if response.conflictsNoted {
                     Text("Findings conflict across these studies. Both sides are attributed below.")
@@ -76,8 +71,6 @@ struct SummaryView: View {
                         .padding(.bottom, 18)
                 }
 
-                Rule().padding(.bottom, 18)
-
                 VStack(alignment: .leading, spacing: 22) {
                     ForEach(response.claims) { claim in
                         ClaimRow(claim: claim, citedPapers: response.citedPapers) { paper in
@@ -88,7 +81,9 @@ struct SummaryView: View {
 
                 if !response.caveats.isEmpty {
                     Rule().padding(.vertical, 22)
-                    SectionLabel("Caveats")
+                    Text("Caveats")
+                        .metaText(17, weight: .semibold)
+                        .foregroundStyle(Theme.ink)
                         .padding(.bottom, 10)
                     VStack(alignment: .leading, spacing: 9) {
                         ForEach(response.caveats, id: \.self) { caveat in
@@ -133,12 +128,15 @@ private struct ClaimRow: View {
                         Button {
                             onTapCitation(paper)
                         } label: {
-                            Text("[\(index)] \(paper.authorsShort)")
-                                .font(.system(size: 12))
-                                .foregroundStyle(Theme.link)
-                                .underline(pattern: .dot)
+                            Text("\(index)  \(paper.authorsShort)")
+                                .metaText(12, weight: .medium)
+                                .foregroundStyle(Theme.ink)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(Theme.tile, in: Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(ChromePressStyle())
+                        .accessibilityLabel("Source \(index), \(paper.authorsShort)")
                     }
                 }
             }
@@ -183,10 +181,10 @@ private struct SignificanceTag: View {
                 .minimumScaleFactor(0.75)
         }
         .foregroundStyle(isNull ? Theme.paper : tint)
-        .padding(.horizontal, 7)
-        .padding(.vertical, 4)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
         .background {
-            RoundedRectangle(cornerRadius: 3)
+            Capsule()
                 .fill(isNull ? tint : tint.opacity(0.12))
         }
         .accessibilityElement(children: .ignore)

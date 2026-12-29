@@ -2,12 +2,11 @@ import SwiftUI
 
 /// Visual language for Sourced: a reading surface, not a dashboard.
 ///
-/// The app shows peer-reviewed research, so it borrows from print journals —
-/// serif headings, hairline rules instead of cards, generous margins, and
-/// letterspaced small-caps labels. Deliberately monochrome: color is reserved
-/// for the one thing that is genuinely a signal (a link you can tap). Evidence
-/// strength is encoded as a filled/half/hollow mark rather than a red-amber-
-/// green pill, so it survives grayscale and doesn't shout.
+/// Works like a browser: pages fill the screen and a few glass controls float
+/// over them. The interface speaks in the system sans, black and gray; serif is
+/// kept for the research itself, so what the app says and what a paper says
+/// never look alike. Colour is reserved for evidence quality, which is also
+/// encoded as a filled/half/hollow mark so it survives grayscale.
 enum Theme {
 
     // MARK: Palette
@@ -23,6 +22,19 @@ enum Theme {
     static let rule = Color(uiColor: .separator)
     /// Page background.
     static let paper = Color(uiColor: .systemBackground)
+
+    /// Tint over the search panel's blur.
+    static let panel = adaptive(light: UIColor(white: 0.96, alpha: 0.72),
+                                dark: UIColor(white: 0.11, alpha: 0.72))
+    /// The search field, the brightest thing on the panel.
+    static let field = adaptive(light: .white, dark: UIColor(white: 0.20, alpha: 1))
+    /// Unselected subject tiles.
+    static let tile = adaptive(light: UIColor(white: 0, alpha: 0.07),
+                               dark: UIColor(white: 1, alpha: 0.09))
+
+    private static func adaptive(light: UIColor, dark: UIColor) -> Color {
+        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+    }
 
     /// A sheet lying *on* the page. Identical to `paper` in light mode; in dark
     /// mode it lifts slightly, because a black sheet on a black background has
@@ -162,6 +174,8 @@ enum Theme {
     // MARK: Metrics
 
     static let margin: CGFloat = 20
+    /// Height of the floating controls.
+    static let barHeight: CGFloat = 48
     static let rowSpacing: CGFloat = 7
     static let hairline: CGFloat = 0.5
 }
@@ -258,35 +272,14 @@ enum Motion {
     static let release = Animation.smooth(duration: 0.25)
     /// One screen state dissolving into the next.
     static let state = Animation.easeInOut(duration: 0.25)
+    /// Search rising from the bottom, timed to travel with the keyboard.
+    static let panel = Animation.smooth(duration: 0.35)
     /// Sections opening and closing.
     static let disclosure = Animation.smooth(duration: 0.3)
     /// Content arriving for the first time.
     static let entrance = Animation.smooth(duration: 0.4)
 
     static func press(_ isPressed: Bool) -> Animation { isPressed ? press : release }
-}
-
-/// A quiet, bordered action. Replaces `.borderedProminent` — no fill, no tint.
-struct QuietButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 15, weight: .medium))
-            .foregroundStyle(Theme.ink)
-            .padding(.vertical, 11)
-            .padding(.horizontal, 16)
-            .frame(maxWidth: .infinity)
-            .overlay(
-                RoundedRectangle(cornerRadius: 3)
-                    .stroke(Theme.ink.opacity(configuration.isPressed ? 0.55 : 0.28),
-                            lineWidth: Theme.hairline)
-            )
-            .contentShape(Rectangle())
-            // Scale + opacity on press: instant, physical feedback that the
-            // control heard the tap. Subtle (0.97) per the design skills.
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .animation(Motion.press(configuration.isPressed), value: configuration.isPressed)
-    }
 }
 
 /// Press feedback for full-width tappable rows (results, prompts, history).

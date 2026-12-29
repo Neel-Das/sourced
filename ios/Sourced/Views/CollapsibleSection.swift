@@ -26,16 +26,18 @@ struct CollapsibleSection<Content: View>: View {
                 }
             } label: {
                 HStack(spacing: 8) {
-                    SectionLabel(title)
+                    Text(title)
+                        .metaText(17, weight: .semibold)
+                        .foregroundStyle(Theme.ink)
                     Spacer(minLength: 8)
                     if let note = trailingNote {
                         Text(note)
-                            .font(.system(size: 11))
+                            .font(.system(size: 13))
                             .foregroundStyle(Theme.faint)
                             .transition(.opacity)
                     }
                     Image(systemName: "chevron.down")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(Theme.muted)
                         .rotationEffect(.degrees(isExpanded ? 0 : -90))
                 }

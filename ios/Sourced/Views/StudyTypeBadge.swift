@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Study design, shown as a letterspaced label preceded by an evidence mark.
+/// Study design, shown as a label preceded by an evidence mark.
 ///
 /// The mark encodes the same tier the old red/amber/green pill did — filled =
 /// meta-analysis/systematic review/RCT, half = observational, hollow = weak
@@ -22,8 +22,8 @@ struct StudyTypeBadge: View {
     var body: some View {
         HStack(spacing: 5) {
             EvidenceMark(shape: designTier, color: colorTier)
-            Text((isPreprint ? "Preprint" : studyType.label).uppercased())
-                .labelText()
+            Text(isPreprint ? "Preprint" : studyType.label)
+                .metaText(12, weight: .medium)
                 .foregroundStyle(Theme.quality(colorTier))
         }
         .accessibilityElement(children: .ignore)

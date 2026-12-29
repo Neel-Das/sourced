@@ -9,64 +9,57 @@ struct NoResultsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text("No strong peer-reviewed research found")
-                    .displayTitle(21)
-                    .foregroundStyle(Theme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.bottom, 10)
-
-                Text(response.message ??
-                     "We couldn't find peer-reviewed studies specific to this question.")
-                    .serifText(15)
-                    .foregroundStyle(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.bottom, 20)
+                Headline(primary: "No strong research found.",
+                         secondary: "Nothing peer-reviewed answers this one directly.")
+                    .padding(.top, 20)
+                    .padding(.bottom, 22)
 
                 if let broadened = response.broadenedQuery, !broadened.isEmpty {
-                    Button {
-                        onBroaden(broadened)
-                    } label: {
-                        Text("Broaden to “\(broadened)”")
-                            .multilineTextAlignment(.center)
+                    Button { onBroaden(broadened) } label: {
+                        Label("Try “\(broadened)”", systemImage: "arrow.up.left.and.arrow.down.right")
+                            .multilineTextAlignment(.leading)
+                            .padding(.vertical, 10)
                     }
-                    .buttonStyle(QuietButtonStyle())
-                    .padding(.bottom, 26)
+                    .buttonStyle(PillButtonStyle())
+                    .accessibilityLabel("Broaden to \(broadened)")
+                    .accessibilityIdentifier("broaden")
+                    .padding(.bottom, 34)
                 }
 
                 if !response.suggestions.isEmpty {
-                    SectionLabel("Not peer-reviewed")
-                        .padding(.bottom, 6)
-                    Text("Reputable guideline and review starting points — shown because there were no research results, not as results.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Theme.faint)
+                    Text("Not peer-reviewed")
+                        .metaText(15, weight: .semibold)
+                        .foregroundStyle(Theme.ink)
+                    Text("Trusted places to look instead. These are not research results.")
+                        .metaText()
+                        .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.bottom, 12)
-                    Rule()
+                        .padding(.top, 2)
+                        .padding(.bottom, 10)
 
                     ForEach(response.suggestions) { suggestion in
                         if let url = URL(string: suggestion.url) {
                             Link(destination: url) {
-                                HStack {
+                                HStack(spacing: 12) {
+                                    IconTile(symbol: "globe")
                                     Text(suggestion.label)
-                                        .font(.system(size: 15))
-                                        .foregroundStyle(Theme.link)
-                                    Spacer()
+                                        .metaText(16)
+                                        .foregroundStyle(Theme.ink)
+                                    Spacer(minLength: 0)
                                     Image(systemName: "arrow.up.right")
-                                        .font(.system(size: 11, weight: .semibold))
+                                        .font(.system(size: 12, weight: .semibold))
                                         .foregroundStyle(Theme.faint)
                                 }
-                                .padding(.vertical, 14)
+                                .padding(.vertical, 9)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(RowPressStyle())
-                            Rule()
                         }
                     }
                 }
             }
             .padding(.horizontal, Theme.margin)
-            .padding(.vertical, 16)
+            .padding(.bottom, 16)
         }
-        .background(Theme.paper)
     }
 }

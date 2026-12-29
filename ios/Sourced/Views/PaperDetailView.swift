@@ -20,25 +20,27 @@ struct PaperDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                if let journal = paper.journal {
+                    SectionLabel(journal)
+                        .padding(.bottom, 10)
+                }
                 Text(paper.title)
-                    .displayTitle(23)
+                    .displayTitle(27, weight: .bold)
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.bottom, 14)
-
-                Text(paper.authorsShort)
-                    .metaText()
-                    .foregroundStyle(Theme.ink)
-                Text(paper.journalYear)
-                    .metaText()
-                    .foregroundStyle(Theme.muted)
                     .padding(.bottom, 12)
+
+                Text([paper.authorsShort, paper.year.map(String.init)]
+                    .compactMap { $0 }.joined(separator: " · "))
+                    .metaText(14)
+                    .foregroundStyle(Theme.muted)
+                    .padding(.bottom, 14)
 
                 HStack(spacing: 14) {
                     StudyTypeBadge(studyType: paper.studyType, isPreprint: paper.isPreprint, colorTier: paper.qualityTier)
                     if let count = paper.citationCount {
-                        Text("\(count) CITATION\(count == 1 ? "" : "S")")
-                            .labelText()
+                        Text("\(count) citation\(count == 1 ? "" : "s")")
+                            .metaText(12)
                             .foregroundStyle(Theme.muted)
                     }
                 }
@@ -77,13 +79,14 @@ struct PaperDetailView: View {
                 scoringSection
             }
             .padding(.horizontal, Theme.margin)
-            .padding(.vertical, 16)
+            .padding(.top, 24)
+            .padding(.bottom, 20)
             // The prose is taller than its placeholder; ease the sections
             // below it down rather than letting them jump.
             .animation(reduceMotion ? nil : Motion.disclosure,
                        value: explainer.state.isSettled)
         }
-        .background(Theme.paper)
+        .modifier(ReaderPage())
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .task { await explainer.load(paper: paper) }

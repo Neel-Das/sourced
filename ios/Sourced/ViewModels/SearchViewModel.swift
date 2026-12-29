@@ -26,13 +26,9 @@ final class SearchViewModel: ObservableObject {
 
     private let api: APIClient
     private var lastAttemptedQuery: String = ""
-
-    let examplePrompts = [
-        "optimal protein intake for muscle growth",
-        "does creatine affect kidney function",
-        "optimal rep range for hypertrophy",
-        "caffeine and endurance performance",
-    ]
+    /// Search stays reachable while one is running, so only the latest may
+    /// write its answer.
+    private var latestRun = 0
 
     init(api: APIClient = APIClient()) {
         self.api = api
@@ -42,9 +38,12 @@ final class SearchViewModel: ObservableObject {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count >= 3 else { return }
         lastAttemptedQuery = trimmed
+        latestRun += 1
+        let run = latestRun
         state = .loading
         do {
             let response = try await api.search(query: trimmed)
+            guard run == latestRun else { return }
             if response.isNoResults {
                 state = .noResults(response)
                 record(context, query: trimmed, count: 0, hadResults: false)
@@ -53,9 +52,11 @@ final class SearchViewModel: ObservableObject {
                 record(context, query: trimmed, count: response.papers.count, hadResults: true)
             }
         } catch let error as APIError {
+            guard run == latestRun else { return }
             state = .failed(error.errorDescription ?? "Something went wrong.",
                             retryable: error.isRetryable)
         } catch {
+            guard run == latestRun else { return }
             state = .failed(error.localizedDescription, retryable: true)
         }
     }

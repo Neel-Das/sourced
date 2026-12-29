@@ -1,109 +1,60 @@
 import SwiftUI
 
-/// The results page, set like a journal table of contents: a rule-separated
-/// list of entries rather than a stack of floating cards.
+/// The results page: the question as a headline, then the papers.
 struct ResultsList: View {
     let response: SearchResponse
-    @State private var showSummary = false
 
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                header
+                Headline(primary: response.query.sentenceCased, secondary: found, breaks: true)
+                    .padding(.horizontal, Theme.margin)
+                    .padding(.top, 20)
+                    .padding(.bottom, 14)
 
                 ForEach(Array(response.papers.enumerated()), id: \.element.id) { index, paper in
-                    VStack(spacing: 0) {
-                        NavigationLink(value: paper) {
-                            PaperRow(paper: paper, index: index + 1)
-                        }
-                        .buttonStyle(RowPressStyle())
-                        Rule()
+                    NavigationLink(value: paper) {
+                        PaperRow(paper: paper, index: index + 1)
                     }
+                    .buttonStyle(RowPressStyle())
+                    .accessibilityIdentifier("paper.\(index + 1)")
                     .staggeredAppear(index)
                 }
             }
-            .padding(.bottom, 8)
+            .padding(.bottom, 16)
         }
-        .background(Theme.paper)
-        .navigationDestination(for: Paper.self) { paper in
-            PaperDetailView(paper: paper)
-        }
-        .safeAreaInset(edge: .bottom) {
-            SynthesizeButton { showSummary = true }
-                .padding(.horizontal, Theme.margin)
-                .padding(.top, 14)
-                .padding(.bottom, 8)
-                // Solid backing so the button never collides with content
-                // scrolling under it, topped by a short fade that softens the
-                // edge instead of a hard 1px rule.
-                .background {
-                    Theme.paper.ignoresSafeArea(edges: .bottom)
-                }
-                .overlay(alignment: .top) {
-                    LinearGradient(colors: [Theme.paper.opacity(0), Theme.paper],
-                                   startPoint: .top, endPoint: .bottom)
-                        .frame(height: 20)
-                        .offset(y: -20)
-                        .allowsHitTesting(false)
-                }
-        }
-        .sheet(isPresented: $showSummary) {
-            NavigationStack {
-                SummaryView(query: response.query, papers: response.papers)
-            }
-        }
-        #if DEBUG
-        // Debug launch:  -SOURCED_LAUNCH_SUMMARY 1  opens the synthesis sheet
-        // straight away, so the summary screen can be verified headlessly.
-        .task {
-            if UserDefaults.standard.bool(forKey: "SOURCED_LAUNCH_SUMMARY") {
-                showSummary = true
-            }
-        }
-        #endif
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            SectionLabel("\(response.papers.count) peer-reviewed result\(response.papers.count == 1 ? "" : "s")")
-
-            if response.excludedRetractedCount > 0 {
-                Text("\(response.excludedRetractedCount) retracted paper\(response.excludedRetractedCount == 1 ? "" : "s") excluded.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.faint)
-            }
-        }
-        .padding(.horizontal, Theme.margin)
-        .padding(.top, 10)
-        .padding(.bottom, 12)
+    private var found: String {
+        let count = response.papers.count
+        var text = "\(count) peer-reviewed paper\(count == 1 ? "" : "s")."
+        let retracted = response.excludedRetractedCount
+        if retracted > 0 { text += " \(retracted) retracted, left out." }
+        return text
     }
 }
 
-/// One entry: a colour-coded quality spine and a hanging index beside a serif
-/// title and its metadata. The spine's colour is the research-quality tier, so
-/// the list reads as a quality gradient top to bottom.
+/// One paper: a numbered tile tinted by research quality, the title, where it
+/// was published, and what kind of study it is.
 struct PaperRow: View {
     let paper: Paper
     let index: Int
 
+    private var quality: Color { Theme.quality(paper.qualityTier) }
+
     var body: some View {
-        HStack(alignment: .top, spacing: 11) {
-            // Quality spine — coloured by overall ranking score, stretched to
-            // the row height via maxHeight.
-            RoundedRectangle(cornerRadius: 1.5)
-                .fill(Theme.quality(paper.qualityTier))
-                .frame(width: 3)
-                .frame(maxHeight: .infinity)
-
+        HStack(alignment: .top, spacing: 14) {
             Text("\(index)")
-                .font(.system(size: 12, design: .serif))
-                .foregroundStyle(Theme.faint)
-                .frame(width: 14, alignment: .trailing)
-                .padding(.top, 3)
+                .font(.system(size: 14, weight: .semibold).monospacedDigit())
+                .foregroundStyle(quality)
+                .frame(width: 32, height: 32)
+                .background(quality.opacity(0.14),
+                            in: RoundedRectangle(cornerRadius: 9, style: .continuous))
 
-            VStack(alignment: .leading, spacing: Theme.rowSpacing) {
+            VStack(alignment: .leading, spacing: 5) {
                 Text(paper.title)
-                    .displayTitle(17, weight: .medium)
+                    .metaText(17, weight: .medium)
+                    .tracking(-0.2)
                     .foregroundStyle(Theme.ink)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
@@ -111,28 +62,28 @@ struct PaperRow: View {
                 Text(paper.authorsShort + " · " + paper.journalYear)
                     .metaText()
                     .foregroundStyle(Theme.muted)
-                    .lineLimit(2)
+                    .lineLimit(1)
 
                 HStack(spacing: 10) {
-                    StudyTypeBadge(studyType: paper.studyType, isPreprint: paper.isPreprint, colorTier: paper.qualityTier)
+                    StudyTypeBadge(studyType: paper.studyType, isPreprint: paper.isPreprint,
+                                   colorTier: paper.qualityTier)
                     if paper.openAccess {
-                        Text("OPEN ACCESS")
-                            .labelText()
+                        Label("Free to read", systemImage: "lock.open")
+                            .metaText(12)
                             .foregroundStyle(Theme.muted)
                     }
                 }
-
-                if let blurb = paper.relevanceBlurb {
-                    Text(blurb)
-                        .serifText(14)
-                        .foregroundStyle(Theme.muted)
-                        .lineLimit(3)
-                        .padding(.top, 1)
-                }
+                .padding(.top, 1)
             }
+            Spacer(minLength: 0)
         }
         .padding(.horizontal, Theme.margin)
-        .padding(.vertical, 16)
+        .padding(.vertical, 13)
         .contentShape(Rectangle())
     }
+}
+
+extension String {
+    /// First letter raised, the rest left alone ("DHT" stays "DHT").
+    var sentenceCased: String { prefix(1).uppercased() + dropFirst() }
 }

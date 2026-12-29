@@ -151,7 +151,7 @@ struct SearchingView: View {
     private var caption: some View {
         VStack(spacing: 12) {
             Text(message)
-                .serifText(15)
+                .metaText(16, weight: .medium)
                 .foregroundStyle(Theme.muted)
 
             if !keywords.isEmpty {
