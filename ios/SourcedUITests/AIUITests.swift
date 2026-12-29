@@ -108,14 +108,18 @@ final class AIUITests: XCTestCase {
 
     // MARK: Writing
 
-    private func synthesize() {
+    private func search(_ question: String) {
         let field = app.textFields["search.field"]
         if !field.waitForExistence(timeout: 5) { app.buttons["bar.search"].tap() }
         XCTAssert(field.waitForExistence(timeout: 10))
         field.tap()
         // A question already answered on this simulator would open its saved
         // synthesis instead of asking for a new one.
-        field.typeText("does creatine affect kidney function \(Int.random(in: 1000...9999))\n")
+        field.typeText(question + "\n")
+    }
+
+    private func synthesize() {
+        search("does creatine affect kidney function \(Int.random(in: 1000...9999))")
         let button = app.buttons["bar.synthesize"]
         XCTAssert(button.waitForExistence(timeout: 20))
         button.tap()
@@ -129,6 +133,24 @@ final class AIUITests: XCTestCase {
         XCTAssertEqual(writer.label, "Written with your ChatGPT plan.")
         for _ in 0..<6 where !writer.isHittable { app.swipeUp() }
         snap("written")
+    }
+
+    /// The same two ways out on a paper's own page.
+    func testPaperPageOffersSourcedsAI() {
+        launch("chatGPT", ["-aiStubAnswer", "limit"])
+        search("best rep range for hypertrophy")
+        let paper = app.buttons["paper.1"]
+        XCTAssert(paper.waitForExistence(timeout: 20))
+        paper.tap()
+        let instead = app.buttons["ai.failure.included"]
+        XCTAssert(instead.waitForExistence(timeout: 20))
+        XCTAssert(app.buttons["ai.failure.usage"].isHittable)
+        XCTAssertFalse(app.buttons["ai.failure.retry"].exists)
+        snap("paper-limit")
+        instead.tap()
+        XCTAssert(instead.waitForNonExistence(timeout: 20))
+        XCTAssert(app.staticTexts["From the abstract."].waitForExistence(timeout: 10))
+        snap("paper-included")
     }
 
     func testUsageLimitOffersSourcedsAI() {

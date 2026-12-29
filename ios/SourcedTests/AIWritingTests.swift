@@ -153,6 +153,38 @@ final class AIWritingTests: XCTestCase {
         XCTAssertEqual(saved?.tokens?.refresh, "r0")
     }
 
+    /// The old refresh token is spent once a new one arrives, so a Keychain
+    /// that refuses the write must not cost the reader their sign-in.
+    func testRenewalSurvivesAKeychainThatRefusesTheWrite() async throws {
+        final class Stubborn: CredentialStore, @unchecked Sendable {
+            let inner = MemoryCredentialStore()
+            var refuses = false
+            func read(_ item: CredentialItem) -> Data? { inner.read(item) }
+            func write(_ data: Data, to item: CredentialItem) throws {
+                if refuses { throw Keychain.Failure(status: errSecInteractionNotAllowed) }
+                try inner.write(data, to: item)
+            }
+            func delete(_ item: CredentialItem) { inner.delete(item) }
+        }
+        connectChatGPT(expiresIn: -10)
+        let stubborn = Stubborn()
+        try stubborn.write(XCTUnwrap(store.read(.chatGPT)), to: .chatGPT)
+        stubborn.refuses = true
+        let server = server!
+        StubProtocol.handler = {
+            let n = server.note($0)
+            return Self.json(#"{"access_token":"a\#(n)","refresh_token":"r\#(n)","expires_in":3600}"#)
+        }
+        let session = ChatGPTSession(store: stubborn, http: http)
+        let first = try await session.accessToken()
+        XCTAssertEqual(first, "a1")
+        stubborn.refuses = false
+        let second = try await session.accessToken()
+        XCTAssertEqual(second, "a1")
+        XCTAssertEqual(server.requests.count, 1)
+        XCTAssertEqual(ChatGPTSession.records(in: stubborn).first?.tokens?.refresh, "r1")
+    }
+
     func testSigningOutRevokesAndForgets() async {
         connectChatGPT()
         let server = server!
@@ -298,6 +330,23 @@ final class AIWritingTests: XCTestCase {
         XCTAssertEqual(server.requests.count, 3)
     }
 
+    /// The same model again would be the same refusal.
+    func testAnUnsupportedModelIsReplaced() async throws {
+        connectChatGPT()
+        let server = server!
+        StubProtocol.handler = { request in
+            guard request.url == ChatGPT.responses else { return Self.models }
+            _ = server.note(request)
+            guard String(decoding: request.sentBody, as: UTF8.self).contains("small-mini") else { return Self.done }
+            return Self.json(#"{"error":{"code":"subscription_sharing_unsupported_capability","param":"model"}}"#, 400)
+        }
+        let writer = ChatGPTWriter(session: session, http: http)
+        _ = try await writer.write(prompt)
+        XCTAssertEqual(server.requests.count, 2)
+        _ = try await writer.write(prompt)
+        XCTAssertEqual(server.requests.count, 3)
+    }
+
     func testChatGPTFailures() async {
         let cases: [(Int, String, AIFailure.Reason, Int)] = [
             (429, #"{"error":{"code":"subscription_sharing_usage_limit_exceeded"}}"#, .limitReached, 1),
@@ -413,6 +462,18 @@ final class AIWritingTests: XCTestCase {
         XCTAssertNil(store.read(.claudeKey))
     }
 
+    /// A refusal of the old key, arriving late, says nothing about the new one.
+    func testReplacingAKeyMidRequestKeepsTheNewOne() async throws {
+        let store = store!
+        try store.write(Data("old".utf8), to: .claudeKey)
+        StubProtocol.handler = { _ in
+            try store.write(Data("new".utf8), to: .claudeKey)
+            return Self.json(#"{"error":{"type":"authentication_error"}}"#, 401)
+        }
+        _ = try? await ClaudeWriter(store: store, http: http).write(prompt)
+        XCTAssertEqual(store.read(.claudeKey), Data("new".utf8))
+    }
+
     // MARK: Choosing and falling back
 
     @MainActor
@@ -511,6 +572,37 @@ final class AIWritingTests: XCTestCase {
         XCTAssertEqual(account.provider, .chatGPT)
     }
 
+    /// Leaving isn't a failure, however the request happened to end.
+    @MainActor
+    func testClosingWhileItWritesIsNotAFailure() async throws {
+        let (vm, _, _) = makeModel()
+        let asked = expectation(description: "asked")
+        let paper = paper
+        serve { request in
+            if request.url == ChatGPT.models { return Self.models }
+            asked.fulfill()
+            Thread.sleep(forTimeInterval: 0.5)
+            return Self.stream(#"{"type":"response.output_text.delta","delta":"{"}"#)
+        }
+        let task = Task { await vm.summarize(query: "q", papers: [paper]) }
+        await fulfillment(of: [asked], timeout: 5)
+        task.cancel()
+        await task.value
+        XCTAssertEqual(vm.state, .idle)
+        XCTAssertNil(vm.aiFailure)
+        XCTAssertEqual(server.count("/summarize/finish"), 0)
+    }
+
+    @MainActor
+    func testAccountsWithTheSameEmailCanBeToldApart() throws {
+        let twins = ["oaiapp_aaaa1111", "oaiapp_bbbb2222"].map {
+            ChatGPTRecord(clientID: $0, issuer: ChatGPT.issuer, subject: "me", email: "reader@example.com")
+        }
+        try store.write(JSONEncoder().encode(twins), to: .chatGPT)
+        let account = AIAccount(store: store, defaults: defaults, http: http)
+        XCTAssertEqual(Set(account.knownChatGPTAccounts.map(\.label)).count, 2)
+    }
+
     @MainActor
     func testRevokedSignInIsNoticed() async {
         let (vm, account, _) = makeModel()
@@ -530,6 +622,27 @@ final class AIWritingTests: XCTestCase {
         await vm.load(paper: paper)
         guard case .loaded(let explanation) = vm.state else { return XCTFail("\(vm.state)") }
         XCTAssertTrue(explanation.readFullText)
+    }
+
+    /// Turning to Sourced's AI and finding it down must not be a dead end.
+    @MainActor
+    func testBreakdownCanBeTriedAgainWhenOurServerFails() async {
+        let (_, account, library) = makeModel()
+        serve { request in
+            request.url == ChatGPT.models ? Self.models
+                : Self.json(#"{"error":{"code":"subscription_sharing_usage_limit_exceeded"}}"#, 429)
+        }
+        let limited = StubProtocol.handler!
+        StubProtocol.handler = { request in
+            request.url!.path == "/explain" ? Self.json(#"{"detail":"Down."}"#, 503) : try limited(request)
+        }
+        let vm = ExplanationViewModel(api: api, library: library, account: account)
+        await vm.load(paper: paper)
+        XCTAssertEqual(vm.aiFailure?.reason, .limitReached)
+        await vm.retry(paper: paper, with: .included)
+        guard case .failed("Down.") = vm.state else { return XCTFail("\(vm.state)") }
+        XCTAssertNil(vm.aiFailure)
+        XCTAssertTrue(vm.isRetryable)
     }
 
     // MARK: Formats

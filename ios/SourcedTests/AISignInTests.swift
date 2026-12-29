@@ -1,3 +1,4 @@
+import Network
 import XCTest
 @testable import Sourced
 
@@ -190,7 +191,28 @@ final class AISignInTests: XCTestCase {
         await fulfillment(of: [got], timeout: 2)
     }
 
+    /// Browsers open spare connections, and other apps can too.
+    func testIdleConnectionsDoNotBlockTheReply() async throws {
+        let got = expectation(description: "callback")
+        let listener = LoopbackListener(path: "/a") { _ in got.fulfill() }
+        let url = try await listener.start(preferredPort: 0)
+        let idle = (0..<12).map { _ in
+            NWConnection(host: "127.0.0.1", port: .init(integerLiteral: UInt16(url.port!)), using: .tcp)
+        }
+        idle.forEach { $0.start(queue: .global()) }
+        defer { idle.forEach { $0.cancel() } }
+        try await Task.sleep(for: .milliseconds(500))
+        _ = try? await URLSession.shared.data(from: url)
+        await fulfillment(of: [got], timeout: 3)
+    }
+
     // MARK: End to end
+
+    @MainActor
+    func testJunkAtTheListenerDoesNotEndTheSignIn() async throws {
+        let (saved, _) = try await signIn(.isInterrupted)
+        XCTAssertEqual(saved.subject, "user-stub")
+    }
 
     @MainActor
     private func signIn(_ behaviour: StubBrowser.Behaviour = .allows, record: ChatGPTRecord? = nil,
@@ -232,7 +254,8 @@ final class AISignInTests: XCTestCase {
     func testSignInFailures() async {
         await assertSignInFails(.closes, .cancelled)
         await assertSignInFails(.denies, .denied)
-        await assertSignInFails(.forgesState, .stateMismatch)
+        // Not our reply, so it is ignored rather than allowed to end the attempt.
+        await assertSignInFails(.forgesState, timeout: .milliseconds(500), .timedOut)
         await assertSignInFails(.waits, timeout: .milliseconds(50), .timedOut)
         await assertSignInFails(.allows, record: record(subject: "someone-else"), .differentAccount)
         StubProtocol.handler = { _ in throw URLError(.notConnectedToInternet) }
