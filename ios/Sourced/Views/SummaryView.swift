@@ -134,7 +134,7 @@ struct SummaryView: View {
     }
 }
 
-private struct ClaimRow: View {
+struct ClaimRow: View {
     let claim: SummaryClaim
     let citedPapers: [Paper]
     let onTapCitation: (Paper) -> Void
@@ -194,7 +194,7 @@ private struct ClaimRow: View {
 /// A non-significant result keeps the loudest treatment — a solid fill rather
 /// than a tint — because it is the one a hurried reader is most likely to
 /// misread as an effect.
-private struct SignificanceTag: View {
+struct SignificanceTag: View {
     let significance: Significance
 
     private var isNull: Bool { significance == .notSignificant }
