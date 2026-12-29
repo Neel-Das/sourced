@@ -7,13 +7,21 @@ import UIKit
 /// is no bar. Taking over as the gesture's delegate leaves one condition:
 /// there has to be a page to go back to.
 struct SwipeBackEnabler: UIViewControllerRepresentable {
+    /// Hands over the view holding the pages, for taking their picture.
+    var onAppear: (UIView) -> Void = { _ in }
+
     func makeUIViewController(context: Context) -> Controller { Controller() }
-    func updateUIViewController(_ controller: Controller, context: Context) {}
+    func updateUIViewController(_ controller: Controller, context: Context) {
+        controller.onAppear = onAppear
+    }
 
     final class Controller: UIViewController, UIGestureRecognizerDelegate {
+        var onAppear: (UIView) -> Void = { _ in }
+
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)
             guard let navigation = navigationController else { return }
+            onAppear(navigation.view)
             navigation.interactivePopGestureRecognizer?.delegate = self
             navigation.interactivePopGestureRecognizer?.isEnabled = true
             if #available(iOS 26.0, *) {

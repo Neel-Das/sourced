@@ -6,18 +6,45 @@ struct ResultsList: View {
     let query: String
     /// Nil while the search is running.
     let response: SearchResponse?
-    let onRefresh: () -> Void
+    /// Whether the last try to reach the server failed.
+    let isOffline: Bool
+    /// Asking again while these stay readable.
+    let isRefreshing: Bool
+    /// Told which paper is at the top, or nil for the very top.
+    let onScroll: (String?) -> Void
+    let onOpen: (Paper) -> Void
+    let onRefresh: () async -> Void
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var position: String?
+    /// Papers already here when the page opens are simply there. Only ones
+    /// the reader waited for arrive one after another.
+    @State private var arrives: Bool
+
+    init(query: String, response: SearchResponse?, isOffline: Bool, isRefreshing: Bool,
+         topPaper: String?, onScroll: @escaping (String?) -> Void,
+         onOpen: @escaping (Paper) -> Void, onRefresh: @escaping () async -> Void) {
+        self.query = query
+        self.response = response
+        self.isOffline = isOffline
+        self.isRefreshing = isRefreshing
+        self.onScroll = onScroll
+        self.onOpen = onOpen
+        self.onRefresh = onRefresh
+        _position = State(initialValue: topPaper)
+        _arrives = State(initialValue: response == nil)
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 Headline(primary: query.sentenceCased, secondary: status,
-                         isWorking: response == nil)
+                         isWorking: response == nil || isRefreshing)
                     .padding(.horizontal, Theme.margin)
                     .padding(.top, 20)
                     .padding(.bottom, 14)
 
-                if let provenance { offlineNote(provenance) }
+                if let provenance, !isRefreshing { note(provenance) }
 
                 ZStack(alignment: .top) {
                     if let response {
@@ -28,40 +55,67 @@ struct ResultsList: View {
                 }
             }
             .padding(.bottom, 16)
+            // A readable line length on iPad.
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
+            .animation(Motion.state, value: isRefreshing)
         }
-        .scrollDisabled(response == nil)
+        .scrollPosition(id: $position, anchor: .top)
+        // Nothing to scroll to yet, unless the question alone is that long.
+        .scrollDisabled(response == nil && !typeSize.isAccessibilitySize)
+        .refreshable {
+            // On its own task: the pull's is cancelled when the page redraws.
+            await Task { await onRefresh() }.value
+        }
+        .onChange(of: position) {
+            onScroll(position == response?.papers.first?.id ? nil : position)
+        }
     }
 
     private var status: String {
         guard let count = response?.papers.count else { return "Searching the research" }
+        if isRefreshing { return "Checking for newer papers" }
         let noun = count == 1 ? "paper" : "papers"
-        return response?.origin == .live ? "\(count) peer-reviewed \(noun)"
+        return response?.origin == .live || !isOffline ? "\(count) peer-reviewed \(noun)"
                                          : "\(count) saved \(noun)"
     }
 
-    /// Says plainly when these aren't fresh results. Nil when they are.
+    /// Says plainly when these aren't fresh results. Nil when they are, or
+    /// when a reopened tab shows what it did earlier in the day.
     private var provenance: String? {
+        guard isOffline else {
+            guard case .saved(let date) = response?.origin,
+                  Date.now.timeIntervalSince(date) > 24 * 60 * 60 else { return nil }
+            return "Saved " + date.formatted(.dateTime.month(.abbreviated).day().year()) + "."
+        }
         switch response?.origin {
         case .saved(let date):
             return "Couldn't connect. Showing what was saved "
                 + date.formatted(.dateTime.month(.abbreviated).day().year()) + "."
         case .matched:
             return "Couldn't connect. These are papers on your phone about the same topic."
-        case .live, nil:
+        case .live:
+            return "Couldn't connect. These are the papers found earlier."
+        case nil:
             return nil
         }
     }
 
-    private func offlineNote(_ text: String) -> some View {
+    private func note(_ text: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(text)
                 .metaText(14)
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            Button("Try again", action: onRefresh)
-                .metaText(14, weight: .medium)
-                .foregroundStyle(Theme.link)
+            Button { Task { await onRefresh() } } label: {
+                Text(isOffline ? "Try again" : "Refresh")
+                    .metaText(14, weight: .medium)
+                    .foregroundStyle(Theme.link)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+                .padding(.vertical, -13)
                 .accessibilityIdentifier("results.refresh")
         }
         .padding(.horizontal, Theme.margin)
@@ -71,15 +125,13 @@ struct ResultsList: View {
     private func papers(_ response: SearchResponse) -> some View {
         LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(Array(response.papers.enumerated()), id: \.element.id) { index, paper in
-                NavigationLink(value: paper) {
-                    PaperRow(paper: paper)
-                }
+                Button { onOpen(paper) } label: { PaperRow(paper: paper) }
                 .buttonStyle(RowPressStyle())
                 .accessibilityIdentifier("paper.\(index + 1)")
                 .overlay(alignment: .top) {
                     if index > 0 { Rule().padding(.horizontal, Theme.margin) }
                 }
-                .staggeredAppear(index)
+                .staggeredAppear(arrives ? index : .max)
             }
             if response.excludedRetractedCount > 0 {
                 let count = response.excludedRetractedCount
@@ -90,6 +142,7 @@ struct ResultsList: View {
                     .padding(.top, 12)
             }
         }
+        .scrollTargetLayout()
     }
 
     /// Laid out like `PaperRow`, so real rows land where these were.

@@ -93,28 +93,72 @@ struct BarCircle: View {
     }
 }
 
-/// The app's only navigation: where you were, search, and the one action that
+/// Two overlapping pages would say "copies"; a number in a square is what
+/// browsers taught everyone to read as open tabs.
+struct TabCount: View {
+    let count: Int
+
+    var body: some View {
+        Text(count < 100 ? "\(count)" : "99")
+            .font(.system(size: 12, weight: .bold))
+            .monospacedDigit()
+            .contentTransition(.numericText(value: Double(count)))
+            .foregroundStyle(Theme.ink)
+            .frame(width: 22, height: 22)
+            .overlay(RoundedRectangle(cornerRadius: 6.5, style: .continuous)
+                .strokeBorder(Theme.ink, lineWidth: 1.8))
+            .animation(Motion.release, value: count)
+    }
+}
+
+/// Opens the tab overview.
+struct TabsButton: View {
+    let count: Int
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            TabCount(count: count)
+                .frame(width: Theme.barHeight, height: Theme.barHeight)
+                .contentShape(Circle())
+                .floatingGlass(in: Circle())
+        }
+        .buttonStyle(ChromePressStyle())
+        .accessibilityLabel("Tabs")
+        .accessibilityValue("\(count) open")
+    }
+}
+
+/// The app's main navigation: back, open tabs, search, and the one action that
 /// makes sense here. It stays put while pages move beneath it, so search is
 /// always under the same thumb.
 struct BottomBar<Trailing: View>: View {
     let isReading: Bool
-    let onLeading: () -> Void
+    let tabCount: Int
+    let onBack: () -> Void
+    let onTabs: () -> Void
     let onSearch: () -> Void
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
         HStack(spacing: 10) {
-            Button(action: onLeading) {
-                BarCircle(symbol: isReading ? "chevron.left" : "square.on.square")
+            if isReading {
+                Button(action: onBack) { BarCircle(symbol: "chevron.left") }
+                    .accessibilityLabel("Back")
+                    .accessibilityIdentifier("bar.leading")
+                    .transition(.opacity)
             }
-            .accessibilityLabel(isReading ? "Back" : "History")
-            .accessibilityIdentifier("bar.leading")
+
+            TabsButton(count: tabCount, action: onTabs)
+                .accessibilityIdentifier("bar.tabs")
 
             Button(action: onSearch) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(Theme.ink)
-                    .frame(width: 104, height: Theme.barHeight)
+                    // Gives up width first when the bar is full.
+                    .frame(minWidth: Theme.barHeight, maxWidth: 104)
+                    .frame(height: Theme.barHeight)
                     .contentShape(Capsule())
                     .floatingGlass(in: Capsule())
             }
@@ -122,11 +166,60 @@ struct BottomBar<Trailing: View>: View {
             .accessibilityIdentifier("bar.search")
 
             trailing()
+                .fixedSize()
         }
         .buttonStyle(ChromePressStyle())
-        .padding(.bottom, 6)
+        .padding(.horizontal, 12)
+        .padding(.bottom, Theme.barMargin)
         .frame(maxWidth: .infinity)
     }
+}
+
+/// What home needs besides search, kept to the corners so the sky stays clear.
+struct HomeControls: View {
+    let tabCount: Int
+    let onTabs: () -> Void
+    let onHistory: () -> Void
+    let onSettings: () -> Void
+
+    var body: some View {
+        HStack {
+            // Nothing open, nothing to go to.
+            if tabCount > 0 {
+                TabsButton(count: tabCount, action: onTabs)
+                    .accessibilityIdentifier("home.tabs")
+            }
+            Spacer()
+            HStack(spacing: 0) {
+                icon("clock", "History", action: onHistory)
+                    .accessibilityIdentifier("home.history")
+                icon("gearshape", "Settings", action: onSettings)
+                    .accessibilityIdentifier("home.settings")
+            }
+            .padding(.horizontal, 4)
+            .floatingGlass(in: Capsule())
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 4)
+    }
+
+    private func icon(_ symbol: String, _ label: String,
+                      action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(Theme.ink)
+                .frame(width: 46, height: Theme.barHeight)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(ChromePressStyle())
+        .accessibilityLabel(label)
+    }
+}
+
+extension Theme {
+    /// Between the floating bar and the bottom of the screen.
+    static let barMargin: CGFloat = 6
 }
 
 /// Press feedback for floating controls.

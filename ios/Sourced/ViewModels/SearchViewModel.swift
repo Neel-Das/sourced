@@ -1,8 +1,11 @@
 import Foundation
+import Observation
 import SwiftData
 
+/// One question and its answer. Each tab has its own.
 @MainActor
-final class SearchViewModel: ObservableObject {
+@Observable
+final class SearchViewModel {
     enum State: Equatable {
         case idle
         case loading
@@ -13,7 +16,9 @@ final class SearchViewModel: ObservableObject {
         static func == (lhs: State, rhs: State) -> Bool {
             switch (lhs, rhs) {
             case (.idle, .idle), (.loading, .loading): return true
-            case let (.results(a), .results(b)): return a.query == b.query
+            // Refreshing can bring other papers for the same question.
+            case let (.results(a), .results(b)):
+                return a.query == b.query && a.origin == b.origin && a.papers == b.papers
             case let (.noResults(a), .noResults(b)): return a.query == b.query
             case let (.failed(a, _), .failed(b, _)): return a == b
             default: return false
@@ -21,58 +26,119 @@ final class SearchViewModel: ObservableObject {
         }
     }
 
-    @Published var query: String = ""
-    @Published private(set) var state: State = .idle
+    private(set) var query = ""
+    private(set) var state: State = .idle
+    /// Asking again while the last answer stays on the page.
+    private(set) var isRefreshing = false
+    /// The server couldn't be reached last time. A copy read back from the
+    /// phone on purpose is not a sign of that.
+    private(set) var isOffline = false
 
-    private let api: APIClient
-    private let library: Library
-    private var lastAttemptedQuery: String = ""
+    /// What the server accepts.
+    static let shortest = 3
+    static let longest = 300
+
+    @ObservationIgnored private let api: APIClient
+    @ObservationIgnored private let library: Library
     /// Search stays reachable while one is running, so only the latest may
     /// write its answer.
-    private var latestRun = 0
+    @ObservationIgnored private var latestRun = 0
 
     init(api: APIClient = APIClient(), library: Library = .shared) {
         self.api = api
         self.library = library
     }
 
-    func runSearch(context: ModelContext?) async {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count >= 3 else { return }
-        lastAttemptedQuery = trimmed
+    var results: SearchResponse? {
+        if case .results(let response) = state { return response }
+        return nil
+    }
+
+    /// Asks the server, starting the page over.
+    func rerun(_ question: String, context: ModelContext?) async {
+        if begin(question) { await fetch(context: context) }
+    }
+
+    /// Puts up a question's page at once. `fetch` then answers it.
+    func begin(_ question: String) -> Bool {
+        let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard (Self.shortest...Self.longest).contains(trimmed.unicodeScalars.count) else { return false }
+        latestRun += 1
+        query = trimmed
+        isRefreshing = false
+        state = .loading
+        return true
+    }
+
+    func retry(context: ModelContext?) async {
+        guard state != .loading else { return }
+        await rerun(query, context: context)
+    }
+
+    /// Asks again without taking away the papers being read.
+    func refresh(context: ModelContext?) async {
+        guard results != nil, !isRefreshing else { return }
+        isRefreshing = true
+        await fetch(context: context)
+    }
+
+    /// Shows a question without asking the server: from the copy on this phone
+    /// if there is one. Returns whether there was.
+    @discardableResult
+    func restore(_ question: String) -> Bool {
+        latestRun += 1
+        query = question
+        guard let saved = library.search(for: question) else { return false }
+        isOffline = false
+        state = .results(saved)
+        return true
+    }
+
+    /// Drops any answer still on its way.
+    func abandon() { latestRun += 1 }
+
+    /// `isNew` is false for a tab reopened rather than a question asked.
+    func fetch(context: ModelContext?, isNew: Bool = true) async {
         latestRun += 1
         let run = latestRun
-        state = .loading
+        let question = query
         do {
-            let response = try await api.search(query: trimmed)
+            let response = try await api.search(query: question)
             guard run == latestRun else { return }
+            settle(offline: false)
             if response.isNoResults {
                 state = .noResults(response)
-                record(context, query: trimmed, count: 0, hadResults: false)
             } else {
                 state = .results(response)
-                library.save(response, for: trimmed)
-                record(context, query: trimmed, count: response.papers.count, hadResults: true)
+                library.save(response, for: question)
             }
-        } catch let error as APIError {
-            let saved = error.isRetryable ? await onPhone(trimmed) : nil
+            record(context, query: question, count: response.papers.count,
+                   hadResults: !response.isNoResults, isNew: isNew)
+        } catch {
+            let failure = error as? APIError
+            let retryable = failure?.isRetryable ?? true
+            let saved = retryable ? await onPhone(question) : nil
             guard run == latestRun else { return }
+            let current = results
+            settle(offline: true)
             if let saved {
                 state = .results(saved)
-                record(context, query: trimmed, count: saved.papers.count, hadResults: true)
-                return
-            }
-            if case .transport = error {
+                record(context, query: question, count: saved.papers.count,
+                       hadResults: true, isNew: isNew)
+            } else if let current {
+                state = .results(current)
+            } else if case .transport = failure {
                 state = .failed(error.localizedDescription
                                 + " Nothing saved on this phone covers that yet.", retryable: true)
-                return
+            } else {
+                state = .failed(error.localizedDescription, retryable: retryable)
             }
-            state = .failed(error.errorDescription ?? "Something went wrong.",
-                            retryable: error.isRetryable)
-        } catch {
-            guard run == latestRun else { return }
-            state = .failed(error.localizedDescription, retryable: true)
         }
+    }
+
+    private func settle(offline: Bool) {
+        isRefreshing = false
+        isOffline = offline
     }
 
     /// What this phone already holds on a question: its own past answer, or
@@ -86,21 +152,13 @@ final class SearchViewModel: ObservableObject {
 
     /// A synthesis needs the model, unless one was already written.
     func canSynthesize(_ response: SearchResponse) -> Bool {
-        response.origin == .live
-            || library.summary(for: response.query, papers: response.papers) != nil
+        !isOffline || library.summary(for: response.query, papers: response.papers) != nil
     }
 
-    func retry(context: ModelContext?) async {
-        query = lastAttemptedQuery
-        await runSearch(context: context)
-    }
-
-    func rerun(_ historyQuery: String, context: ModelContext?) async {
-        query = historyQuery
-        await runSearch(context: context)
-    }
-
-    private func record(_ context: ModelContext?, query: String, count: Int, hadResults: Bool) {
+    /// Only asking puts a question in history. Reopening a tab doesn't bring
+    /// back one that was deleted.
+    private func record(_ context: ModelContext?, query: String, count: Int,
+                        hadResults: Bool, isNew: Bool) {
         guard let context else { return }
         let descriptor = FetchDescriptor<SearchHistoryItem>(
             predicate: #Predicate { $0.query == query }
@@ -109,7 +167,7 @@ final class SearchViewModel: ObservableObject {
             existing.lastRun = .now
             existing.resultCount = count
             existing.hadResults = hadResults
-        } else {
+        } else if isNew {
             context.insert(SearchHistoryItem(query: query, resultCount: count, hadResults: hadResults))
         }
         try? context.save()

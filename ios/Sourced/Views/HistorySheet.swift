@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-/// Everything asked so far. Tapping a question runs it again.
+/// Everything asked so far. Tapping a question opens it in a tab.
 struct HistorySheet: View {
     let onSelect: (String) -> Void
 
@@ -9,6 +9,17 @@ struct HistorySheet: View {
     @Environment(\.dismiss) private var dismiss
     @Query(sort: \SearchHistoryItem.lastRun, order: .reverse)
     private var history: [SearchHistoryItem]
+    @State private var sought = ""
+    @State private var asksToClear = false
+
+    /// Below this, looking is quicker than typing.
+    private static let worthSearching = 10
+
+    private var shown: [SearchHistoryItem] {
+        let wanted = sought.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !wanted.isEmpty else { return history }
+        return history.filter { $0.query.localizedStandardContains(wanted) }
+    }
 
     var body: some View {
         NavigationStack {
@@ -19,6 +30,10 @@ struct HistorySheet: View {
                         .padding(.horizontal, Theme.margin)
                         .frame(maxHeight: .infinity, alignment: .top)
                         .padding(.top, 12)
+                } else if history.count >= Self.worthSearching || !sought.isEmpty {
+                    list.searchable(text: $sought,
+                                    placement: .navigationBarDrawer(displayMode: .always),
+                                    prompt: "Search history")
                 } else {
                     list
                 }
@@ -27,6 +42,20 @@ struct HistorySheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { CloseButton { dismiss() } }
+                if !history.isEmpty {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Clear all") { asksToClear = true }
+                            .tint(Theme.ink)
+                            .accessibilityIdentifier("history.clear")
+                            .confirmationDialog("Clear all history?", isPresented: $asksToClear,
+                                                titleVisibility: .visible) {
+                                Button("Clear all", role: .destructive) { delete(history) }
+                                Button("Cancel", role: .cancel) {}
+                            } message: {
+                                Text("This also removes the copies saved on this phone. Open tabs stay open.")
+                            }
+                    }
+                }
             }
         }
         .presentationDetents([.medium, .large])
@@ -35,7 +64,7 @@ struct HistorySheet: View {
 
     private var list: some View {
         List {
-            ForEach(history) { item in
+            ForEach(shown) { item in
                 Button { onSelect(item.query) } label: {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(item.query.sentenceCased)
@@ -51,10 +80,18 @@ struct HistorySheet: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(RowPressStyle())
+                .accessibilityIdentifier("history.item")
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
             }
-            .onDelete(perform: delete)
+            .onDelete { offsets in delete(offsets.map { shown[$0] }) }
+        }
+        .overlay {
+            if shown.isEmpty {
+                Text("No questions match.")
+                    .metaText(15)
+                    .foregroundStyle(Theme.muted)
+            }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
@@ -66,10 +103,12 @@ struct HistorySheet: View {
         return "\(day) · \(item.resultCount) result\(item.resultCount == 1 ? "" : "s")"
     }
 
-    private func delete(_ offsets: IndexSet) {
-        for index in offsets {
-            Library.shared.remove(question: history[index].query)
-            context.delete(history[index])
+    private func delete(_ items: [SearchHistoryItem]) {
+        // The system may hold its own copy of an answer.
+        URLCache.shared.removeAllCachedResponses()
+        for item in items {
+            Library.shared.remove(question: item.query)
+            context.delete(item)
         }
         try? context.save()
     }
