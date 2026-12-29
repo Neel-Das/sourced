@@ -114,6 +114,8 @@ final class AIAccount: ObservableObject {
         case .included: break
         case .claude: store.delete(.claudeKey)
         case .chatGPT:
+            // Telling OpenAI can take a while, and it is no longer connected.
+            chatGPTEmail = nil
             isConfirmed = await chatGPT.signOut()
             await chatGPTWriter.reset()
         }

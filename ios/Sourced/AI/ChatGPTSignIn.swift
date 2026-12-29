@@ -72,15 +72,15 @@ final class ChatGPTSignIn {
         catch { throw SignInError.noListener }
 
         let attempt = SignInAttempt(hostID: hostID, redirect: redirect, record: record,
-                                    issuedClientID: record == nil ? await session.unusedClientID : nil,
+                                    issuedClientID: record == nil ? await session.takeUnusedClientID() : nil,
                                     state: state)
         let callback = try await reply(to: attempt.url, keepingOpen: listener)
         // The reader may leave as soon as the browser closes; the code in hand
-        // works once, so see it through.
+        // works once, so see it through in a task nobody else can cancel.
         let background = BackgroundTime("Finishing ChatGPT sign-in")
         defer { background.end() }
         do {
-            return try await session.finish(attempt, callback: callback)
+            return try await Task { try await session.finish(attempt, callback: callback) }.value
         } catch let error as URLError where error.code != .cancelled {
             throw SignInError.offline
         }

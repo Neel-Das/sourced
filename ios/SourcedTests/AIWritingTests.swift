@@ -202,6 +202,15 @@ final class AIWritingTests: XCTestCase {
         XCTAssertNil(saved?.idToken)
         XCTAssertEqual(saved?.clientID, "mine")
 
+        // Forgotten before OpenAI is told, in case the app is closed meanwhile.
+        connectChatGPT()
+        let store = store!
+        StubProtocol.handler = { _ in
+            XCTAssertNil(ChatGPTSession.records(in: store).first?.tokens)
+            throw URLError(.timedOut)
+        }
+        _ = await session.signOut()
+
         // Can't be told, or told to send the token elsewhere: still forgotten here.
         for bad in [#"{"jwks_uri":"x","revocation_endpoint":"https://example.com/r"}"#, "broken"] {
             connectChatGPT()

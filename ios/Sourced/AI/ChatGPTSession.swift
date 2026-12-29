@@ -10,9 +10,9 @@ actor ChatGPTSession {
     private let store: CredentialStore
     private let http: ProviderHTTP
     private var refreshing: Task<ChatGPTRecord, Error>?
-    /// Issued to an attempt that failed before an account was known. Reused so
-    /// a retry doesn't register the app twice.
-    private(set) var unusedClientID: String?
+    /// Issued to a new registration that then failed. The next try uses it, so
+    /// the app isn't registered twice.
+    private var unusedClientID: String?
     private var isSigningOut = false
     /// Renewed, but the Keychain wouldn't take it. The stored refresh token is
     /// spent by then, so this copy is used until it can be saved.
@@ -52,10 +52,17 @@ actor ChatGPTSession {
 
     // MARK: Signing in
 
+    /// Good for one try. It may belong to an account the reader has since
+    /// turned away from, and holding on to it would shut out every other.
+    func takeUnusedClientID() -> String? {
+        defer { unusedClientID = nil }
+        return unusedClientID
+    }
+
     /// Turns a checked callback into a stored account.
     func finish(_ attempt: SignInAttempt, callback: URLComponents) async throws -> ChatGPTRecord {
         let (code, clientID) = try attempt.accept(callback)
-        if attempt.record == nil { unusedClientID = clientID }
+        if attempt.record == nil, attempt.issuedClientID == nil { unusedClientID = clientID }
 
         async let keys = keySet()
         let reply: TokenReply
@@ -67,20 +74,26 @@ actor ChatGPTSession {
             ])
         } catch is HTTPProblem { throw SignInError.refused }
 
-        guard let idToken = reply.id_token else { throw SignInError.invalidReply }
+        let idToken: String
         let person: IDToken
         do {
-            person = try IDToken(validating: idToken, keys: try await keys,
+            guard let given = reply.id_token else { throw SignInError.invalidReply }
+            idToken = given
+            person = try IDToken(validating: given, keys: try await keys,
                                  clientID: clientID, nonce: attempt.nonce)
-        } catch is IDToken.Rejection { throw SignInError.invalidReply
-        } catch is HTTPProblem { throw SignInError.refused
-        } catch is DecodingError { throw SignInError.refused }
+        } catch {
+            await discard(reply, clientID: clientID)
+            switch error {
+            case is IDToken.Rejection: throw SignInError.invalidReply
+            case is HTTPProblem, is DecodingError: throw SignInError.refused
+            default: throw error
+            }
+        }
 
         if let known = attempt.record, known.subject != person.subject {
             await discard(reply, clientID: clientID)
             throw SignInError.differentAccount
         }
-        try Task.checkCancellation()
 
         var record = ChatGPTRecord(clientID: clientID, issuer: ChatGPT.issuer, subject: person.subject,
                                    email: person.email, idToken: idToken)
@@ -179,14 +192,22 @@ actor ChatGPTSession {
 
     // MARK: Signing out
 
-    /// Ends the session with OpenAI, then forgets the tokens. False if OpenAI
-    /// couldn't be told; the phone has forgotten them all the same.
+    /// Forgets the tokens, then ends the session with OpenAI. In that order, so
+    /// closing the app half way can't leave them on the phone. False if OpenAI
+    /// couldn't be told.
     func signOut() async -> Bool {
         // Nothing may renew the session while it is being ended.
         isSigningOut = true
         defer { isSigningOut = false }
-        _ = try? await refreshing?.value
         guard var record = active else { return true }
+        let background = await BackgroundTime("Disconnecting ChatGPT")
+        defer { Task { await background.end() } }
+        forget(record)
+        // One being renewed right now is saved again when it arrives.
+        if let refreshing {
+            if let renewed = try? await refreshing.value { record = renewed }
+            forget(record)
+        }
         var isConfirmed = record.tokens?.refresh == nil
         if let refresh = record.tokens?.refresh {
             for wait in [0, 0.5, 1.5] where !isConfirmed {
@@ -198,11 +219,15 @@ actor ChatGPTSession {
                 } catch { continue }
             }
         }
+        return isConfirmed
+    }
+
+    private func forget(_ record: ChatGPTRecord) {
+        var record = record
         record.idToken = nil
         // If the record can't be rewritten, losing the registration is better
         // than keeping a token the reader asked us to drop.
         do { try endSession(record) } catch { store.delete(.chatGPT) }
-        return isConfirmed
     }
 
     private func revoke(_ refresh: String, clientID: String) async throws {

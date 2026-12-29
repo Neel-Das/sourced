@@ -284,4 +284,35 @@ final class AISignInTests: XCTestCase {
         XCTAssertThrowsError(try result.get()) { XCTAssertEqual($0 as? SignInError, .cancelled) }
         XCTAssertTrue(browser.isClosed)
     }
+
+    /// Leaving once the browser has answered doesn't throw the answer away.
+    @MainActor
+    func testLeavingAfterTheBrowserClosesStillConnects() async throws {
+        let browser = StubBrowser(openAI: openAI)
+        let signIn = ChatGPTSignIn(session: session, browser: browser, port: 0)
+        let task = Task { try await signIn.run(nil) }
+        while !browser.isClosed { await Task.yield() }
+        task.cancel()
+        let saved = try await task.value
+        XCTAssertNotNil(saved.tokens)
+        XCTAssertEqual(ChatGPTSession.records(in: store), [saved])
+    }
+
+    /// The ID from a failed registration is good for one more try, not for ever.
+    @MainActor
+    func testAFailedRegistrationIsReusedOnce() async {
+        var ids: [String] = []
+        let session = session
+        let openAI = openAI!
+        StubProtocol.handler = { request in
+            if request.url == ChatGPT.token { return (400, Data(#"{"error":"invalid_grant"}"#.utf8)) }
+            return openAI.answer(request)
+        }
+        for _ in 0..<3 {
+            let browser = StubBrowser(openAI: openAI)
+            _ = try? await ChatGPTSignIn(session: session, browser: browser, port: 0).run(nil)
+            ids.append(query(browser.opened!)["client_id"]!)
+        }
+        XCTAssertEqual(ids, [ChatGPT.registrationClientID, "oaiapp_stub", ChatGPT.registrationClientID])
+    }
 }
