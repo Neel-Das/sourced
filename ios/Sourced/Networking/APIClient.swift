@@ -40,13 +40,18 @@ enum APIError: LocalizedError {
 }
 
 struct APIClient {
-    /// Point at your locally running backend. Simulator reaches the host Mac
-    /// via localhost; a device needs the Mac's LAN IP.
     var baseURL: URL
 
-    init(baseURL: URL = URL(string: "http://localhost:8077")!) {
+    init(baseURL: URL = Self.configuredURL) {
         self.baseURL = baseURL
     }
+
+    /// Set per build with `SOURCED_API_URL`. The simulator reaches the host
+    /// Mac through localhost; a phone needs an address it can reach.
+    static let configuredURL: URL = {
+        let set = Bundle.main.object(forInfoDictionaryKey: "SourcedAPIURL") as? String
+        return set.flatMap(URL.init(string:)) ?? URL(string: "http://localhost:8077")!
+    }()
 
     func search(query: String) async throws -> SearchResponse {
         var comps = URLComponents(url: baseURL.appendingPathComponent("search"),

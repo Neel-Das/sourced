@@ -15,10 +15,14 @@ targets:
       path: Sourced/Info.plist
       properties:
         CFBundleDisplayName: sourced
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
           UIColorName: LaunchSky
-        # One look, whatever the phone is set to.
         UIUserInterfaceStyle: Dark
+        # Where the backend lives. Override per build:
+        #   xcodebuild … SOURCED_API_URL=http://192.168.1.20:8077
+        SourcedAPIURL: $(SOURCED_API_URL)
         # Allow http://localhost during local development against the backend.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
@@ -27,6 +31,9 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.sourced.app
         GENERATE_INFOPLIST_FILE: false
         TARGETED_DEVICE_FAMILY: "1,2"
+        MARKETING_VERSION: "2.0"
+        CURRENT_PROJECT_VERSION: "5"
+        SOURCED_API_URL: "http://localhost:8077"
         # The catalog holds colours only; there is no app icon yet.
         ASSETCATALOG_COMPILER_APPICON_NAME: ""
   SourcedTests:
@@ -40,11 +47,23 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: true
         PRODUCT_BUNDLE_IDENTIFIER: com.sourced.app.tests
+  SourcedUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - SourcedUITests
+    dependencies:
+      - target: Sourced
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: true
+        PRODUCT_BUNDLE_IDENTIFIER: com.sourced.app.uitests
 schemes:
   Sourced:
     build:
       targets:
         Sourced: all
         SourcedTests: [test]
+        SourcedUITests: [test]
     test:
-      targets: [SourcedTests]
+      targets: [SourcedTests, SourcedUITests]
