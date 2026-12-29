@@ -26,6 +26,8 @@ from .schemas import (ExplainRequest, ExplainResponse, SearchResponse,
                       SummaryRequest, SummaryResponse)
 
 logging.basicConfig(level=logging.INFO)
+# httpx logs full request URLs at INFO, and PubMed takes its API key in the URL.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger("sourced.main")
 
 
