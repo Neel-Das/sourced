@@ -478,7 +478,9 @@ struct BrowseScreen: View {
                 let velocity = drag.velocity.width
                 let landing = swipeX + velocity * 0.15
                 let width = layout.screen.width
-                let step = landing < -width * 0.4 ? 1 : landing > width * 0.4 ? -1 : 0
+                // Not half way: a thumb starting on the bar has little room to its left.
+                let enough = width * 0.25
+                let step = landing < -enough ? 1 : landing > enough ? -1 : 0
                 let next = step == 0 || swipeX * landing < 0 ? nil : store.neighbour(step)
                 land(on: next, from: swipeX, by: velocity, width: width)
             }
