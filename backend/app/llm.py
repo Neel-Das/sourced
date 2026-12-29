@@ -443,7 +443,9 @@ _SUMMARY_SYSTEM = (
     "8. Always produce at least one claim if any paper is relevant to the "
     "question. Only set sufficient_evidence false when NO provided paper "
     "addresses the question at all.\n"
-    "9. Be brief. At most 5 claims, one sentence each, and at most 3 caveats. "
+    "9. The reader never sees paper numbers. In claim and caveat text, name a "
+    "study by its design or population, never as \"(1)\" or \"study 2\".\n"
+    "10. Be brief. At most 5 claims, one sentence each, and at most 3 caveats. "
     "Do not restate the question or pad with background."
 )
 
@@ -509,6 +511,20 @@ async def summarize(question: str, papers: list[Paper]
     return _validate_summary(data, len(papers))
 
 
+# "(1)", "[2, 3]", "(study 2)": a pointer into the numbered list the model saw.
+_PAPER_POINTER = re.compile(
+    r"\s*[(\[](?:(?:stud(?:y|ies)|papers?)\s*)?(\d{1,2}(?:\s*[,–-]\s*\d{1,2})*)[)\]]", re.I)
+
+
+def _without_pointers(text: str, paper_count: int) -> str:
+    """Drop references by number, which mean nothing to the reader: the app
+    shows sources by name. Other bracketed numbers are left alone."""
+    def drop(m: re.Match) -> str:
+        numbers = [int(n) for n in re.findall(r"\d+", m.group(1))]
+        return "" if all(1 <= n <= paper_count for n in numbers) else m.group(0)
+    return _PAPER_POINTER.sub(drop, text).strip()
+
+
 def _validate_summary(data: dict, paper_count: int
                       ) -> tuple[bool, list[SummaryClaim], bool, list[str]]:
     """Turn a model's proposed summary into one we're willing to show.
@@ -523,7 +539,7 @@ def _validate_summary(data: dict, paper_count: int
     for c in data.get("claims") or []:
         if not isinstance(c, dict):
             continue
-        text = str(c.get("text", "")).strip()
+        text = _without_pointers(str(c.get("text", "")), paper_count)
         if not text or text.lower() in seen:
             continue
 
@@ -579,7 +595,7 @@ def _validate_summary(data: dict, paper_count: int
             break
 
     caveats = [
-        str(c).strip() for c in (data.get("caveats") or [])
+        _without_pointers(str(c), paper_count) for c in (data.get("caveats") or [])
         if str(c).strip()
     ][:_MAX_CAVEATS]
 
