@@ -20,6 +20,13 @@ targets:
         UILaunchScreen:
           UIColorName: LaunchSky
         UIUserInterfaceStyle: Dark
+        # On its side an iPhone has no room for search above the keyboard.
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         # Where the backend lives. Override per build:
         #   xcodebuild … SOURCED_API_URL=http://192.168.1.20:8077
         SourcedAPIURL: $(SOURCED_API_URL)
