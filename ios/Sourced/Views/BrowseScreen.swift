@@ -390,14 +390,20 @@ struct BrowseScreen: View {
 
     private func done() {
         guard showsTabs else { return }
-        guard let tab = store.active else { return newTab() }
+        guard let tab = store.active else { return leaveForHome() }
         open(tab)
     }
 
     private func newTab() {
         guard showsTabs else { return }
-        holdTaps()
         draft = ""
+        leaveForHome()
+    }
+
+    private func leaveForHome() {
+        holdTaps()
+        // Search may last have been put away by pulling it down.
+        pull = 0
         cardFrame = nil
         isSettled = false
         fly {
