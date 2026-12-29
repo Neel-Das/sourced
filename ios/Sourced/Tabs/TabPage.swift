@@ -14,19 +14,17 @@ struct TabPage: View {
     var body: some View {
         NavigationStack(path: $tab.path) {
             page
+                .modifier(BarRoom())
                 // On what the stack holds: hiding the stack itself doesn't reach inside.
                 .accessibilityHidden(!isLive)
                 .background(SwipeBackEnabler { [weak tab] in tab?.pageView = $0 })
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: Paper.self) { paper in
                     PaperDetailView(paper: paper)
+                        .modifier(BarRoom())
                         .accessibilityHidden(!isLive)
                         .toolbar(.hidden, for: .navigationBar)
                 }
-        }
-        // Room for the bar, which floats above every page.
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.clear.frame(height: Theme.barHeight + Theme.barMargin)
         }
         .background(Theme.paper.ignoresSafeArea())
         .onChange(of: tab.path) { onPathChange() }
@@ -61,5 +59,15 @@ struct TabPage: View {
         .animation(Motion.state, value: tab.model?.state)
         .statusBarBacking(Theme.paper)
         .background(Theme.paper.ignoresSafeArea())
+    }
+}
+
+/// Room for the bar, which floats above every page. On each page in the stack:
+/// put on the stack itself, it doesn't reach them.
+private struct BarRoom: ViewModifier {
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear.frame(height: Theme.barHeight + Theme.barMargin)
+        }
     }
 }
