@@ -60,16 +60,20 @@ final class ChatGPTSignIn {
     func run(_ record: ChatGPTRecord?) async throws -> ChatGPTRecord {
         let hostID: String
         do { hostID = try await session.hostID() } catch { throw SignInError.notSaved }
-        let listener = LoopbackListener(path: "/auth/callback") { callback in
-            Task { @MainActor [weak self] in self?.settle(.success(callback)) }
-        }
+        let state = SignInAttempt.random()
+        let listener = LoopbackListener(path: "/auth/callback", isReply: { reply in
+            reply.queryItems?.contains(URLQueryItem(name: "state", value: state)) == true
+        }, onCallback: { [weak self] callback in
+            Task { @MainActor in self?.settle(.success(callback)) }
+        })
         defer { listener.stop() }
         let redirect: URL
         do { redirect = try await listener.start(preferredPort: port) }
         catch { throw SignInError.noListener }
 
         let attempt = SignInAttempt(hostID: hostID, redirect: redirect, record: record,
-                                    issuedClientID: record == nil ? await session.unusedClientID : nil)
+                                    issuedClientID: record == nil ? await session.unusedClientID : nil,
+                                    state: state)
         let callback = try await reply(to: attempt.url, keepingOpen: listener)
         // The reader may leave as soon as the browser closes; the code in hand
         // works once, so see it through.

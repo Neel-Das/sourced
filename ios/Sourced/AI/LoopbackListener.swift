@@ -7,19 +7,25 @@ final class LoopbackListener: @unchecked Sendable {
     struct Unavailable: Error {}
 
     private let path: String
+    private let isReply: @Sendable (URLComponents) -> Bool
     private let onCallback: @Sendable (URLComponents) -> Void
     /// Every property below is touched only on this queue.
     private let queue = DispatchQueue(label: "com.sourced.app.sign-in")
     private var listener: NWListener?
-    private var connections: [ObjectIdentifier: NWConnection] = [:]
+    /// Oldest first.
+    private var connections: [NWConnection] = []
     private var port: NWEndpoint.Port?
     private var isFinished = false
 
     private static let maxRequest = 16_384
     private static let maxConnections = 8
 
-    init(path: String, onCallback: @escaping @Sendable (URLComponents) -> Void) {
+    /// Any page or app on this phone can knock, so only what `isReply` accepts
+    /// counts as the answer. Everything else is turned away and the wait goes on.
+    init(path: String, isReply: @escaping @Sendable (URLComponents) -> Bool = { _ in true },
+         onCallback: @escaping @Sendable (URLComponents) -> Void) {
         self.path = path
+        self.isReply = isReply
         self.onCallback = onCallback
     }
 
@@ -43,8 +49,8 @@ final class LoopbackListener: @unchecked Sendable {
                 guard !isFinished else { return done.resume(returning: nil) }
                 listener?.cancel()
                 listener = nil
-                connections.values.forEach { $0.cancel() }
-                connections = [:]
+                connections.forEach { $0.cancel() }
+                connections = []
                 done.resume(returning: self.port)
             }
         }
@@ -62,8 +68,8 @@ final class LoopbackListener: @unchecked Sendable {
             isFinished = true
             listener?.cancel()
             listener = nil
-            connections.values.forEach { $0.cancel() }
-            connections = [:]
+            connections.forEach { $0.cancel() }
+            connections = []
         }
     }
 
@@ -102,12 +108,14 @@ final class LoopbackListener: @unchecked Sendable {
     }
 
     private func accept(_ connection: NWConnection) {
-        guard !isFinished, connections.count < Self.maxConnections else { return connection.cancel() }
-        let id = ObjectIdentifier(connection)
-        connections[id] = connection
-        connection.stateUpdateHandler = { [weak self] state in
+        guard !isFinished else { return connection.cancel() }
+        // Browsers hold spare connections open. The newest is the likeliest to
+        // carry the reply, so the oldest makes way for it.
+        if connections.count >= Self.maxConnections { connections.removeFirst().cancel() }
+        connections.append(connection)
+        connection.stateUpdateHandler = { [weak self, weak connection] state in
             switch state {
-            case .failed, .cancelled: self?.connections[id] = nil
+            case .failed, .cancelled: self?.connections.removeAll { $0 === connection }
             default: break
             }
         }
@@ -133,7 +141,7 @@ final class LoopbackListener: @unchecked Sendable {
     private func answer(_ connection: NWConnection, _ request: String) {
         let line = request.prefix { !$0.isNewline }.split(separator: " ")
         guard line.count == 3, line[0] == "GET",
-              let target = URLComponents(string: String(line[1])), target.path == path else {
+              let target = URLComponents(string: String(line[1])), target.path == path, isReply(target) else {
             // Browsers also ask for an icon. That isn't the sign-in.
             return send("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
                         to: connection)
@@ -141,7 +149,7 @@ final class LoopbackListener: @unchecked Sendable {
         isFinished = true
         listener?.cancel()
         listener = nil
-        connections.values.filter { $0 !== connection }.forEach { $0.cancel() }
+        connections.filter { $0 !== connection }.forEach { $0.cancel() }
         let page = Self.page
         send("""
             HTTP/1.1 200 OK\r

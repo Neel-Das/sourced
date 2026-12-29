@@ -125,7 +125,7 @@ struct SignInAttempt: Sendable {
         Data(SHA256.hash(data: Data(verifier.utf8))).base64URL
     }
 
-    private static func random() -> String {
+    static func random() -> String {
         // The generator is the system's cryptographic one.
         Data((0..<32).map { _ in UInt8.random(in: .min ... .max) }).base64URL
     }

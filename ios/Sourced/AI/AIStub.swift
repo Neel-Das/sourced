@@ -186,7 +186,7 @@ final class StubOpenAI: @unchecked Sendable {
 final class StubBrowser: SignInBrowser {
     /// What the reader does, given the address to return to and the state.
     enum Behaviour {
-        case allows, denies, closes, forgesState, waits
+        case allows, denies, closes, forgesState, isInterrupted, waits
     }
 
     let openAI: StubOpenAI
@@ -205,10 +205,12 @@ final class StubBrowser: SignInBrowser {
         switch behaviour {
         case .waits: break
         case .closes: onClose()
-        case .allows:
+        case .allows, .isInterrupted:
+            // Another page guesses at the listener's address before the real reply.
+            let junk = behaviour == .isInterrupted ? [redirect, redirect + "?code=x&state=guess"] : []
             var reply = [("code", "stub"), ("state", state)]
             if sent["client_id"] == ChatGPT.registrationClientID { reply.append(("client_id", "oaiapp_stub")) }
-            load(redirect, reply)
+            load(redirect, reply, after: junk)
         case .denies: load(redirect, [("error", "access_denied"), ("state", state)])
         case .forgesState: load(redirect, [("code", "stub"), ("state", "forged"), ("client_id", "oaiapp_stub")])
         }
@@ -216,9 +218,12 @@ final class StubBrowser: SignInBrowser {
 
     func close() { isClosed = true }
 
-    private func load(_ redirect: String, _ reply: [(String, String)]) {
+    private func load(_ redirect: String, _ reply: [(String, String)], after junk: [String] = []) {
         let url = URL(string: redirect + "?" + ProviderHTTP.encode(reply))!
-        Task { _ = try? await URLSession.shared.data(from: url) }
+        Task {
+            for address in junk { _ = try? await URLSession.shared.data(from: URL(string: address)!) }
+            _ = try? await URLSession.shared.data(from: url)
+        }
     }
 }
 #endif
