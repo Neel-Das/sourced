@@ -25,9 +25,12 @@ than Europe PMC's tagged XML, which is why this runs second.
 
 from __future__ import annotations
 
+import asyncio
 import io
+import ipaddress
 import logging
 import re
+import socket
 
 import httpx
 
@@ -39,6 +42,7 @@ log = logging.getLogger("sourced.oa_pdf")
 # that it is usually a supplement bundle or a whole issue, and neither is
 # this paper.
 MAX_PDF_BYTES = 12 * 1024 * 1024
+_MAX_REDIRECTS = 5
 
 # A heading line: short, on its own, optionally numbered, naming a section.
 # Anchored to the whole line so a sentence mentioning its own results can't
@@ -54,7 +58,50 @@ _HEADING = re.compile(
 )
 
 
-def _looks_like_pdf(response: httpx.Response) -> bool:
+async def _is_public(url: httpx.URL) -> bool:
+    """Whether a link leads out to the internet, not back into our network.
+
+    The link comes from a third party and can redirect anywhere, including to
+    a cloud host's metadata service or something listening on localhost.
+    """
+    if url.scheme not in ("http", "https") or not url.host:
+        return False
+    try:
+        found = await asyncio.get_running_loop().getaddrinfo(
+            url.host, url.port or 443, type=socket.SOCK_STREAM)
+        return bool(found) and all(
+            ipaddress.ip_address(info[4][0]).is_global for info in found)
+    except (OSError, ValueError):
+        return False
+
+
+async def _download(client: httpx.AsyncClient, pdf_url: str) -> bytes | None:
+    """The PDF's bytes, checking every redirect and stopping at the size cap."""
+    url = httpx.URL(pdf_url)
+    for _ in range(_MAX_REDIRECTS + 1):
+        if not await _is_public(url):
+            log.info("refusing to fetch a non-public address: %s", url)
+            return None
+        async with client.stream("GET", url, follow_redirects=False) as r:
+            if r.has_redirect_location:
+                url = url.join(r.headers["location"])
+                continue
+            if r.status_code != 200:
+                return None
+            data = bytearray()
+            async for chunk in r.aiter_bytes():
+                data += chunk
+                if len(data) > MAX_PDF_BYTES:
+                    log.info("skipping oversized PDF: %s", url)
+                    return None
+        if not _looks_like_pdf(bytes(data[:64]), r.headers.get("content-type", "")):
+            log.info("%s did not return a PDF; ignoring", url)
+            return None
+        return bytes(data)
+    return None
+
+
+def _looks_like_pdf(start: bytes, content_type: str) -> bool:
     """A PDF, not a bot interstitial wearing a .pdf URL.
 
     Checked by magic bytes as well as content type: in testing a publisher's
@@ -62,10 +109,7 @@ def _looks_like_pdf(response: httpx.Response) -> bool:
     the extractor would at best yield nothing and at worst yield the page's
     navigation text as if it were the paper.
     """
-    if not response.content.lstrip()[:5].startswith(b"%PDF"):
-        return False
-    ctype = response.headers.get("content-type", "").lower()
-    return "html" not in ctype
+    return start.lstrip().startswith(b"%PDF") and "html" not in content_type.lower()
 
 
 def _extract_text(data: bytes) -> str:
@@ -116,20 +160,16 @@ async def fetch_full_text(client: httpx.AsyncClient, pdf_url: str | None,
     if not pdf_url:
         return None
     try:
-        r = await client.get(pdf_url, follow_redirects=True)
-        if r.status_code != 200:
-            return None
-        if len(r.content) > MAX_PDF_BYTES:
-            log.info("skipping oversized PDF (%d bytes): %s", len(r.content), pdf_url)
-            return None
-        if not _looks_like_pdf(r):
-            log.info("%s did not return a PDF; ignoring", pdf_url)
-            return None
-    except httpx.HTTPError as e:
+        data = await _download(client, pdf_url)
+    except (httpx.HTTPError, httpx.InvalidURL) as e:
         log.info("PDF fetch failed (%s); falling back to abstract", e)
         return None
 
-    text = _extract_text(r.content)
+    if data is None:
+        return None
+    # Parsing takes seconds on a long paper. Off the event loop, or every
+    # other request, the app's health check included, waits behind it.
+    text = await asyncio.to_thread(_extract_text, data)
     if not text.strip():
         return None
     sections = _split_sections(text)

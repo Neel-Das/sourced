@@ -145,6 +145,14 @@ studies that are emphatically not this paper's own findings at all here.
 """
 
 
+@pytest.fixture
+def public_dns(monkeypatch):
+    """Names resolve without a network: anything "internal" is private."""
+    async def is_public(url):
+        return "internal" not in url.host
+    monkeypatch.setattr(oa_pdf, "_is_public", is_public)
+
+
 def pdf_sections():
     return oa_pdf._split_sections(PDF_TEXT)
 
@@ -181,7 +189,7 @@ def test_a_sentence_mentioning_results_is_not_a_heading():
 
 
 @pytest.mark.asyncio
-async def test_an_interstitial_page_is_not_treated_as_a_paper():
+async def test_an_interstitial_page_is_not_treated_as_a_paper(public_dns):
     """Publishers answer automated PDF requests with a holding page.
 
     In testing one journal's own /track/pdf/ link returned 3 KB of HTML with
@@ -200,3 +208,58 @@ async def test_no_pdf_link_is_not_an_error():
     async with httpx.AsyncClient(transport=httpx.MockTransport(
             lambda r: httpx.Response(200))) as c:
         assert await oa_pdf.fetch_full_text(c, None) is None
+
+
+# --- where a PDF link may lead ----------------------------------------------
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("url", [
+    "http://127.0.0.1/x.pdf", "http://169.254.169.254/latest", "http://10.0.0.8/",
+    "http://[::1]/x.pdf", "http://[::ffff:127.0.0.1]/", "http://0.0.0.0/",
+    "file:///etc/passwd", "ftp://93.184.216.34/x.pdf",
+])
+async def test_private_addresses_are_not_public(url):
+    assert not await oa_pdf._is_public(httpx.URL(url))
+
+
+@pytest.mark.asyncio
+async def test_a_public_address_is_public():
+    assert await oa_pdf._is_public(httpx.URL("https://93.184.216.34/x.pdf"))
+
+
+@pytest.mark.asyncio
+async def test_a_redirect_into_the_network_is_not_followed(public_dns):
+    asked = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url.host)
+        return httpx.Response(302, headers={"location": "http://db.internal/x.pdf"})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as c:
+        assert await oa_pdf._download(c, "https://journal.org/x.pdf") is None
+    assert asked == ["journal.org"]
+
+
+@pytest.mark.asyncio
+async def test_an_ordinary_redirect_still_works(public_dns):
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/x":
+            return httpx.Response(302, headers={"location": "/x.pdf"})
+        return httpx.Response(200, content=b"%PDF-1.7 rest")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as c:
+        assert await oa_pdf._download(c, "https://journal.org/x") == b"%PDF-1.7 rest"
+
+
+@pytest.mark.asyncio
+async def test_an_endless_redirect_and_an_oversized_file_give_up(public_dns, monkeypatch):
+    monkeypatch.setattr(oa_pdf, "MAX_PDF_BYTES", 10)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/loop":
+            return httpx.Response(302, headers={"location": "/loop"})
+        return httpx.Response(200, content=b"%PDF" + b"x" * 50)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as c:
+        assert await oa_pdf._download(c, "https://journal.org/loop") is None
+        assert await oa_pdf._download(c, "https://journal.org/big") is None

@@ -6,6 +6,8 @@ pass its landing text to the summarizer). We never bypass paywalls.
 
 from __future__ import annotations
 
+from urllib.parse import quote
+
 import httpx
 
 from ..config import settings
@@ -23,7 +25,7 @@ async def check_oa(client: httpx.AsyncClient, doi: str) -> dict | None:
     rather than just that one.
     """
     try:
-        r = await client.get(f"{BASE}/{doi}", params={"email": settings.contact_email})
+        r = await client.get(f"{BASE}/{quote(doi, safe='/')}", params={"email": settings.contact_email})
         if r.status_code != 200:
             return None
         data = r.json()
