@@ -31,6 +31,7 @@ import ipaddress
 import logging
 import re
 import socket
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 
@@ -43,6 +44,10 @@ log = logging.getLogger("sourced.oa_pdf")
 # this paper.
 MAX_PDF_BYTES = 12 * 1024 * 1024
 _MAX_REDIRECTS = 5
+# Longer than nearly any paper. Past it is a book or a thesis.
+_MAX_PAGES = 60
+# Its own two threads, so slow PDFs can't hold up the ones everything else uses.
+_parsing = ThreadPoolExecutor(max_workers=2, thread_name_prefix="pdf")
 
 # A heading line: short, on its own, optionally numbered, naming a section.
 # Anchored to the whole line so a sentence mentioning its own results can't
@@ -122,7 +127,7 @@ def _extract_text(data: bytes) -> str:
         reader = PdfReader(io.BytesIO(data))
         if reader.is_encrypted:
             return ""
-        return "\n".join(page.extract_text() or "" for page in reader.pages)
+        return "\n".join(page.extract_text() or "" for page in reader.pages[:_MAX_PAGES])
     except Exception as e:  # noqa: BLE001 — a malformed PDF is not an error here
         log.info("PDF text extraction failed: %s", e)
         return ""
@@ -169,7 +174,7 @@ async def fetch_full_text(client: httpx.AsyncClient, pdf_url: str | None,
         return None
     # Parsing takes seconds on a long paper. Off the event loop, or every
     # other request, the app's health check included, waits behind it.
-    text = await asyncio.to_thread(_extract_text, data)
+    text = await asyncio.get_running_loop().run_in_executor(_parsing, _extract_text, data)
     if not text.strip():
         return None
     sections = _split_sections(text)
