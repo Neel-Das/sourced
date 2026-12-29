@@ -22,6 +22,9 @@ struct TabPage: View {
                 .navigationDestination(for: Paper.self) { paper in
                     PaperDetailView(paper: paper)
                         .modifier(BarRoom())
+                        // Here too: a tab brought back with a paper open starts
+                        // on it, and the results beneath have yet to appear.
+                        .background(SwipeBackEnabler { [weak tab] in tab?.pageView = $0 })
                         .accessibilityHidden(!isLive)
                         .toolbar(.hidden, for: .navigationBar)
                 }

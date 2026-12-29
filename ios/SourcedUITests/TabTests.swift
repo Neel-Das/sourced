@@ -68,7 +68,9 @@ final class TabTests: TabTestCase {
         launch()
         waitUntilHittable(button("bar.leading"))
         XCTAssertEqual(button("bar.tabs").value as? String, "2 open")
-        tap("bar.leading")
+        // Swiping back works on a paper that was there from the start.
+        let edge = app.coordinate(withNormalizedOffset: .init(dx: 0, dy: 0.5))
+        edge.press(forDuration: 0.05, thenDragTo: edge.withOffset(.init(dx: 320, dy: 0)))
         waitUntilHittable(button("paper.1"))
         assertTitle(reps)
         tap("bar.tabs")
