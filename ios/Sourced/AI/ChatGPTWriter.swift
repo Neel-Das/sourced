@@ -7,6 +7,8 @@ actor ChatGPTWriter {
     /// Chosen from the account's own list and kept for the life of the app, so
     /// a synthesis doesn't wait for the list every time.
     private var model: String?
+    /// Models this account was told it can't use here.
+    private var refused: Set<String> = []
 
     init(session: ChatGPTSession, http: ProviderHTTP) {
         self.session = session
@@ -20,7 +22,10 @@ actor ChatGPTWriter {
     }
 
     /// Another account may have other models.
-    func reset() { model = nil }
+    func reset() {
+        model = nil
+        refused = []
+    }
 
     func write(_ prompt: AIPrompt) async throws -> Data {
         do { return try await attempt(prompt) }
@@ -48,6 +53,7 @@ actor ChatGPTWriter {
                     shape.sendsSchema = false
                 } else if problem.param == "model" || problem.code == "model_not_found", !hasRechosen {
                     hasRechosen = true
+                    if let model { refused.insert(model) }
                     model = nil
                 } else if problem.isTemporary, !waits.isEmpty {
                     try await Task.sleep(for: .seconds(waits.removeFirst()))
@@ -110,8 +116,8 @@ actor ChatGPTWriter {
 
         /// The first quick model OpenAI lists for this account, or its first
         /// choice if none is marked as quick.
-        var preferred: String? {
-            let listed = models.filter { $0.visibility == "list" }
+        func preferred(excluding refused: Set<String> = []) -> String? {
+            let listed = models.filter { $0.visibility == "list" && !refused.contains($0.slug) }
             let quick = listed.first { model in
                 let words = "\(model.slug) \(model.display_name ?? "")".lowercased()
                     .components(separatedBy: CharacterSet.alphanumerics.inverted)
@@ -127,7 +133,7 @@ actor ChatGPTWriter {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let reply = try await http.data(for: request)
         let catalog = try? JSONDecoder().decode(Catalog.self, from: reply)
-        guard let found = catalog?.preferred else { throw HTTPProblem(status: 200, code: "no_models") }
+        guard let found = catalog?.preferred(excluding: refused) else { throw HTTPProblem(status: 200, code: "no_models") }
         model = found
         return found
     }
