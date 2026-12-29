@@ -121,6 +121,13 @@ final class AIAccount: ObservableObject {
         return isConfirmed
     }
 
+    /// Drops the accounts remembered for signing in again.
+    func forgetChatGPTAccounts() {
+        guard !isConnected(.chatGPT) else { return }
+        store.delete(.chatGPT)
+        reload()
+    }
+
     /// Matches what is shown to what is stored.
     private func reload() {
         var records = ChatGPTSession.records(in: store)

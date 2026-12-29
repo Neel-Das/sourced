@@ -18,7 +18,10 @@ You can delete all of this in the app, under Settings, Saved on this phone.
 Clearing history also deletes the results and syntheses saved for those
 questions. Deleting the app deletes everything it stored except a connected AI
 sign-in or key, which iOS can keep in the Keychain. Disconnect your AI in
-Settings before deleting the app to remove it.
+Settings before deleting the app to remove it. After you disconnect ChatGPT, your
+account's email address and Sourced's registration with it are remembered, so you
+can sign in again. To remove those too, choose Continue with ChatGPT, then
+Forget saved accounts.
 
 ## What you ask
 

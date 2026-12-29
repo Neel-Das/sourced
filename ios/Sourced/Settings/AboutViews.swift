@@ -77,6 +77,7 @@ struct PrivacyView: View {
             AboutSection("If you connect your own AI", [
                 "For syntheses and paper breakdowns, your question and the papers' text go from this phone to OpenAI or Anthropic, under their terms. What the AI writes goes to Sourced's server to be checked.",
                 "Your sign-in or key stays on this phone, in the Keychain. It is never sent to Sourced's server.",
+                "After you disconnect ChatGPT, your email address is remembered so you can sign in again. Continue with ChatGPT has a choice to forget it.",
                 "Finding papers still uses Sourced's own AI service.",
             ])
             AboutSection("Links", [

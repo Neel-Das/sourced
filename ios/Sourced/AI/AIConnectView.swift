@@ -36,6 +36,7 @@ struct AIConnectView: View {
                     Button(record.label) { connect(record) }
                 }
                 Button("Use a different account") { connect(nil) }
+                Button("Forget saved accounts", role: .destructive) { account.forgetChatGPTAccounts() }
             }
             if account.provider == .chatGPT {
                 Button("Manage usage") { openURL(ChatGPT.usagePage) }
