@@ -93,11 +93,13 @@ final class TabStore {
         if let open = tab(asking: question) {
             let wasActive = open.id == activeID
             self.open(open)
-            guard wasActive, let model = open.model else { return }
-            // Asked again where it is already showing: back to its results,
-            // with another try if there aren't any.
-            open.path = []
-            save()
+            if wasActive {
+                // Asked again where it is already showing: back to its results.
+                open.path = []
+                save()
+            }
+            // Asking again is another try, if the last one came to nothing.
+            guard let model = open.model else { return }
             if model.results == nil, model.state != .loading { fetch(for: open, isNew: true) }
             return
         }
