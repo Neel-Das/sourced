@@ -2,47 +2,56 @@ import SwiftUI
 
 /// The pieces that float above content: backdrop, glass, and the bottom bar.
 
-/// The calm, out-of-focus sky behind search. Drawn rather than shipped as an
-/// image so it suits both appearances and every screen size.
+/// The out-of-focus sky behind search: indigo overhead, violet to one side,
+/// a warm glow low down. Drawn rather than shipped as an image so it suits
+/// every screen size.
 struct SkyBackdrop: View {
-    @Environment(\.colorScheme) private var scheme
-
     var body: some View {
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
             ZStack {
-                LinearGradient(colors: base, startPoint: .top, endPoint: .bottom)
-                glow(warm, size: w * 1.1)
-                    .position(x: w * 0.85, y: h * 0.42)
-                glow(cool, size: w * 1.3)
-                    .position(x: w * 0.1, y: h * 0.18)
+                LinearGradient(colors: [Color(red: 0.13, green: 0.01, blue: 0.44),
+                                        Color(red: 0.21, green: 0.04, blue: 0.44),
+                                        Color(red: 0.24, green: 0.15, blue: 0.42)],
+                               startPoint: .topLeading, endPoint: .bottom)
+                Glow(color: Color(red: 0.38, green: 0.27, blue: 0.52), size: w * 1.7)
+                    .position(x: w * 1.05, y: h * 0.16)
+                Glow(color: Color(red: 0.52, green: 0.13, blue: 0.34), size: w * 1.5)
+                    .position(x: w * 0.05, y: h * 0.62)
             }
         }
         .ignoresSafeArea()
         .accessibilityHidden(true)
     }
+}
 
-    private func glow(_ color: Color, size: CGFloat) -> some View {
+/// The search panel's surface: the same sky a shade lighter. Solid, so it
+/// looks the same over the home screen as over a page.
+struct PanelBackdrop: View {
+    var body: some View {
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            ZStack {
+                LinearGradient(colors: [Color(red: 0.33, green: 0.21, blue: 0.48),
+                                        Color(red: 0.25, green: 0.20, blue: 0.46)],
+                               startPoint: .top, endPoint: .bottom)
+                Glow(color: Color(red: 0.55, green: 0.17, blue: 0.36), size: w * 1.5)
+                    .position(x: 0, y: h * 0.42)
+            }
+        }
+    }
+}
+
+/// A soft round light that fades to nothing at its edge.
+private struct Glow: View {
+    let color: Color
+    let size: CGFloat
+
+    var body: some View {
         Circle()
             .fill(RadialGradient(colors: [color, color.opacity(0)],
                                  center: .center, startRadius: 0, endRadius: size / 2))
             .frame(width: size, height: size)
-    }
-
-    private var base: [Color] {
-        scheme == .dark
-            ? [Color(white: 0.02), Color(red: 0.07, green: 0.08, blue: 0.11)]
-            : [Color(red: 0.55, green: 0.66, blue: 0.80),
-               Color(red: 0.74, green: 0.79, blue: 0.88),
-               Color(red: 0.90, green: 0.86, blue: 0.90)]
-    }
-    private var warm: Color {
-        scheme == .dark ? Color(red: 0.24, green: 0.19, blue: 0.24).opacity(0.7)
-                        : Color(red: 0.95, green: 0.82, blue: 0.82).opacity(0.75)
-    }
-    private var cool: Color {
-        scheme == .dark ? Color(red: 0.12, green: 0.16, blue: 0.24).opacity(0.7)
-                        : Color(red: 0.66, green: 0.78, blue: 0.93).opacity(0.8)
     }
 }
 

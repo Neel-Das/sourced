@@ -33,9 +33,9 @@ struct SearchPanel: View {
         .padding(.horizontal, 14)
         .padding(.top, 14)
         .background {
-            Self.shape
-                .fill(.regularMaterial)
-                .overlay(Self.shape.fill(Theme.panel))
+            PanelBackdrop()
+                .clipShape(Self.shape)
+                .overlay(Self.shape.stroke(.white.opacity(0.14), lineWidth: Theme.hairline))
                 .shadow(color: .black.opacity(0.12), radius: 24, y: -4)
                 .ignoresSafeArea(edges: .bottom)
                 // Carries on under the keyboard, whose own corners are round.
@@ -46,7 +46,8 @@ struct SearchPanel: View {
 
     private var field: some View {
         HStack(spacing: 8) {
-            TextField("Ask a health question", text: $query)
+            TextField("", text: $query,
+                      prompt: Text("Ask a health question").foregroundStyle(.white.opacity(0.6)))
                 .font(.system(size: 17))
                 .focused($isFocused)
                 .submitLabel(.search)
@@ -69,12 +70,12 @@ struct SearchPanel: View {
                 .transition(.opacity)
             }
         }
-        .tint(.blue)
+        .tint(.white)
         .padding(.leading, 18)
         .padding(.trailing, 10)
         .frame(minHeight: 50)
-        .background(Theme.field, in: Capsule())
-        .overlay(Capsule().stroke(Theme.rule.opacity(0.5), lineWidth: Theme.hairline))
+        .background(.white.opacity(0.13), in: Capsule())
+        .overlay(Capsule().stroke(.white.opacity(0.16), lineWidth: Theme.hairline))
         .animation(Motion.release, value: query.isEmpty)
     }
 

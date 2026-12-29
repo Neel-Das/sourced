@@ -38,10 +38,13 @@ struct ResultsList: View {
         LazyVStack(alignment: .leading, spacing: 0) {
             ForEach(Array(response.papers.enumerated()), id: \.element.id) { index, paper in
                 NavigationLink(value: paper) {
-                    PaperRow(paper: paper, index: index + 1)
+                    PaperRow(paper: paper)
                 }
                 .buttonStyle(RowPressStyle())
                 .accessibilityIdentifier("paper.\(index + 1)")
+                .overlay(alignment: .top) {
+                    if index > 0 { Rule().padding(.horizontal, Theme.margin) }
+                }
                 .staggeredAppear(index)
             }
             if response.excludedRetractedCount > 0 {
@@ -55,74 +58,94 @@ struct ResultsList: View {
         }
     }
 
-    /// Laid out like `PaperRow`, so the real rows land where these were.
+    /// Laid out like `PaperRow`, so real rows land where these were.
     private var placeholders: some View {
         VStack(spacing: 0) {
-            ForEach(0..<5, id: \.self) { index in
-                HStack(alignment: .top, spacing: 14) {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .fill(Theme.tile)
-                        .frame(width: 32, height: 32)
-                    PlaceholderLines(widths: index.isMultiple(of: 2) ? [0.95, 0.7, 0.45]
-                                                                     : [0.88, 0.8, 0.5])
-                        .padding(.top, 4)
+            ForEach(0..<4, id: \.self) { index in
+                VStack(alignment: .leading, spacing: 16) {
+                    PlaceholderLines(widths: [0.42], height: 10)
+                    PlaceholderLines(widths: index.isMultiple(of: 2) ? [0.95, 0.6] : [0.88, 0.72],
+                                     height: 16)
+                    PlaceholderLines(widths: [1, 0.8], height: 10)
                 }
                 .padding(.horizontal, Theme.margin)
-                .padding(.vertical, 13)
-                .opacity(1 - Double(index) * 0.18)
+                .padding(.vertical, 20)
+                .opacity(1 - Double(index) * 0.22)
             }
         }
         .shimmering()
         .modifier(DelayedAppear())
-        .accessibilityHidden(true)
     }
 }
 
-/// One paper: a numbered tile tinted by research quality, the title, where it
-/// was published, and what kind of study it is.
+/// One paper, set the way a search engine sets a result: where it is from,
+/// the title as a link, a line of what it says, then what kind of study it is.
 struct PaperRow: View {
     let paper: Paper
-    let index: Int
-
-    private var quality: Color { Theme.quality(paper.qualityTier) }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            Text("\(index)")
-                .font(.system(size: 14, weight: .semibold).monospacedDigit())
-                .foregroundStyle(quality)
-                .frame(width: 32, height: 32)
-                .background(quality.opacity(0.14),
-                            in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-
-            VStack(alignment: .leading, spacing: 5) {
-                Text(paper.title)
-                    .metaText(17, weight: .medium)
-                    .foregroundStyle(Theme.ink)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Text(paper.authorsShort + " · " + paper.journalYear)
-                    .metaText()
-                    .foregroundStyle(Theme.muted)
-                    .lineLimit(1)
-
-                HStack(spacing: 10) {
-                    StudyTypeBadge(studyType: paper.studyType, isPreprint: paper.isPreprint,
-                                   colorTier: paper.qualityTier)
-                    if paper.openAccess {
-                        Label("Free to read", systemImage: "lock.open")
-                            .metaText(12)
-                            .foregroundStyle(Theme.muted)
-                    }
-                }
+        VStack(alignment: .leading, spacing: 0) {
+            Text(source)
+                .metaText(14)
+                .foregroundStyle(Theme.ink)
+                .lineLimit(1)
+            Text(paper.authorsShort)
+                .metaText(12)
+                .foregroundStyle(Theme.muted)
+                .lineLimit(1)
                 .padding(.top, 1)
+
+            Text(title)
+                .metaText(20)
+                .foregroundStyle(Theme.link)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 8)
+
+            if let snippet {
+                snippet
+                    .metaText(15)
+                    .lineLimit(3)
+                    .padding(.top, 6)
             }
-            Spacer(minLength: 0)
+
+            Text(kind)
+                .metaText(13)
+                .foregroundStyle(Theme.muted)
+                .padding(.top, 8)
         }
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, Theme.margin)
-        .padding(.vertical, 13)
+        .padding(.vertical, 18)
         .contentShape(Rectangle())
+    }
+
+    /// The journal without its subtitle: PubMed files some as
+    /// "Journal of renal nutrition : the official journal of …".
+    private var source: String {
+        guard let journal = paper.journal, !journal.isBlank else {
+            return paper.isPreprint ? "Preprint" : "Journal not listed"
+        }
+        return journal.components(separatedBy: " : ")[0]
+    }
+
+    /// PubMed ends titles with a period; a link reads better without it.
+    private var title: String {
+        paper.title.hasSuffix(".") ? String(paper.title.dropLast()) : paper.title
+    }
+
+    /// The year, then the paper's own summary line.
+    private var snippet: Text? {
+        let year = paper.year.map { Text(String($0)).foregroundStyle(Theme.muted) }
+        guard let blurb = paper.relevanceBlurb, !blurb.isBlank else { return year }
+        let summary = Text(blurb).foregroundStyle(Theme.ink.opacity(0.82))
+        guard let year else { return summary }
+        return year + Text(" — ").foregroundStyle(Theme.muted) + summary
+    }
+
+    private var kind: String {
+        let design = paper.isPreprint ? "Preprint" : paper.studyType.label
+        return paper.openAccess ? design + " · Free to read" : design
     }
 }
 

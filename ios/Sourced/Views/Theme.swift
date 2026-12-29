@@ -3,14 +3,12 @@ import SwiftUI
 /// Visual language for Sourced: a reading surface, not a dashboard.
 ///
 /// Works like a browser: pages fill the screen and a few glass controls float
-/// over them. One typeface throughout, the system sans in black and gray, with
-/// size and weight doing the work. Colour is reserved for evidence quality, which is also
-/// encoded as a filled/half/hollow mark so it survives grayscale.
+/// over them. Search sits on a violet sky, pages on dark gray; the app is
+/// always dark, so there is one set of colours. One typeface throughout, the
+/// system sans, with size and weight doing the work.
 enum Theme {
 
     // MARK: Palette
-    // All semantic system colors, so light and dark mode both work for free.
-
     /// Body and heading text.
     static let ink = Color.primary
     /// Supporting metadata — journal, year, author lines.
@@ -19,30 +17,13 @@ enum Theme {
     static let faint = Color(uiColor: .tertiaryLabel)
     /// Hairline rules. Replaces card fills and material backgrounds.
     static let rule = Color(uiColor: .separator)
-    /// Page background.
-    static let paper = Color(uiColor: .systemBackground)
+    /// Page background: dark gray, softer to read on than black.
+    static let paper = Color(red: 0.118, green: 0.122, blue: 0.137)
+    /// Placeholder lines and quiet pills.
+    static let tile = Color.white.opacity(0.09)
 
-    /// Tint over the search panel's blur.
-    static let panel = adaptive(light: UIColor(white: 0.96, alpha: 0.72),
-                                dark: UIColor(white: 0.11, alpha: 0.72))
-    /// The search field, the brightest thing on the panel.
-    static let field = adaptive(light: .white, dark: UIColor(white: 0.20, alpha: 1))
-    /// Unselected subject tiles.
-    static let tile = adaptive(light: UIColor(white: 0, alpha: 0.07),
-                               dark: UIColor(white: 1, alpha: 0.09))
-
-    private static func adaptive(light: UIColor, dark: UIColor) -> Color {
-        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
-    }
-
-    /// The single accent, used only for tappable links. A desaturated slate
-    /// rather than system blue — it reads as "link" without competing with
-    /// the text it sits beside.
-    static let link = Color(uiColor: UIColor { trait in
-        trait.userInterfaceStyle == .dark
-            ? UIColor(red: 0.58, green: 0.65, blue: 0.76, alpha: 1)
-            : UIColor(red: 0.24, green: 0.31, blue: 0.44, alpha: 1)
-    })
+    /// The accent, for things that open: result titles and links.
+    static let link = Color(red: 0.60, green: 0.74, blue: 1.0)
 
     /// Per-criterion score colour for the ranking breakdown: green strong,
     /// amber middling, red weak.
@@ -53,27 +34,13 @@ enum Theme {
     /// bars rate one criterion at a time, where red genuinely means "scores
     /// poorly on this axis", which is the useful thing to show.
     static func score(_ value: Double) -> Color {
-        Color(uiColor: UIColor { t in
-            let dark = t.userInterfaceStyle == .dark
-            switch value {
-            case 0.67...:
-                return dark ? UIColor(red: 0.40, green: 0.78, blue: 0.55, alpha: 1)
-                            : UIColor(red: 0.13, green: 0.55, blue: 0.35, alpha: 1)
-            case 0.40..<0.67:
-                return dark ? UIColor(red: 0.90, green: 0.72, blue: 0.34, alpha: 1)
-                            : UIColor(red: 0.72, green: 0.52, blue: 0.10, alpha: 1)
-            default:
-                return dark ? UIColor(red: 0.95, green: 0.50, blue: 0.47, alpha: 1)
-                            : UIColor(red: 0.74, green: 0.23, blue: 0.20, alpha: 1)
-            }
-        })
+        switch value {
+        case 0.67...:       return Color(red: 0.40, green: 0.78, blue: 0.55)
+        case 0.40..<0.67:   return Color(red: 0.90, green: 0.72, blue: 0.34)
+        default:            return Color(red: 0.95, green: 0.50, blue: 0.47)
+        }
     }
 
-    /// Research-quality colour, keyed to the evidence tier (the same tier the
-    /// shape mark encodes, so colour is redundant not sole — colourblind-safe).
-    /// Muted, not traffic-light: a calm green / ochre / slate that reads as a
-    /// quality gradient without shouting. Distinct values per appearance so it
-    /// holds contrast on both paper and dark.
     /// Statistical standing of a synthesized claim. Reuses the same green /
     /// amber / red reading as the ranking bars so one colour language runs
     /// through the app; "not reported" is slate because it is an absence of
@@ -87,21 +54,16 @@ enum Theme {
         }
     }
 
+    /// Research-quality colour, keyed to the evidence tier (the same tier the
+    /// shape mark encodes, so colour is redundant not sole — colourblind-safe).
+    /// Muted, not traffic-light: a calm green / ochre / slate that reads as a
+    /// quality gradient without shouting.
     static func quality(_ tier: StudyType.Tier) -> Color {
-        Color(uiColor: UIColor { t in
-            let dark = t.userInterfaceStyle == .dark
-            switch tier {
-            case .strong:
-                return dark ? UIColor(red: 0.40, green: 0.75, blue: 0.56, alpha: 1)
-                            : UIColor(red: 0.15, green: 0.50, blue: 0.35, alpha: 1)
-            case .moderate:
-                return dark ? UIColor(red: 0.86, green: 0.69, blue: 0.36, alpha: 1)
-                            : UIColor(red: 0.68, green: 0.50, blue: 0.13, alpha: 1)
-            case .weak:
-                return dark ? UIColor(red: 0.56, green: 0.58, blue: 0.62, alpha: 1)
-                            : UIColor(red: 0.53, green: 0.55, blue: 0.58, alpha: 1)
-            }
-        })
+        switch tier {
+        case .strong:   return Color(red: 0.40, green: 0.75, blue: 0.56)
+        case .moderate: return Color(red: 0.86, green: 0.69, blue: 0.36)
+        case .weak:     return Color(red: 0.56, green: 0.58, blue: 0.62)
+        }
     }
 
     // MARK: Type scale

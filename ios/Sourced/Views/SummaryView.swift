@@ -4,7 +4,7 @@ import SwiftUI
 /// the "Synthesize the evidence" button — never generated automatically.
 ///
 /// Each claim is a sentence with its sources directly beneath, as
-/// tappable pills numbered the way the results page numbers them.
+/// tappable pills naming the study.
 struct SummaryView: View {
     let query: String
     let papers: [Paper]
@@ -154,7 +154,7 @@ private struct ClaimRow: View {
                         Button {
                             onTapCitation(paper)
                         } label: {
-                            Text("\(index)  \(paper.authorsShort)")
+                            Text(source(paper))
                                 .metaText(12, weight: .medium)
                                 .foregroundStyle(Theme.ink)
                                 .padding(.horizontal, 10)
@@ -162,12 +162,17 @@ private struct ClaimRow: View {
                                 .background(Theme.tile, in: Capsule())
                         }
                         .buttonStyle(ChromePressStyle())
-                        .accessibilityLabel("Source \(index), \(paper.authorsShort)")
+                        .accessibilityLabel("Source: \(source(paper))")
                     }
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// "Smith et al. 2021": the year tells apart papers by the same author.
+    private func source(_ paper: Paper) -> String {
+        [paper.authorsShort, paper.year.map(String.init)].compactMap { $0 }.joined(separator: " ")
     }
 
     /// Citation indexes are 1-based into the cited-papers list.

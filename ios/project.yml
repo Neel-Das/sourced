@@ -17,6 +17,8 @@ targets:
         CFBundleDisplayName: sourced
         UILaunchScreen:
           UIColorName: LaunchSky
+        # One look, whatever the phone is set to.
+        UIUserInterfaceStyle: Dark
         # Allow http://localhost during local development against the backend.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
