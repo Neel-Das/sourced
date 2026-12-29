@@ -25,8 +25,11 @@ struct SummaryView: View {
             case .insufficient(let message):
                 RetryStateView(message: message, retryable: false) {}
             case .failed(let message, let retryable):
-                RetryStateView(message: message, retryable: retryable) {
-                    Task { await vm.summarize(query: query, papers: papers) }
+                if let failure = vm.aiFailure {
+                    AIFailureView(failure: failure, onRetry: { summarize() },
+                                  onUseIncluded: { summarize(with: .included) })
+                } else {
+                    RetryStateView(message: message, retryable: retryable) { summarize() }
                 }
             }
         }
@@ -44,6 +47,10 @@ struct SummaryView: View {
         .navigationDestination(item: $selectedPaper) { paper in
             PaperDetailView(paper: paper)
         }
+    }
+
+    private func summarize(with provider: AIProvider? = nil) {
+        Task { await vm.summarize(query: query, papers: papers, with: provider) }
     }
 
     private var page: some View {
@@ -130,6 +137,14 @@ struct SummaryView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.faint)
                 .fixedSize(horizontal: false, vertical: true)
+            if let writer = response.writtenBy {
+                Text(writer.credit)
+                    .font(.system(size: 12))
+                    .foregroundStyle(Theme.faint)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 8)
+                    .accessibilityIdentifier("summary.writer")
+            }
         }
     }
 }

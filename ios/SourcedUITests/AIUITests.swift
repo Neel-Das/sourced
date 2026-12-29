@@ -1,0 +1,146 @@
+import XCTest
+
+/// Connecting an AI and reading what it wrote, against stand-ins for ChatGPT
+/// and Claude. The sign-in goes through the app's real listener.
+final class AIUITests: XCTestCase {
+    private var app: XCUIApplication!
+
+    override func setUp() {
+        continueAfterFailure = false
+        app = XCUIApplication()
+    }
+
+    private func launch(_ connected: String, _ extra: [String] = []) {
+        app.launchArguments = ["-hasOnboarded", "YES", "-aiStub", connected] + extra
+        app.launch()
+    }
+
+    private func openAI() {
+        let home = app.buttons["home.settings"]
+        XCTAssert(home.waitForExistence(timeout: 15))
+        home.tap()
+        let row = app.buttons["settings.ai"]
+        XCTAssert(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssert(app.buttons["ai.included"].waitForExistence(timeout: 5))
+    }
+
+    private func assertInUse(_ id: String, line: UInt = #line) {
+        let row = app.buttons["ai.\(id)"]
+        let selected = expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: row)
+        wait(for: [selected], timeout: 10)
+        XCTAssertEqual(["included", "chatGPT", "claude"].filter { app.buttons["ai.\($0)"].isSelected }, [id], line: line)
+    }
+
+    private func snap(_ name: String) {
+        guard let folder = ProcessInfo.processInfo.environment["SHOTS"] else { return }
+        try? XCUIScreen.main.screenshot().pngRepresentation
+            .write(to: URL(fileURLWithPath: "\(folder)/ai-\(name).png"))
+    }
+
+    func testConnectingAndLeavingChatGPT() {
+        launch("none")
+        openAI()
+        assertInUse("included")
+        snap("none")
+        app.buttons["ai.chatGPT"].tap()
+
+        // The first time only, say whose usage this is.
+        let notice = app.alerts["You're using your ChatGPT plan"]
+        XCTAssert(notice.waitForExistence(timeout: 15))
+        snap("notice")
+        notice.buttons["Got it"].tap()
+        assertInUse("chatGPT")
+        XCTAssert(app.buttons["ai.manageUsage"].exists)
+        snap("chatgpt")
+
+        app.buttons["ai.included"].tap()
+        assertInUse("included")
+
+        app.buttons["ai.chatGPT.options"].tap()
+        app.buttons["Disconnect"].tap()
+        app.alerts.buttons["Disconnect"].tap()
+        XCTAssert(app.buttons["ai.chatGPT.options"].waitForNonExistence(timeout: 10))
+
+        // The registration is remembered, so the account is offered again.
+        app.buttons["ai.chatGPT"].tap()
+        let account = app.buttons["reader@example.com"]
+        XCTAssert(account.waitForExistence(timeout: 5))
+        snap("accounts")
+        account.tap()
+        assertInUse("chatGPT")
+        XCTAssertFalse(notice.exists)
+    }
+
+    func testAddingAClaudeKey() {
+        launch("none")
+        openAI()
+        app.buttons["ai.claude"].tap()
+        let field = app.secureTextFields["ai.key.field"]
+        XCTAssert(field.waitForExistence(timeout: 5))
+        snap("key")
+        field.tap()
+        field.typeText("sk-ant-api03-this-one-is-wrong")
+        app.buttons["ai.key.add"].tap()
+        XCTAssert(app.staticTexts["ai.key.problem"].waitForExistence(timeout: 10))
+        snap("key-wrong")
+
+        app.buttons["ai.key.close"].tap()
+        app.buttons["ai.claude"].tap()
+        XCTAssert(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("sk-ant-api03-stub-key-that-works")
+        app.buttons["ai.key.add"].tap()
+        XCTAssert(field.waitForNonExistence(timeout: 10))
+        assertInUse("claude")
+        snap("claude")
+    }
+
+    func testLargestTextReachesEverything() {
+        launch("chatGPT,claude", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        openAI()
+        snap("large")
+        let last = app.buttons["ai.claude.options"]
+        for _ in 0..<12 where !last.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssert(last.isHittable)
+        snap("large-end")
+    }
+
+    // MARK: Writing
+
+    private func synthesize() {
+        let field = app.textFields["search.field"]
+        if !field.waitForExistence(timeout: 5) { app.buttons["bar.search"].tap() }
+        XCTAssert(field.waitForExistence(timeout: 10))
+        field.tap()
+        // A question already answered on this simulator would open its saved
+        // synthesis instead of asking for a new one.
+        field.typeText("does creatine affect kidney function \(Int.random(in: 1000...9999))\n")
+        let button = app.buttons["bar.synthesize"]
+        XCTAssert(button.waitForExistence(timeout: 20))
+        button.tap()
+    }
+
+    func testSynthesisSaysWhoWroteIt() {
+        launch("chatGPT")
+        synthesize()
+        let writer = app.staticTexts["summary.writer"]
+        XCTAssert(writer.waitForExistence(timeout: 20))
+        XCTAssertEqual(writer.label, "Written with your ChatGPT plan.")
+        for _ in 0..<6 where !writer.isHittable { app.swipeUp() }
+        snap("written")
+    }
+
+    func testUsageLimitOffersSourcedsAI() {
+        launch("chatGPT", ["-aiStubAnswer", "limit"])
+        synthesize()
+        let instead = app.buttons["ai.failure.included"]
+        XCTAssert(instead.waitForExistence(timeout: 20))
+        XCTAssert(app.buttons["ai.failure.usage"].exists)
+        snap("limit")
+        instead.tap()
+        let writer = app.staticTexts["summary.writer"]
+        XCTAssert(writer.waitForExistence(timeout: 20))
+        XCTAssertEqual(writer.label, "Written with Sourced's AI.")
+    }
+}

@@ -63,6 +63,8 @@ struct Paper: Codable, Identifiable, Hashable {
     var citationCount: Int?
     var openAccess: Bool = false
     var openAccessURL: String?
+    /// Only carried so the server gets it back and can still read the full text.
+    var openAccessPDFURL: String?
     /// Set only on papers shipped with the app, whose licence asks for credit.
     var license: String?
     var tldr: String?
@@ -78,10 +80,18 @@ struct Paper: Codable, Identifiable, Hashable {
         case citationCount = "citation_count"
         case openAccess = "open_access"
         case openAccessURL = "open_access_url"
+        case openAccessPDFURL = "open_access_pdf_url"
         case tldr, score
         case scoreComponents = "score_components"
         case rankingExplanations = "ranking_explanations"
         case relevanceBlurb = "relevance_blurb"
+    }
+
+    /// The paper as the server first sent it, without what the app adds.
+    var asSent: Paper {
+        var paper = self
+        paper.license = nil
+        return paper
     }
 
     var authorsShort: String {
@@ -221,9 +231,12 @@ struct SummaryResponse: Codable {
     var caveats: [String] = []
     var citedPapers: [Paper] = []
     var message: String?
+    /// Added on the phone. Missing from anything saved before it was recorded.
+    var writtenBy: AIProvider?
 
     enum CodingKeys: String, CodingKey {
         case status, query, claims, caveats, message
+        case writtenBy = "written_by"
         case conflictsNoted = "conflicts_noted"
         case citedPapers = "cited_papers"
     }

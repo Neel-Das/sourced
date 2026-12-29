@@ -1,0 +1,549 @@
+import XCTest
+@testable import Sourced
+
+/// Using a connected AI: renewing, streaming, failing and falling back.
+final class AIWritingTests: XCTestCase {
+    /// Counts and answers requests from any thread.
+    private final class Server: @unchecked Sendable {
+        private let lock = NSLock()
+        private var seen: [URLRequest] = []
+        var requests: [URLRequest] { lock.withLock { seen } }
+
+        func note(_ request: URLRequest) -> Int {
+            lock.withLock {
+                var copy = request
+                copy.httpBody = request.sentBody
+                seen.append(copy)
+                return seen.filter { $0.url == request.url }.count
+            }
+        }
+
+        func count(_ path: String) -> Int { requests.filter { $0.url!.path == path }.count }
+    }
+
+    private var store: MemoryCredentialStore!
+    private var defaults: UserDefaults!
+    private var server: Server!
+    private let suite = "AIWritingTests"
+
+    override func setUp() {
+        store = MemoryCredentialStore()
+        server = Server()
+        defaults = UserDefaults(suiteName: suite)
+        defaults.removePersistentDomain(forName: suite)
+        defaults.set(true, forKey: "ai.installed")
+    }
+
+    override func tearDown() { StubProtocol.handler = nil }
+
+    private var http: ProviderHTTP { ProviderHTTP(session: StubProtocol.session) }
+    private var session: ChatGPTSession { ChatGPTSession(store: store, http: http) }
+    private let prompt = AIPrompt(system: "s", user: "say \"__schema__\"",
+                                  schema: Data(#"{"type":"object","properties":{"z":1,"a":2}}"#.utf8),
+                                  maxTokens: 100)
+
+    private func connectChatGPT(expiresIn: TimeInterval = 3600) {
+        var record = ChatGPTRecord(clientID: "mine", issuer: ChatGPT.issuer, subject: "me",
+                                   email: "reader@example.com", idToken: "id")
+        record.tokens = .init(access: "a0", refresh: "r0", type: "Bearer", scopes: [ChatGPT.planScope],
+                              savedAt: .now, expiresAt: .now.addingTimeInterval(expiresIn))
+        try? store.write(JSONEncoder().encode([record]), to: .chatGPT)
+    }
+
+    private var saved: ChatGPTRecord? { ChatGPTSession.records(in: store).first }
+
+    private static func json(_ text: String, _ status: Int = 200) -> StubProtocol.Reply { (status, Data(text.utf8)) }
+    private static func stream(_ events: String...) -> StubProtocol.Reply {
+        json(events.map { "data: \($0)\n\n" }.joined())
+    }
+    private static let models = json(#"""
+        {"models":[{"slug":"hidden-mini","visibility":"hide"},{"slug":"big","visibility":"list"},
+        {"slug":"small-mini","visibility":"list"}]}
+        """#)
+    private static let done = stream(
+        #"{"type":"response.output_text.delta","output_index":1,"delta":"{\"a\":"}"#,
+        #"{"type":"response.output_text.delta","output_index":1,"delta":"1}"}"#,
+        #"{"type":"response.completed","response":{}}"#)
+
+    private func assertFails(_ reason: AIFailure.Reason, line: UInt = #line,
+                             _ work: () async throws -> some Any) async {
+        do { _ = try await work(); XCTFail("succeeded", line: line) }
+        catch { XCTAssertEqual((error as? AIFailure)?.reason, reason, "\(error)", line: line) }
+    }
+
+    // MARK: Keychain
+
+    func testKeychainRoundTrip() throws {
+        let keychain = Keychain(service: "com.sourced.app.ai.tests")
+        defer { CredentialItem.allCases.forEach(keychain.delete) }
+        XCTAssertNil(keychain.read(.claudeKey))
+        try keychain.write(Data("one".utf8), to: .claudeKey)
+        try keychain.write(Data("two".utf8), to: .claudeKey)
+        XCTAssertEqual(keychain.read(.claudeKey), Data("two".utf8))
+        XCTAssertNil(keychain.read(.chatGPT))
+
+        let query: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecReturnAttributes: true,
+                                      kSecAttrService: "com.sourced.app.ai.tests"]
+        var found: CFTypeRef?
+        XCTAssertEqual(SecItemCopyMatching(query as CFDictionary, &found), errSecSuccess)
+        XCTAssertEqual((found as? [CFString: Any])?[kSecAttrAccessible] as? String,
+                       kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
+        keychain.delete(.claudeKey)
+        XCTAssertNil(keychain.read(.claudeKey))
+    }
+
+    @MainActor
+    func testFreshInstallForgetsLeftovers() throws {
+        connectChatGPT()
+        try store.write(Data("k".utf8), to: .claudeKey)
+        defaults.removePersistentDomain(forName: suite)
+        XCTAssertFalse(AIAccount(store: store, defaults: defaults, http: http).hasClaudeKey)
+        XCTAssertNil(saved)
+        try store.write(Data("k".utf8), to: .claudeKey)
+        XCTAssertTrue(AIAccount(store: store, defaults: defaults, http: http).hasClaudeKey)
+    }
+
+    // MARK: Refresh
+
+    func testRefreshRotatesOnceForManyCallers() async throws {
+        connectChatGPT(expiresIn: 10)
+        let server = server!
+        StubProtocol.handler = {
+            let n = server.note($0)
+            return Self.json(#"{"access_token":"a\#(n)","refresh_token":"r\#(n)","expires_in":3600}"#)
+        }
+        let session = session
+        let tokens = try await withThrowingTaskGroup(of: String.self) { group in
+            for _ in 0..<20 { group.addTask { try await session.accessToken() } }
+            return try await group.reduce(into: Set()) { $0.insert($1) }
+        }
+        XCTAssertEqual(tokens, ["a1"])
+        XCTAssertEqual(server.requests.count, 1)
+        XCTAssertEqual(server.requests[0].sentForm, [
+            "grant_type": "refresh_token", "client_id": "mine", "refresh_token": "r0",
+            "resource": "https://api.openai.com/v1",
+        ])
+        XCTAssertEqual(saved?.tokens?.refresh, "r1")
+        XCTAssertEqual(saved?.tokens?.scopes, [ChatGPT.planScope])
+
+        _ = try await session.accessToken(replacing: "a1")
+        XCTAssertEqual(server.requests.last?.sentForm["refresh_token"], "r1")
+        // A refusal of the old token doesn't spend the new one.
+        _ = try await session.accessToken(replacing: "a1")
+        XCTAssertEqual(server.requests.count, 2)
+    }
+
+    func testFinishedRefreshTokenSignsOutButKeepsTheRegistration() async {
+        for body in [#"{"error":"invalid_grant"}"#, #"{"error":{"code":"refresh_token_reused"}}"#] {
+            connectChatGPT(expiresIn: -10)
+            StubProtocol.handler = { _ in Self.json(body, 400) }
+            await assertFails(.disconnected) { try await self.session.accessToken() }
+            XCTAssertNil(saved?.tokens)
+            XCTAssertEqual(saved?.clientID, "mine")
+        }
+    }
+
+    func testTroubleRenewingKeepsTheSignIn() async throws {
+        connectChatGPT(expiresIn: 60)
+        StubProtocol.handler = { _ in throw URLError(.timedOut) }
+        let token = try await session.accessToken()
+        XCTAssertEqual(token, "a0")
+        StubProtocol.handler = { _ in Self.json("{}", 502) }
+        _ = try? await session.accessToken(replacing: "a0")
+        XCTAssertEqual(saved?.tokens?.refresh, "r0")
+    }
+
+    func testSigningOutRevokesAndForgets() async {
+        connectChatGPT()
+        let server = server!
+        StubProtocol.handler = {
+            _ = server.note($0)
+            return $0.url == ChatGPT.discovery
+                ? Self.json(#"{"jwks_uri":"https://auth.openai.com/k","revocation_endpoint":"https://auth.openai.com/r"}"#)
+                : (200, Data())
+        }
+        let confirmed = await session.signOut()
+        XCTAssertTrue(confirmed)
+        XCTAssertEqual(server.requests.last?.sentForm,
+                       ["token": "r0", "token_type_hint": "refresh_token", "client_id": "mine"])
+        XCTAssertNil(saved?.tokens)
+        XCTAssertNil(saved?.idToken)
+        XCTAssertEqual(saved?.clientID, "mine")
+
+        // Can't be told, or told to send the token elsewhere: still forgotten here.
+        for bad in [#"{"jwks_uri":"x","revocation_endpoint":"https://example.com/r"}"#, "broken"] {
+            connectChatGPT()
+            StubProtocol.handler = { request in
+                XCTAssertEqual(request.url, ChatGPT.discovery)
+                return Self.json(bad)
+            }
+            let confirmed = await session.signOut()
+            XCTAssertFalse(confirmed)
+            XCTAssertNil(saved?.tokens)
+        }
+    }
+
+    // MARK: Streams
+
+    private func events(_ text: String) -> [String] {
+        var parser = EventStreamParser()
+        return Array(text.utf8).compactMap { parser.feed($0) }.map { String(decoding: $0, as: UTF8.self) }
+    }
+
+    func testEventStream() {
+        XCTAssertEqual(events("event: x\ndata: a\n\ndata:b\n\n"), ["a", "b"])
+        XCTAssertEqual(events("data: a\r\ndata: é\r\n\r\n: ping\r\n\r\ndata: c\r\r"), ["a\né", "c"])
+        XCTAssertEqual(events("data: whole\n\ndata: cut off\n"), ["whole"])
+        XCTAssertEqual(events("\n\nid: 1\n\n"), [])
+    }
+
+    func testChatGPTStream() throws {
+        func read(_ events: String...) throws -> (Bool, String) {
+            var reader = ResponsesReader()
+            for event in events where try reader.read(Data(event.utf8)) { return (true, reader.text) }
+            return (false, reader.text)
+        }
+        let note = #"{"type":"response.output_text.delta","output_index":0,"delta":"thinking"}"#
+        let text = #"{"type":"response.output_text.delta","output_index":1,"delta":"{}"}"#
+        XCTAssertTrue(try read(note, text, #"{"type":"response.completed"}"#) == (true, "{}"))
+        XCTAssertTrue(try read(text, "not json", #"{"type":"new.event"}"#) == (false, "{}"))
+        XCTAssertThrowsError(try read(text, #"{"type":"response.incomplete"}"#)) {
+            XCTAssertEqual(($0 as? AIFailure)?.reason, .unfinished)
+        }
+        XCTAssertThrowsError(try read(#"{"type":"response.refusal.delta"}"#)) {
+            XCTAssertEqual(($0 as? AIFailure)?.reason, .declined)
+        }
+        for failed in [
+            #"{"type":"response.failed","response":{"error":{"code":"subscription_sharing_usage_limit_exceeded"}}}"#,
+            #"{"type":"error","code":"subscription_sharing_usage_limit_exceeded"}"#,
+            #"{"type":"error","error":{"code":"subscription_sharing_usage_limit_exceeded"}}"#,
+        ] {
+            XCTAssertThrowsError(try read(text, failed)) {
+                XCTAssertEqual(($0 as? HTTPProblem).map(ChatGPTWriter.failure)?.reason, .limitReached)
+            }
+        }
+    }
+
+    func testClaudeStream() throws {
+        func read(stop: String?, extra: String = #"{"type":"ping"}"#) throws -> (Bool, String) {
+            var reader = MessagesReader()
+            var events = [
+                #"{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}"#,
+                #"{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"hm"}}"#,
+                #"{"type":"content_block_start","index":1,"content_block":{"type":"text","text":""}}"#,
+                #"{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"{\"a\""}}"#,
+                #"{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":":1}"}}"#,
+                extra,
+            ]
+            if let stop {
+                events += [#"{"type":"message_delta","delta":{"stop_reason":"\#(stop)"}}"#, #"{"type":"message_stop"}"#]
+            }
+            for event in events where try reader.read(Data(event.utf8)) { return (true, reader.text) }
+            return (false, reader.text)
+        }
+        XCTAssertTrue(try read(stop: "end_turn") == (true, #"{"a":1}"#))
+        XCTAssertFalse(try read(stop: nil).0)
+        for (stop, reason) in [("max_tokens", AIFailure.Reason.unfinished), ("refusal", .declined),
+                               ("schema_enforcement_failed", .unfinished)] {
+            XCTAssertThrowsError(try read(stop: stop)) { XCTAssertEqual(($0 as? AIFailure)?.reason, reason) }
+        }
+        XCTAssertThrowsError(try read(stop: nil, extra: #"{"type":"error","error":{"type":"overloaded_error"}}"#)) {
+            XCTAssertEqual(($0 as? HTTPProblem).map(ClaudeWriter.failure)?.reason, .busy)
+        }
+    }
+
+    // MARK: ChatGPT requests
+
+    func testChatGPTRequestFollowsThePreviewRules() async throws {
+        connectChatGPT()
+        let server = server!
+        StubProtocol.handler = {
+            _ = server.note($0)
+            return $0.url == ChatGPT.models ? Self.models : Self.done
+        }
+        let answer = try await ChatGPTWriter(session: session, http: http).write(prompt)
+        XCTAssertEqual(String(decoding: answer, as: UTF8.self), #"{"a":1}"#)
+
+        let request = try XCTUnwrap(server.requests.last)
+        XCTAssertEqual(request.url?.absoluteString, "https://api.openai.com/v1/responses")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer a0")
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: request.sentBody) as? [String: Any])
+        XCTAssertEqual(Set(body.keys), ["model", "instructions", "input", "store", "stream", "reasoning", "text"])
+        XCTAssertEqual(body["model"] as? String, "small-mini")
+        XCTAssertEqual(body["store"] as? Bool, false)
+        XCTAssertEqual(body["stream"] as? Bool, true)
+        let input = try XCTUnwrap(body["input"] as? [[String: String]])
+        XCTAssertEqual(input, [["role": "user", "content": prompt.user]])
+        // The schema keeps the server's order, and only the slot was replaced.
+        XCTAssertNotNil(request.sentBody.range(of: prompt.schema))
+    }
+
+    func testUnsupportedOptionsAreDropped() async throws {
+        connectChatGPT()
+        let server = server!
+        StubProtocol.handler = { request in
+            guard request.url == ChatGPT.responses else { return Self.models }
+            let error = #"{"error":{"code":"subscription_sharing_unsupported_capability","param":"PARAM"}}"#
+            switch server.note(request) {
+            case 1: return Self.json(error.replacingOccurrences(of: "PARAM", with: "reasoning.effort"), 400)
+            case 2: return Self.json(error.replacingOccurrences(of: "PARAM", with: "text.format"), 400)
+            default: return Self.done
+            }
+        }
+        _ = try await ChatGPTWriter(session: session, http: http).write(prompt)
+        let last = try JSONSerialization.jsonObject(with: server.requests.last!.sentBody) as? [String: Any]
+        XCTAssertNil(last?["reasoning"])
+        XCTAssertNil(last?["text"])
+        XCTAssertEqual((last?["instructions"] as? String)?.contains(#""z":1"#), true)
+        XCTAssertEqual(server.requests.count, 3)
+    }
+
+    func testChatGPTFailures() async {
+        let cases: [(Int, String, AIFailure.Reason, Int)] = [
+            (429, #"{"error":{"code":"subscription_sharing_usage_limit_exceeded"}}"#, .limitReached, 1),
+            (403, #"{"error":{"code":"subscription_sharing_user_not_eligible"}}"#, .notAllowed, 1),
+            (403, #"{"detail":"region"}"#, .notAllowed, 1),
+            (503, #"{"detail":"routing"}"#, .busy, 3),
+            (400, #"{"error":{"code":"other"}}"#, .unexpected, 1),
+        ]
+        for (status, body, reason, sends) in cases {
+            connectChatGPT()
+            let server = Server()
+            StubProtocol.handler = { request in
+                guard request.url == ChatGPT.responses else { return Self.models }
+                _ = server.note(request)
+                return Self.json(body, status)
+            }
+            await assertFails(reason) { try await ChatGPTWriter(session: self.session, http: self.http).write(self.prompt) }
+            XCTAssertEqual(server.requests.count, sends, body)
+            XCTAssertNotNil(saved?.tokens, "signed out over \(status)")
+        }
+        for cut in [Self.stream(#"{"type":"response.output_text.delta","delta":"{}"}"#),
+                    Self.stream(#"{"type":"response.completed"}"#)] {
+            StubProtocol.handler = { $0.url == ChatGPT.responses ? cut : Self.models }
+            await assertFails(.unfinished) { try await ChatGPTWriter(session: self.session, http: self.http).write(self.prompt) }
+        }
+        StubProtocol.handler = { _ in throw URLError(.notConnectedToInternet) }
+        await assertFails(.offline) { try await ChatGPTWriter(session: self.session, http: self.http).write(self.prompt) }
+    }
+
+    func testRefusedTokenIsRenewedOnce() async throws {
+        connectChatGPT()
+        let server = server!
+        StubProtocol.handler = { request in
+            _ = server.note(request)
+            if request.url == ChatGPT.token { return Self.json(#"{"access_token":"a1","refresh_token":"r1"}"#) }
+            if request.url == ChatGPT.models { return Self.models }
+            return request.value(forHTTPHeaderField: "Authorization") == "Bearer a1"
+                ? Self.done : Self.json(#"{"detail":"no"}"#, 401)
+        }
+        _ = try await ChatGPTWriter(session: session, http: http).write(prompt)
+        XCTAssertEqual(server.count("/v1/responses"), 2)
+
+        StubProtocol.handler = { request in
+            request.url == ChatGPT.token ? Self.json(#"{"access_token":"a2","refresh_token":"r2"}"#)
+                : request.url == ChatGPT.models ? Self.models : Self.json("{}", 401)
+        }
+        await assertFails(.notAccepted) { try await ChatGPTWriter(session: self.session, http: self.http).write(self.prompt) }
+        XCTAssertEqual(saved?.tokens?.refresh, "r2")
+    }
+
+    // MARK: Claude
+
+    func testClaudeKeyChecks() async throws {
+        let writer = ClaudeWriter(store: store, http: http)
+        let server = server!
+        StubProtocol.handler = { _ = server.note($0); return Self.json("{}", 401) }
+        func assertRefuses(_ key: String, _ expected: ClaudeWriter.KeyError, line: UInt = #line) async {
+            do { try await writer.add(key); XCTFail("added", line: line) }
+            catch { XCTAssertEqual(error as? ClaudeWriter.KeyError, expected, line: line) }
+            XCTAssertNil(store.read(.claudeKey), line: line)
+        }
+        await assertRefuses("sk-proj-somebody-elses-key-entirely", .notAKey)
+        await assertRefuses("sk-ant-api03-with spaces in it here", .notAKey)
+        await assertRefuses("sk-ant-oat01-aaaaaaaaaaaaaaaaaaaa", .subscription)
+        await assertRefuses("sk-ant-admin01-aaaaaaaaaaaaaaaaaa", .admin)
+        XCTAssertEqual(server.requests.count, 0, "a wrong paste was sent")
+        await assertRefuses("sk-ant-api03-aaaaaaaaaaaaaaaaaaa", .rejected)
+        StubProtocol.handler = { _ in Self.json("{}", 529) }
+        await assertRefuses("sk-ant-api03-aaaaaaaaaaaaaaaaaaa", .busy)
+        StubProtocol.handler = { _ in throw URLError(.notConnectedToInternet) }
+        await assertRefuses("sk-ant-api03-aaaaaaaaaaaaaaaaaaa", .offline)
+
+        StubProtocol.handler = { _ = server.note($0); return Self.json(#"{"data":[]}"#) }
+        try await writer.add("  sk-ant-api03-aaaaaaaaaaaaaaaaaaa\n")
+        XCTAssertEqual(store.read(.claudeKey), Data("sk-ant-api03-aaaaaaaaaaaaaaaaaaa".utf8))
+        XCTAssertEqual(server.requests.last?.url?.absoluteString, "https://api.anthropic.com/v1/models?limit=1")
+        XCTAssertEqual(server.requests.last?.value(forHTTPHeaderField: "anthropic-version"), "2026-10-21")
+    }
+
+    func testClaudeRequestAndFailures() async throws {
+        let writer = ClaudeWriter(store: store, http: http)
+        try store.write(Data("k".utf8), to: .claudeKey)
+        let server = server!
+        StubProtocol.handler = {
+            _ = server.note($0)
+            return Self.stream(#"{"type":"content_block_delta","delta":{"type":"text_delta","text":"{}"}}"#,
+                               #"{"type":"message_delta","delta":{"stop_reason":"end_turn"}}"#, #"{"type":"message_stop"}"#)
+        }
+        _ = try await writer.write(prompt)
+        let request = server.requests[0]
+        XCTAssertEqual(request.value(forHTTPHeaderField: "x-api-key"), "k")
+        XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: request.sentBody) as? [String: Any])
+        XCTAssertEqual(Set(body.keys), ["model", "max_tokens", "stream", "system", "messages", "output_config"])
+        XCTAssertEqual((body["output_config"] as? [String: Any])?["effort"] as? String, "low")
+
+        let cases: [(Int, String, AIFailure.Reason)] = [
+            (402, "billing_error", .needsCredit), (403, "permission_error", .notAllowed),
+            (404, "not_found_error", .notAllowed), (429, "rate_limit_error", .busy),
+            (529, "overloaded_error", .busy), (400, "invalid_request_error", .unexpected),
+        ]
+        for (status, type, reason) in cases {
+            StubProtocol.handler = { _ in Self.json(#"{"error":{"type":"\#(type)"}}"#, status) }
+            await assertFails(reason) { try await writer.write(self.prompt) }
+        }
+        StubProtocol.handler = { _ in
+            Self.json(#"{"error":{"type":"rate_limit_error","details":{"error_code":"enforced_spend_limit_reached"}}}"#, 429)
+        }
+        await assertFails(.limitReached) { try await writer.write(self.prompt) }
+        XCTAssertNotNil(store.read(.claudeKey))
+        StubProtocol.handler = { _ in Self.json(#"{"error":{"type":"authentication_error"}}"#, 401) }
+        await assertFails(.disconnected) { try await writer.write(self.prompt) }
+        XCTAssertNil(store.read(.claudeKey))
+    }
+
+    // MARK: Choosing and falling back
+
+    @MainActor
+    func testChosenProviderPersistsWhileConnected() async throws {
+        connectChatGPT()
+        try store.write(Data("k".utf8), to: .claudeKey)
+        let account = AIAccount(store: store, defaults: defaults, http: http)
+        XCTAssertEqual(account.provider, .included)
+        account.use(.claude)
+        XCTAssertEqual(AIAccount(store: store, defaults: defaults, http: http).provider, .claude)
+        store.delete(.claudeKey)
+        let later = AIAccount(store: store, defaults: defaults, http: http)
+        XCTAssertEqual(later.provider, .included)
+        later.use(.claude)
+        XCTAssertEqual(later.provider, .included)
+        later.use(.chatGPT)
+        StubProtocol.handler = { _ in throw URLError(.notConnectedToInternet) }
+        let confirmed = await later.disconnect(.chatGPT)
+        XCTAssertFalse(confirmed)
+        XCTAssertEqual(later.provider, .included)
+        XCTAssertEqual(later.knownChatGPTAccounts.count, 1)
+    }
+
+    private let paper = Paper(id: "p1", title: "T", abstract: "A", license: "CC BY")
+
+    /// The server's half of a synthesis, plus whatever the provider does.
+    private func serve(_ provider: @escaping @Sendable (URLRequest) throws -> StubProtocol.Reply) {
+        let server = server!
+        StubProtocol.handler = { request in
+            _ = server.note(request)
+            switch request.url!.path {
+            case "/health": return Self.json("{}")
+            case "/summarize/prepare", "/explain/prepare":
+                return Self.json(#"{"ready":true,"system":"s","user":"u","schema":{"b":1,"a":2},"max_tokens":9,"paper_ids":["p1"],"read_full_text":true}"#)
+            case "/summarize", "/summarize/finish":
+                return Self.json(#"{"status":"ok","query":"q","claims":[{"text":"c","citation_indexes":[1]}],"conflicts_noted":false,"caveats":[],"cited_papers":[]}"#)
+            case "/explain/finish":
+                return Self.json(#"{"paper_id":"p1","verdict":"v","design":"","purpose":"","read_full_text":true}"#)
+            default: return try provider(request)
+            }
+        }
+    }
+
+    private var api: APIClient {
+        APIClient(baseURL: URL(string: "http://sourced.test")!, session: StubProtocol.session)
+    }
+
+    @MainActor
+    private func makeModel() -> (SummaryViewModel, AIAccount, Library) {
+        connectChatGPT()
+        let account = AIAccount(store: store, defaults: defaults, http: http)
+        account.use(.chatGPT)
+        let library = Library(folder: .temporaryDirectory.appending(path: UUID().uuidString), starter: nil)
+        return (SummaryViewModel(api: api, library: library, account: account), account, library)
+    }
+
+    @MainActor
+    func testSynthesisWithTheReadersOwnAI() async throws {
+        let (vm, _, library) = makeModel()
+        serve { $0.url == ChatGPT.models ? Self.models : Self.done }
+        await vm.summarize(query: "q", papers: [paper])
+        guard case .summary(let response) = vm.state else { return XCTFail("\(vm.state)") }
+        XCTAssertEqual(response.writtenBy, .chatGPT)
+        XCTAssertEqual(library.summary(for: "q", papers: [paper])?.writtenBy, .chatGPT)
+
+        XCTAssertEqual(server.count("/health"), 1)
+        for request in server.requests where request.url!.host() == "sourced.test" {
+            let sent = String(decoding: request.sentBody, as: UTF8.self)
+            XCTAssertFalse(sent.contains("a0") || sent.contains("r0"), "a credential went to our server")
+            XCTAssertFalse(sent.contains("license"))
+            XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+        }
+        let finish = server.requests.first { $0.url!.path == "/summarize/finish" }!
+        let body = try JSONSerialization.jsonObject(with: finish.sentBody) as? [String: Any]
+        XCTAssertEqual(body?["paper_ids"] as? [String], ["p1"])
+        XCTAssertEqual((body?["output"] as? [String: Int]), ["a": 1])
+    }
+
+    /// Sourced's AI steps in only when asked, and only for that one request.
+    @MainActor
+    func testFailureOffersSourcedsAIForOneRequest() async {
+        let (vm, account, _) = makeModel()
+        serve { request in
+            request.url == ChatGPT.models ? Self.models
+                : Self.json(#"{"error":{"code":"subscription_sharing_usage_limit_exceeded"}}"#, 429)
+        }
+        await vm.summarize(query: "q", papers: [paper])
+        guard case .failed(_, retryable: false) = vm.state else { return XCTFail("\(vm.state)") }
+        XCTAssertEqual(vm.aiFailure?.usagePage, ChatGPT.usagePage)
+        XCTAssertEqual(server.count("/summarize"), 0, "switched without asking")
+
+        await vm.summarize(query: "q", papers: [paper], with: .included)
+        guard case .summary(let response) = vm.state else { return XCTFail("\(vm.state)") }
+        XCTAssertEqual(response.writtenBy, .included)
+        XCTAssertNil(vm.aiFailure)
+        XCTAssertEqual(account.provider, .chatGPT)
+    }
+
+    @MainActor
+    func testRevokedSignInIsNoticed() async {
+        let (vm, account, _) = makeModel()
+        connectChatGPT(expiresIn: -5)
+        serve { _ in Self.json(#"{"error":"invalid_grant"}"#, 400) }
+        await vm.summarize(query: "q", papers: [paper])
+        XCTAssertEqual(vm.aiFailure?.reason, .disconnected)
+        XCTAssertFalse(account.isConnected(.chatGPT))
+        XCTAssertEqual(account.provider, .included)
+    }
+
+    @MainActor
+    func testBreakdownWithTheReadersOwnAI() async {
+        let (_, account, library) = makeModel()
+        serve { $0.url == ChatGPT.models ? Self.models : Self.done }
+        let vm = ExplanationViewModel(api: api, library: library, account: account)
+        await vm.load(paper: paper)
+        guard case .loaded(let explanation) = vm.state else { return XCTFail("\(vm.state)") }
+        XCTAssertTrue(explanation.readFullText)
+    }
+
+    // MARK: Formats
+
+    func testSchemaKeepsItsBytes() {
+        let schema = #"{"z": {"a": [1, "}"]}, "b": "\"schema\":1"}"#
+        let json = #"{"user": "\"schema\": {}", "nested": {"schema": 1}, "schema": \#(schema), "n": 1}"#
+        XCTAssertEqual(RawJSON.value(of: "schema", in: Data(json.utf8)).map { String(decoding: $0, as: UTF8.self) }?
+            .trimmingCharacters(in: .whitespaces), schema)
+        XCTAssertNil(RawJSON.value(of: "missing", in: Data(json.utf8)))
+    }
+
+    func testSummariesSavedBeforeWritersWereRecordedStillOpen() throws {
+        let old = #"{"status":"ok","query":"q","claims":[],"conflicts_noted":false,"caveats":[],"cited_papers":[]}"#
+        XCTAssertNil(try JSONDecoder().decode(SummaryResponse.self, from: Data(old.utf8)).writtenBy)
+    }
+}

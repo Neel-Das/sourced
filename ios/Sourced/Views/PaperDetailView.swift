@@ -98,6 +98,10 @@ struct PaperDetailView: View {
         }
     }
 
+    private func retry(with provider: AIProvider? = nil) {
+        Task { await explainer.retry(paper: paper, with: provider) }
+    }
+
     /// Short status beside the chevron on both model-written sections, so a
     /// collapsed section says whether opening it will show anything yet.
     private var explainerNote: String? {
@@ -133,7 +137,14 @@ struct PaperDetailView: View {
                 + "full text, so there is nothing to restate. Open the "
                 + "paper below to read the study itself.")
         case .failed(let message):
-            SectionProse(text: "", fallback: message)
+            VStack(alignment: .leading, spacing: 14) {
+                SectionProse(text: "", fallback: message)
+                // Once is enough: both sections come from the same request.
+                if kind == .verdict, let failure = explainer.aiFailure {
+                    AIFailureActions(failure: failure, onRetry: { retry() },
+                                     onUseIncluded: { retry(with: .included) })
+                }
+            }
         case .loaded(let explanation):
             let body = explanation[keyPath: field]
             VStack(alignment: .leading, spacing: 8) {
