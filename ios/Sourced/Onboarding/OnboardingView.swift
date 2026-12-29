@@ -236,7 +236,7 @@ struct OnboardingView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Ask a health question")
-        .accessibilityHint("Finishes the introduction and opens search")
+        .accessibilityHint("Finishes the introduction")
         .accessibilityIdentifier("onboarding.finish")
         .animation(flow.pace == .finger ? nil : Motion.panel) {
             $0
