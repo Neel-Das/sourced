@@ -176,8 +176,12 @@ struct ClaimRow: View {
                                 .padding(.horizontal, 10)
                                 .padding(.vertical, 6)
                                 .background(Theme.tile, in: Capsule())
+                                // Small to look at, full size to touch.
+                                .padding(.vertical, 9)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(ChromePressStyle())
+                        .padding(.vertical, -9)
                         .accessibilityLabel("Source: \(source(paper))")
                     }
                 }
