@@ -3,18 +3,14 @@ import SwiftUI
 /// The app's mark: a citation bracket around a single point. The same drawing
 /// as the icon, so its proportions match `scripts/make_app_icon.swift`.
 struct SourceMark: View {
-    /// 0 holds the brackets shut around the point, 1 is the finished mark.
-    var openness: CGFloat = 1
     var size: CGFloat = 132
 
     var body: some View {
-        let closed = size * 0.13 * (1 - openness)
         ZStack {
-            bracket.offset(x: closed)
-            bracket.scaleEffect(x: -1).offset(x: -closed)
+            bracket
+            bracket.scaleEffect(x: -1)
             Circle()
                 .frame(width: size * 0.338, height: size * 0.338)
-                .scaleEffect(0.7 + 0.3 * openness)
         }
         .frame(width: size, height: size)
         .foregroundStyle(Theme.ink)

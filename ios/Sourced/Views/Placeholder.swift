@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Light passing slowly over something that is still on its way. The one
-/// loading motion in the app; still under Reduce Motion.
+/// Light passing slowly over text that is still on its way. Longer waits get
+/// `CapsuleMark`. Still under Reduce Motion.
 private struct Shimmer: ViewModifier {
     let isActive: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

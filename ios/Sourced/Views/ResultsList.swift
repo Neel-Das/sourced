@@ -50,7 +50,7 @@ struct ResultsList: View {
                     if let response {
                         papers(response).transition(.opacity)
                     } else {
-                        placeholders.transition(.opacity)
+                        searching.transition(.opacity)
                     }
                 }
             }
@@ -145,23 +145,11 @@ struct ResultsList: View {
         .scrollTargetLayout()
     }
 
-    /// Laid out like `PaperRow`, so real rows land where these were.
-    private var placeholders: some View {
-        VStack(spacing: 0) {
-            ForEach(0..<4, id: \.self) { index in
-                VStack(alignment: .leading, spacing: 16) {
-                    PlaceholderLines(widths: [0.42], height: 10)
-                    PlaceholderLines(widths: index.isMultiple(of: 2) ? [0.95, 0.6] : [0.88, 0.72],
-                                     height: 16)
-                    PlaceholderLines(widths: [1, 0.8], height: 10)
-                }
-                .padding(.horizontal, Theme.margin)
-                .padding(.vertical, 20)
-                .opacity(1 - Double(index) * 0.22)
-            }
-        }
-        .shimmering()
-        .modifier(DelayedAppear())
+    private var searching: some View {
+        CapsuleMark(mode: .working, size: 64)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 120)
+            .modifier(DelayedAppear())
     }
 }
 

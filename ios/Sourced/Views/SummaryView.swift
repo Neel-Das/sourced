@@ -84,7 +84,7 @@ struct SummaryView: View {
                     if let response {
                         findings(response).transition(.opacity)
                     } else {
-                        placeholders.transition(.opacity)
+                        writing.transition(.opacity)
                     }
                 }
             }
@@ -103,14 +103,11 @@ struct SummaryView: View {
         return "What \(count) paper\(count == 1 ? " says" : "s say")"
     }
 
-    private var placeholders: some View {
-        VStack(alignment: .leading, spacing: 34) {
-            PlaceholderLines(widths: [0.42, 1, 0.92, 0.66])
-            PlaceholderLines(widths: [0.36, 0.96, 0.78]).opacity(0.75)
-            PlaceholderLines(widths: [0.42, 1, 0.55]).opacity(0.5)
-        }
-        .shimmering()
-        .modifier(DelayedAppear())
+    private var writing: some View {
+        CapsuleMark(mode: .working, size: 64)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 120)
+            .modifier(DelayedAppear())
     }
 
     private func findings(_ response: SummaryResponse) -> some View {

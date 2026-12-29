@@ -79,6 +79,11 @@ struct BrowseScreen: View {
         ZStack(alignment: .bottom) {
             SkyBackdrop()
 
+            // Large text needs the room itself.
+            if isHome, !showsTabs, !typeSize.isAccessibilitySize {
+                HomeMark().transition(.opacity)
+            }
+
             GeometryReader { geometry in
                 browser(CardLayout(geometry))
             }
@@ -620,5 +625,24 @@ private struct Camera: ViewModifier {
             .scaleEffect(1 + (zoom - 1) * away, anchor: .topLeading)
             .offset(x: (-layout.insets.leading - card.minX * zoom) * away,
                     y: -card.minY * zoom * away)
+    }
+}
+
+/// The mark in the open sky above search. It comes together when the app
+/// opens, and after that is simply there.
+private struct HomeMark: View {
+    @MainActor private static var hasPlayed = false
+    @State private var plays = !hasPlayed
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack {
+                if plays { CapsuleMark(mode: .once, size: 60) } else { SourceMark(size: 60) }
+            }
+            .position(x: geo.size.width / 2, y: geo.size.height * 0.2)
+        }
+        .ignoresSafeArea(.keyboard)
+        .allowsHitTesting(false)
+        .onAppear { Self.hasPlayed = true }
     }
 }

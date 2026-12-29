@@ -199,7 +199,7 @@ struct OnboardingView: View {
         .padding(.horizontal, Theme.margin)
         .padding(.bottom, 10)
         .opacity(isAwake ? 1 : 0)
-        .animation(.smooth(duration: 0.6).delay(flow.step == .welcome ? 1.3 : 0.2), value: isAwake)
+        .animation(.smooth(duration: 0.6).delay(flow.step == .welcome ? 1.8 : 0.2), value: isAwake)
         .present(.welcome ... .ai)
         // Holds its place on the last step, where the search panel stands.
         .frame(height: 58)

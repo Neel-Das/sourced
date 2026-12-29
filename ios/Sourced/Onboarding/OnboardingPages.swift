@@ -42,15 +42,13 @@ struct WelcomePage: View {
     var body: some View {
         OnboardingPage(isAnchoredLow: true) {
             VStack(alignment: .leading, spacing: 0) {
-                SourceMark(openness: isAwake || reduceMotion ? 1 : 0, size: 84)
-                    .opacity(isAwake ? 1 : 0)
-                    .animation(.smooth(duration: 0.9).delay(0.25), value: isAwake)
+                CapsuleMark(mode: .once, size: 84, isPlaying: isAwake)
                     .padding(.bottom, 36)
                     .staged(.welcome, isDecorative: true)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    arriving(Text("Ask a health question.").foregroundStyle(Theme.ink), after: 0.75)
-                    arriving(Text("Get the research.").foregroundStyle(Theme.muted), after: 0.95)
+                    arriving(Text("Ask a health question.").foregroundStyle(Theme.ink), after: 1.45)
+                    arriving(Text("Get the research.").foregroundStyle(Theme.muted), after: 1.6)
                 }
                 .metaText(36, weight: .semibold)
                 .fixedSize(horizontal: false, vertical: true)
@@ -61,7 +59,7 @@ struct WelcomePage: View {
                 .staged(.welcome, depth: 1)
 
                 arriving(Text("No account. Your history stays on this device.")
-                    .foregroundStyle(.white.opacity(0.7)), after: 1.2)
+                    .foregroundStyle(.white.opacity(0.7)), after: 1.8)
                     .bodyText(15)
                     .padding(.top, 16)
                     .staged(.welcome, depth: 2)
