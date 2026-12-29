@@ -11,6 +11,10 @@ struct PaperDetailView: View {
     let paper: Paper
 
     @StateObject private var explainer = ExplanationViewModel()
+    /// Kept so leaving the page stops it: it may be spending the reader's plan.
+    @State private var retrying: Task<Void, Never>?
+    /// The AI picked for this page after a failure, if any.
+    @State private var choice: AIProvider?
     @State private var showVerdict = true
     @State private var showDesign = false
     @State private var showAbstract = false
@@ -96,10 +100,16 @@ struct PaperDetailView: View {
                 withAnimation(reduceMotion ? nil : Motion.disclosure) { showAbstract = true }
             }
         }
+        .onDisappear { retrying?.cancel() }
     }
 
     private func retry(with provider: AIProvider? = nil) {
-        Task { await explainer.retry(paper: paper, with: provider) }
+        guard retrying == nil else { return }
+        choice = provider
+        retrying = Task {
+            defer { retrying = nil }
+            await explainer.retry(paper: paper, with: provider)
+        }
     }
 
     /// Short status beside the chevron on both model-written sections, so a
@@ -140,9 +150,15 @@ struct PaperDetailView: View {
             VStack(alignment: .leading, spacing: 14) {
                 SectionProse(text: "", fallback: message)
                 // Once is enough: both sections come from the same request.
-                if kind == .verdict, let failure = explainer.aiFailure {
-                    AIFailureActions(failure: failure, onRetry: { retry() },
-                                     onUseIncluded: { retry(with: .included) })
+                if kind == .verdict {
+                    if let failure = explainer.aiFailure {
+                        AIFailureActions(failure: failure, onRetry: { retry() },
+                                         onUseIncluded: { retry(with: .included) })
+                    } else if explainer.isRetryable {
+                        Button("Try again") { retry(with: choice) }
+                            .buttonStyle(GlassPillStyle())
+                            .accessibilityIdentifier("explain.retry")
+                    }
                 }
             }
         case .loaded(let explanation):

@@ -29,6 +29,8 @@ final class ExplanationViewModel: ObservableObject {
     /// Set alongside `.failed` when it was the reader's own AI that failed, so
     /// the page can offer Sourced's instead.
     @Published private(set) var aiFailure: AIFailure?
+    /// Whether a failure on Sourced's side is worth another try.
+    @Published private(set) var isRetryable = false
 
     private let api: APIClient
     private let library: Library
@@ -51,6 +53,7 @@ final class ExplanationViewModel: ObservableObject {
         // detail view is re-identified during a push animation.
         if case .idle = state {} else { return }
         aiFailure = nil
+        isRetryable = false
 
         if let saved = library.explanation(for: paper.id) {
             state = .loaded(saved)
@@ -79,6 +82,7 @@ final class ExplanationViewModel: ObservableObject {
             // Left before it finished. Coming back starts it again.
             state = .idle
         } catch let error as APIError {
+            isRetryable = error.isRetryable
             if case .transport = error {
                 state = .failed(error.localizedDescription + " The abstract is saved below.")
                 return

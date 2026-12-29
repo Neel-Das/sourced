@@ -11,6 +11,10 @@ struct SummaryView: View {
     @StateObject private var vm = SummaryViewModel()
     @Environment(\.dismiss) private var dismiss
     @State private var selectedPaper: Paper?
+    /// Kept so closing the page stops it: it may be spending the reader's plan.
+    @State private var retry: Task<Void, Never>?
+    /// The AI picked for this page after a failure, if any.
+    @State private var choice: AIProvider?
 
     private var response: SummaryResponse? {
         if case .summary(let response) = vm.state { return response }
@@ -29,7 +33,7 @@ struct SummaryView: View {
                     AIFailureView(failure: failure, onRetry: { summarize() },
                                   onUseIncluded: { summarize(with: .included) })
                 } else {
-                    RetryStateView(message: message, retryable: retryable) { summarize() }
+                    RetryStateView(message: message, retryable: retryable) { summarize(with: choice) }
                 }
             }
         }
@@ -44,13 +48,20 @@ struct SummaryView: View {
             }
         }
         .task { await vm.summarize(query: query, papers: papers) }
+        .onDisappear { retry?.cancel() }
         .navigationDestination(item: $selectedPaper) { paper in
             PaperDetailView(paper: paper)
         }
     }
 
     private func summarize(with provider: AIProvider? = nil) {
-        Task { await vm.summarize(query: query, papers: papers, with: provider) }
+        // A second tap as the page fades must not ask, or charge, twice.
+        guard retry == nil else { return }
+        choice = provider
+        retry = Task {
+            defer { retry = nil }
+            await vm.summarize(query: query, papers: papers, with: provider)
+        }
     }
 
     private var page: some View {
