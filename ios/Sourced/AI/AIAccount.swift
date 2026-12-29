@@ -123,7 +123,10 @@ final class AIAccount: ObservableObject {
 
     /// Matches what is shown to what is stored.
     private func reload() {
-        let records = ChatGPTSession.records(in: store)
+        var records = ChatGPTSession.records(in: store)
+        for i in records.indices {
+            records[i].needsSuffix = records.filter { $0.email == records[i].email }.count > 1
+        }
         chatGPTEmail = records.first { $0.tokens != nil }?.label
         knownChatGPTAccounts = records
         hasClaudeKey = store.read(.claudeKey) != nil

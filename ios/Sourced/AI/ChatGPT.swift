@@ -43,7 +43,11 @@ struct ChatGPTRecord: Codable, Equatable, Identifiable, Sendable {
     var needsConsent = false
 
     var id: String { clientID }
-    var label: String { email ?? "ChatGPT account" }
+    /// Tells apart two registrations that share an email, once there are two.
+    var needsSuffix: Bool?
+    var label: String {
+        (email ?? "ChatGPT account") + (needsSuffix == true ? " (\(clientID.suffix(4)))" : "")
+    }
 }
 
 /// The secrets behind one sign-in attempt, fresh every time.
