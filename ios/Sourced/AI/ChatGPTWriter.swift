@@ -161,7 +161,10 @@ private extension HTTPProblem {
     /// Worth a second try on its own: OpenAI couldn't look something up.
     var isTemporary: Bool {
         status == 503 || ["subscription_sharing_usage_unavailable",
-                          "subscription_sharing_user_unavailable"].contains(code)
+                          "subscription_sharing_user_unavailable",
+                          // Reported part way through an answer, these come without a status.
+                          "rate_limit_exceeded", "server_error", "server_is_overloaded",
+                          "slow_down"].contains(code)
     }
 }
 
