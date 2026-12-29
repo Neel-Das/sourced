@@ -121,7 +121,9 @@ def _parse_efetch_xml(xml_text: str) -> list[Paper]:
             if last:
                 authors.append(f"{fore} {last}" if fore else last)
         doi = None
-        for aid in art.findall(".//ArticleIdList/ArticleId"):
+        # The article's own ids only: each entry in its reference list has an
+        # ArticleIdList too, and taking those links the wrong paper.
+        for aid in art.findall("./PubmedData/ArticleIdList/ArticleId"):
             if aid.get("IdType") == "doi":
                 doi = (aid.text or "").lower().strip() or None
         pub_types = [pt.text or "" for pt in art.findall(".//PublicationTypeList/PublicationType")]
