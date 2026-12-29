@@ -11,7 +11,8 @@ final class AIUITests: XCTestCase {
     }
 
     private func launch(_ connected: String, _ extra: [String] = []) {
-        app.launchArguments = ["-hasOnboarded", "YES", "-aiStub", connected] + extra
+        app.launchArguments = ["-hasOnboarded", "YES", "-SOURCED_FRESH_TABS", "YES",
+                               "-aiStub", connected] + extra
         app.launch()
     }
 

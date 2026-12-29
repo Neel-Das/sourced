@@ -12,6 +12,8 @@ enum AIStub {
     static func account() -> AIAccount? {
         let arguments = UserDefaults.standard
         guard let wanted = arguments.string(forKey: "aiStub") else { return nil }
+        // An answer already on the phone would be shown instead of asking for one.
+        try? Library.shared.removeAll()
         let suite = "ai.stub"
         let defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
