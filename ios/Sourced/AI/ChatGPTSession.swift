@@ -14,6 +14,9 @@ actor ChatGPTSession {
     /// a retry doesn't register the app twice.
     private(set) var unusedClientID: String?
     private var isSigningOut = false
+    /// Renewed, but the Keychain wouldn't take it. The stored refresh token is
+    /// spent by then, so this copy is used until it can be saved.
+    private var unsaved: ChatGPTRecord?
     private var configured: Configuration?
 
     init(store: CredentialStore, http: ProviderHTTP) {
@@ -27,12 +30,16 @@ actor ChatGPTSession {
         store.read(.chatGPT).flatMap { try? JSONDecoder().decode([ChatGPTRecord].self, from: $0) } ?? []
     }
 
-    private var active: ChatGPTRecord? { Self.records(in: store).first { $0.tokens != nil } }
+    private var active: ChatGPTRecord? {
+        if let unsaved { try? save(unsaved) }
+        return unsaved ?? Self.records(in: store).first { $0.tokens != nil }
+    }
 
     /// Replaces this account's record and leaves every other one alone.
     private func save(_ record: ChatGPTRecord) throws {
         let others = Self.records(in: store).filter { $0.clientID != record.clientID }
         try store.write(JSONEncoder().encode([record] + others), to: .chatGPT)
+        unsaved = nil
     }
 
     func hostID() throws -> String {
@@ -152,7 +159,7 @@ actor ChatGPTSession {
             try endSession(record)
             throw AIFailure(provider: .chatGPT, reason: .disconnected)
         }
-        try save(record)
+        do { try save(record) } catch { unsaved = record }
         return record
     }
 
@@ -166,6 +173,7 @@ actor ChatGPTSession {
     private func endSession(_ record: ChatGPTRecord) throws {
         var record = record
         record.tokens = nil
+        unsaved = nil
         try save(record)
     }
 
