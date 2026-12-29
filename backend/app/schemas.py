@@ -7,9 +7,10 @@ from __future__ import annotations
 
 import html
 import re
-from typing import Optional
+from typing import Annotated, Any, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import (AfterValidator, BaseModel, ConfigDict, Field, StringConstraints,
+                      field_validator, model_validator)
 
 from .ranking import StudyType
 
@@ -17,8 +18,33 @@ from .ranking import StudyType
 # JATS/HTML tags (<i>, <sub>, <SUBTITLE>), sometimes HTML-entity-escaped first
 # (&lt;SUBTITLE&gt;), plus stray entities (&amp;, &#x2009;). A garbled title is
 # the most visible quality tell in the whole app, so clean it centrally.
-_TAG_RE = re.compile(r"<[^>]+>")
+# A tag starts with a letter, so "p < 0.05 ... n > 100" is left alone.
+_TAG_RE = re.compile(r"<[/!?]?[a-zA-Z-][^<>]*>")
 _WS_RE = re.compile(r"\s+")
+
+MIN_QUESTION, MAX_QUESTION = 3, 300
+# Some indexed "abstracts" are really a whole paper. Cut on the way in, so any
+# paper we hand out is one we accept back.
+MAX_ABSTRACT = 20_000
+MAX_FIELD = 4_000
+MAX_PAPERS = 50
+
+
+def clean_question(value: str) -> str:
+    """Tidy a typed question, or explain what is wrong with it.
+
+    The messages are shown to the reader as they are.
+    """
+    q = " ".join(re.sub(r"[\x00-\x1f\x7f\ud800-\udfff]", " ", value).split())
+    if len(q) > MAX_QUESTION:
+        raise ValueError(f"That question is too long. Keep it under {MAX_QUESTION} characters.")
+    if len(q) < MIN_QUESTION or not any(c.isalnum() for c in q):
+        raise ValueError("Type a few words to search for.")
+    return q
+
+
+Question = Annotated[str, AfterValidator(clean_question)]
+PaperID = Annotated[str, StringConstraints(min_length=1, max_length=300)]
 
 
 def _clean_text(value: str) -> str:
@@ -60,7 +86,27 @@ class Paper(BaseModel):
     def _strip_markup(cls, v: Optional[str]) -> Optional[str]:
         if v is None:
             return v
-        return _clean_text(v)
+        return _clean_text(v[:MAX_ABSTRACT])
+
+
+class ClientPaper(Paper):
+    """A paper as the app remembers it. Anyone can send one, so it is bounded."""
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    id: PaperID
+
+    @model_validator(mode="before")
+    @classmethod
+    def _bounded(cls, data: Any) -> Any:
+        # Before the fields, so oversized text is refused and never processed.
+        if isinstance(data, dict):
+            for name, value in data.items():
+                limit = MAX_ABSTRACT if name in ("abstract", "tldr", "title") else MAX_FIELD
+                size = len(value) if isinstance(value, str) else (
+                    len(str(value)) if isinstance(value, (list, dict)) else 0)
+                if size > limit:
+                    raise ValueError("One of these papers is too long to send.")
+        return data
 
 
 class Suggestion(BaseModel):
@@ -82,8 +128,40 @@ class SearchResponse(BaseModel):
 
 
 class SummaryRequest(BaseModel):
-    query: str
-    paper_ids: list[str] = Field(min_length=1)
+    query: Question
+    paper_ids: list[PaperID] = Field(min_length=1, max_length=MAX_PAPERS)
+    # The app's own copies, used for any id our cache has dropped.
+    papers: Optional[list[ClientPaper]] = Field(default=None, max_length=MAX_PAPERS)
+
+
+class PreparedPrompt(BaseModel):
+    """A prompt for the phone to run on the reader's own AI account.
+
+    The account's credentials never come here: the phone calls the provider
+    and posts the model's answer to the matching /finish endpoint.
+    """
+    model_config = ConfigDict(populate_by_name=True)
+
+    ready: bool
+    message: Optional[str] = None   # why not, when `ready` is false
+    system: str = ""
+    user: str = ""
+    # Named around BaseModel.schema; the JSON key is "schema".
+    output_schema: dict[str, Any] = Field(default={}, alias="schema")
+    max_tokens: int = 0
+
+
+class SummaryPrompt(PreparedPrompt):
+    # What the prompt's 1-based indexes refer to. Sent back to /finish as is.
+    paper_ids: list[str] = []
+
+
+class ExplainPrompt(PreparedPrompt):
+    read_full_text: bool = False
+
+
+class SummaryFinishRequest(SummaryRequest):
+    output: dict[str, Any]
 
 
 class SummaryClaim(BaseModel):
@@ -113,7 +191,14 @@ class SummaryResponse(BaseModel):
 
 
 class ExplainRequest(BaseModel):
-    paper_id: str
+    paper_id: PaperID
+    paper: Optional[ClientPaper] = None
+
+
+class ExplainFinishRequest(BaseModel):
+    paper_id: PaperID
+    output: dict[str, Any]
+    read_full_text: bool = False
 
 
 class ExplainResponse(BaseModel):

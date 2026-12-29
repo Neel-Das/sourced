@@ -18,7 +18,7 @@ import httpx
 
 from .cache import TTLCache, normalize_query
 from .config import settings
-from .llm import broaden, reformulate_query
+from .llm import broaden, fold, reformulate_query
 from .ranking import RankablePaper, rank, retrieval_match_score
 from .schemas import Paper, SearchResponse, Suggestion
 from .sources import openalex, pubmed, semantic_scholar, unpaywall
@@ -76,8 +76,11 @@ def _merge(a: Paper, b: Paper) -> Paper:
     return Paper(**data)
 
 
-async def _retrieve(client: httpx.AsyncClient, queries: list[str]) -> list[Paper]:
-    """Hit PubMed + OpenAlex in parallel for every reformulated query."""
+async def _retrieve(client: httpx.AsyncClient, queries: list[str]) -> tuple[list[Paper], bool]:
+    """Hit PubMed + OpenAlex in parallel for every reformulated query.
+
+    Also returns whether every source answered.
+    """
     per_source = max(5, settings.candidate_pool_size // (2 * max(1, len(queries))))
     tasks = []
     for q in queries:
@@ -98,9 +101,11 @@ async def _retrieve(client: httpx.AsyncClient, queries: list[str]) -> list[Paper
         # that index buries whatever the second source returned.
         _tag_retrieval_rank(res)
         papers.extend(res)
-    if failures == len(results):
-        raise UpstreamUnavailable("All retrieval sources failed")
-    return papers
+    if failures and not papers:
+        # Half the databases being down and the rest having nothing is not
+        # the same as no research existing, which is what the app would say.
+        raise UpstreamUnavailable(f"{failures} of {len(results)} lookups failed")
+    return papers, failures == 0
 
 
 def _tag_retrieval_rank(source_results: list[Paper]) -> None:
@@ -137,7 +142,7 @@ _STOPWORDS = {
 
 
 def _content_terms(question: str) -> list[str]:
-    words = re.findall(r"[a-z]+", question.lower())
+    words = re.findall(r"[a-z]+", fold(question))
     return [w for w in words if len(w) > 2 and w not in _STOPWORDS]
 
 
@@ -150,7 +155,7 @@ def _term_matches(term: str, haystack: str) -> bool:
     like a paper about creatine supplementation. Word boundaries keep those
     apart while "kidney" still matches "kidneys".
     """
-    return re.search(rf"\b{re.escape(term)}(?:s|es|ed|ing)?\b", haystack) is not None
+    return re.search(rf"\b{re.escape(fold(term))}(?:s|es|ed|ing)?\b", haystack) is not None
 
 
 def _topical_overlap(p: Paper, concepts: list[list[str]]) -> float:
@@ -168,7 +173,7 @@ def _topical_overlap(p: Paper, concepts: list[list[str]]) -> float:
     """
     if not concepts:
         return 1.0
-    haystack = f"{p.title} {p.abstract or ''}".lower()
+    haystack = fold(f"{p.title} {p.abstract or ''}")
     hits = sum(1 for aliases in concepts
                if any(_term_matches(a, haystack) for a in aliases))
     return hits / len(concepts)
@@ -191,7 +196,7 @@ def _usable_concepts(concepts: list[list[str]], papers: list[Paper]) -> list[lis
     """
     if not concepts:
         return concepts
-    haystacks = [f"{p.title} {p.abstract or ''}".lower() for p in papers]
+    haystacks = [fold(f"{p.title} {p.abstract or ''}") for p in papers]
     usable = [
         aliases for aliases in concepts
         if any(_term_matches(a, h) for h in haystacks for a in aliases)
@@ -236,7 +241,7 @@ async def _enrich(client: httpx.AsyncClient, papers: list[Paper]) -> None:
     if dois:
         try:
             info = await openalex.enrich_by_dois(client, dois)
-        except httpx.HTTPError as e:
+        except Exception as e:  # noqa: BLE001 - extras never cost the results
             log.warning("openalex enrichment failed: %s", e)
             info = {}
         for p in need:
@@ -259,7 +264,7 @@ async def _enrich(client: httpx.AsyncClient, papers: list[Paper]) -> None:
             found = await semantic_scholar.fetch_abstracts_by_doi(
                 client, [p.doi for p in missing]  # type: ignore[misc]
             )
-        except httpx.HTTPError as e:
+        except Exception as e:  # noqa: BLE001
             log.warning("abstract backfill failed: %s", e)
             found = {}
         for p in missing:
@@ -281,7 +286,7 @@ async def _enrich(client: httpx.AsyncClient, papers: list[Paper]) -> None:
             fetched = await pubmed.fetch_by_pmids(
                 client, [p.pmid for p in still_missing]  # type: ignore[misc]
             )
-        except httpx.HTTPError as e:
+        except Exception as e:  # noqa: BLE001
             log.warning("pubmed abstract backfill failed: %s", e)
             fetched = []
         by_pmid = {f.pmid: f for f in fetched if f.pmid}
@@ -369,8 +374,8 @@ def _no_results_response(question: str, queries: list[str], broadened: str,
         reformulated_queries=queries,
         excluded_retracted_count=retracted_count,
         message=("No strong peer-reviewed research found on this specific "
-                 "question. The sources below are NOT peer-reviewed search "
-                 "results — they are alternative starting points."),
+                 "question. The sources below are not peer-reviewed search "
+                 "results, but they are good places to start."),
         suggestions=[
             Suggestion(label="Search WHO guidance",
                        url=f"https://www.who.int/home/search?indexCatalogue=genericsearchindex1&searchQuery={topic}"),
@@ -390,7 +395,8 @@ async def run_search(question: str) -> SearchResponse:
     cache_key = normalize_query(question)
     cached = search_cache.get(cache_key)
     if cached is not None:
-        return cached
+        # The key ignores case and spacing; the reader's own wording comes back.
+        return cached.model_copy(update={"query": question})
 
     if settings.mock_mode:
         response = _mock_search(question)
@@ -400,7 +406,7 @@ async def run_search(question: str) -> SearchResponse:
     queries, broadened, llm_concepts = await reformulate_query(question)
 
     async with httpx.AsyncClient(timeout=20.0) as client:
-        papers = await _retrieve(client, queries)
+        papers, complete = await _retrieve(client, queries)
         papers = _dedupe(papers)
 
         # Fallback source: only when the primary pool is thin (spec: S2 is
@@ -409,7 +415,7 @@ async def run_search(question: str) -> SearchResponse:
             try:
                 extra = await semantic_scholar.search(client, queries[0])
                 papers = _dedupe(papers + extra)
-            except httpx.HTTPError as e:
+            except Exception as e:  # noqa: BLE001
                 log.warning("semantic scholar fallback failed: %s", e)
 
         papers = papers[:settings.candidate_pool_size]
@@ -442,7 +448,9 @@ async def run_search(question: str) -> SearchResponse:
             excluded_retracted_count=len(retracted),
         )
 
-    search_cache.set(cache_key, response)
+    # "Nothing found" while a source was down may be wrong, so don't hold it.
+    if complete or response.status == "ok":
+        search_cache.set(cache_key, response)
     return response
 
 
@@ -453,13 +461,42 @@ def _first_sentence(text: str | None) -> str | None:
     return (sentence[:220] + "…") if len(sentence) > 220 else sentence + "."
 
 
-def get_cached_papers(paper_ids: list[str]) -> list[Paper]:
-    found = []
+_DOI = re.compile(r"10\.\d{4,9}/[^\s\"]+")
+_PMID = re.compile(r"\d{1,10}")
+
+
+def _untrusted(p: Paper) -> Paper:
+    """A copy of a paper the client sent, safe to look things up with.
+
+    Its PDF link is dropped, since fetching one would let anyone point this
+    server at any address. The link is found again from the DOI if needed.
+    """
+    return p.model_copy(update={
+        "open_access_pdf_url": None,
+        "doi": p.doi if p.doi and _DOI.fullmatch(p.doi) else None,
+        "pmid": p.pmid if p.pmid and _PMID.fullmatch(p.pmid) else None,
+    })
+
+
+def resolve_papers(paper_ids: list[str], supplied: list[Paper] | None = None
+                   ) -> tuple[list[Paper | None], bool]:
+    """Each id's paper in order, or None, and whether all came from our cache.
+
+    A tab can stay open for days while the cache lasts an hour, so the app
+    sends its own copies along. Ours win. Nothing made from a client's copy
+    may be cached, or one person could change what others read.
+    """
+    theirs: dict[str, Paper] = {}
+    for p in supplied or []:
+        theirs.setdefault(p.id, p)
+    found: list[Paper | None] = []
+    trusted = True
     for pid in paper_ids:
-        p = paper_cache.get(pid)
-        if p is not None:
-            found.append(p)
-    return found
+        paper = paper_cache.get(pid)
+        if paper is None and pid in theirs:
+            paper, trusted = _untrusted(theirs[pid]), False
+        found.append(paper)
+    return found, trusted
 
 
 # Synthesis is the slow call, and its inputs (query + the exact paper set) are

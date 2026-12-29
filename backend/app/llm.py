@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import logging
 import re
+import unicodedata
 from typing import NamedTuple
 
 import httpx
@@ -61,6 +62,28 @@ class SummaryRateLimited(Exception):
 
 class SummaryUnavailable(Exception):
     pass
+
+
+class Prompt(NamedTuple):
+    """Everything a model needs to answer, whoever ends up asking it.
+
+    Readers can use their own AI account. Their phone then calls the provider
+    itself, so the same prompt has to be usable here and handed out.
+    """
+    system: str
+    user: str
+    schema: dict
+    max_tokens: int
+
+
+def _text(value: object) -> str:
+    """A model's string field, or "" when it sent something else. `str()` would
+    put the word "None" on the page."""
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _list(value: object) -> list:
+    return value if isinstance(value, list) else []
 
 
 # ---------------------------------------------------------------------------
@@ -218,6 +241,12 @@ _FILLER = set(
 )
 
 
+def fold(text: str) -> str:
+    """Lowercase without accents, so "Sjögren" and "sjogren" are one word."""
+    decomposed = unicodedata.normalize("NFKD", text.lower())
+    return "".join(c for c in decomposed if not unicodedata.combining(c))
+
+
 def _heuristic_concepts(question: str) -> tuple[list[list[str]], list[str]]:
     """Split a question into (concepts, plain words) without a model.
 
@@ -225,7 +254,7 @@ def _heuristic_concepts(question: str) -> tuple[list[list[str]], list[str]]:
     lexicon doesn't know becomes its own single-form concept.
     """
     q = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9' -]", " ",
-                                    question.lower().replace("\u2019", "'"))).strip()
+                                    fold(question).replace("\u2019", "'"))).strip()
     found: list[tuple[int, list[str]]] = []
     rest = q
     # Longest first, so "kidney function" is claimed before "kidney".
@@ -485,30 +514,33 @@ def _paper_context(papers: list[Paper]) -> str:
     return "\n\n".join(parts)
 
 
+def summary_prompt(question: str, papers: list[Paper]) -> tuple[Prompt, list[Paper]]:
+    """The synthesis prompt, and the papers its 1-based indexes refer to.
+
+    Cost scales with prompt size on a local model, and the tail of the ranking
+    rarely changes a five-claim answer, so the list is trimmed. Citations are
+    checked against the trimmed list.
+    """
+    papers = papers[:settings.summary_max_papers]
+    user = f"Question: {question}\n\nPapers:\n\n{_paper_context(papers)}"
+    return Prompt(_SUMMARY_SYSTEM, user, _SUMMARY_SCHEMA, 1536), papers
+
+
 async def summarize(question: str, papers: list[Paper]
                     ) -> tuple[bool, list[SummaryClaim], bool, list[str]]:
     """Returns (sufficient_evidence, claims, conflicts_noted, caveats)."""
     if settings.mock_mode:
         return _mock_summary(papers)
 
-    # Cost scales with prompt size on a local model, and the tail of the
-    # ranking rarely changes a five-claim answer. Indexes stay 1-based over
-    # this trimmed list, which is what the citation validation checks against.
-    papers = papers[:settings.summary_max_papers]
-    user_content = f"Question: {question}\n\nPapers:\n\n{_paper_context(papers)}"
+    prompt, papers = summary_prompt(question, papers)
     try:
-        data = await complete_json(
-            system=_SUMMARY_SYSTEM,
-            user=user_content,
-            schema=_SUMMARY_SCHEMA,
-            max_tokens=1536,
-        )
+        data = await complete_json(**prompt._asdict())
     except LLMRateLimited as e:
         raise SummaryRateLimited(e.retry_after) from e
     except LLMUnavailable as e:
         raise SummaryUnavailable(str(e)) from e
 
-    return _validate_summary(data, len(papers))
+    return validate_summary(data, len(papers))
 
 
 # "(1)", "[2, 3]", "(study 2)": a pointer into the numbered list the model saw.
@@ -525,8 +557,8 @@ def _without_pointers(text: str, paper_count: int) -> str:
     return _PAPER_POINTER.sub(drop, text).strip()
 
 
-def _validate_summary(data: dict, paper_count: int
-                      ) -> tuple[bool, list[SummaryClaim], bool, list[str]]:
+def validate_summary(data: dict, paper_count: int
+                     ) -> tuple[bool, list[SummaryClaim], bool, list[str]]:
     """Turn a model's proposed summary into one we're willing to show.
 
     Kept separate from the request so it can be tested directly, and because
@@ -536,24 +568,21 @@ def _validate_summary(data: dict, paper_count: int
     claims: list[SummaryClaim] = []
     seen: set[str] = set()
 
-    for c in data.get("claims") or []:
+    for c in _list(data.get("claims")):
         if not isinstance(c, dict):
             continue
-        text = _without_pointers(str(c.get("text", "")), paper_count)
+        text = _without_pointers(_text(c.get("text")), paper_count)
         if not text or text.lower() in seen:
             continue
 
-        raw = c.get("citation_indexes") or []
-        if not isinstance(raw, list):
-            continue
         # Range-check against the papers actually supplied. A model that
         # invents "[9]" for an eight-paper set is hallucinating a source, and
         # an uncited claim is an unattributed assertion — both are dropped
         # outright rather than shown with a missing or wrong reference.
         idxs = sorted({
-            int(i) for i in raw
+            int(i) for i in _list(c.get("citation_indexes"))
             if isinstance(i, (int, float)) and not isinstance(i, bool)
-            and 1 <= int(i) <= paper_count
+            and 1 <= i <= paper_count and i == int(i)
         })
         if not idxs:
             log.warning("dropped uncited or out-of-range claim: %.80s", text)
@@ -595,8 +624,8 @@ def _validate_summary(data: dict, paper_count: int
             break
 
     caveats = [
-        _without_pointers(str(c), paper_count) for c in (data.get("caveats") or [])
-        if str(c).strip()
+        _without_pointers(_text(c), paper_count) for c in _list(data.get("caveats"))
+        if _text(c)
     ][:_MAX_CAVEATS]
 
     # Any grounded claim is a synthesis worth showing. Grounding is verified
@@ -605,7 +634,7 @@ def _validate_summary(data: dict, paper_count: int
     # not_significant one) beats an "insufficient evidence" wall. Only a set
     # with zero surviving claims is insufficient.
     sufficient = bool(claims)
-    return sufficient, claims, bool(data.get("conflicts_noted")), caveats
+    return sufficient, claims, data.get("conflicts_noted") is True, caveats
 
 
 def _reads_as_null(text: str) -> bool:
@@ -808,6 +837,9 @@ async def _source_text(paper: Paper) -> tuple[str, bool]:
     looking like it has no finding. When an open-access copy exists, its
     results and conclusions are what actually answer the question.
     """
+    abstract_only = f"Abstract:\n{_trim_abstract(paper.abstract or '')}", False
+    if settings.mock_mode:  # stays offline
+        return abstract_only
     try:
         async with httpx.AsyncClient(timeout=25.0) as client:
             full = await europepmc.fetch_full_text(
@@ -830,46 +862,53 @@ async def _source_text(paper: Paper) -> tuple[str, bool]:
         head = f"Abstract:\n{abstract}\n\n" if abstract else ""
         return f"{head}Full text (selected sections):\n{full}", True
 
-    return f"Abstract:\n{_trim_abstract(paper.abstract or '')}", False
+    return abstract_only
 
 
-async def explain_paper(paper: Paper) -> Explanation:
-    """Plain-language verdict, design and purpose for one paper.
+async def explain_prompt(paper: Paper) -> tuple[Prompt | None, bool]:
+    """The explainer prompt, and whether it carries the paper's full text.
 
-    All three are derived strictly from the paper's own text — its full text
-    when an open-access copy exists, its abstract otherwise. A record with
-    neither gets nothing: inventing a plausible method section for a study we
-    cannot read is exactly the failure this app exists to avoid.
+    None when there is no text to read. A record with neither an abstract nor
+    an open copy gets nothing: inventing a plausible method section for a
+    study we cannot read is exactly the failure this app exists to avoid.
     """
-    has_abstract = bool((paper.abstract or "").strip())
-    # A paper with no abstract may still have full text, so this is not an
-    # early exit on its own — only a paper with neither is hopeless.
     source, read_full = await _source_text(paper)
-    if not read_full and not has_abstract:
-        return Explanation("", "", "")
-    if settings.mock_mode:
-        verdict, design = _mock_explain(paper)
-        return Explanation(verdict, design, "")
-
+    if not read_full and not (paper.abstract or "").strip():
+        return None, False
     user = (
         f"Title: {paper.title}\n"
         f"Design (classifier's guess, may be wrong): {paper.study_type.value}\n\n"
         f"{source}"
     )
+    return Prompt(_EXPLAIN_SYSTEM, user, _EXPLAIN_SCHEMA, 1100), read_full
+
+
+def validate_explanation(data: dict, read_full_text: bool) -> Explanation:
+    return Explanation(
+        verdict=_text(data.get("verdict")),
+        design=_text(data.get("design")),
+        purpose=_text(data.get("purpose")),
+        read_full_text=read_full_text,
+    )
+
+
+async def explain_paper(paper: Paper) -> Explanation:
+    """Plain-language verdict, design and purpose for one paper, derived
+    strictly from the paper's own text."""
+    prompt, read_full = await explain_prompt(paper)
+    if prompt is None:
+        return Explanation("", "", "")
+    if settings.mock_mode:
+        verdict, design = _mock_explain(paper)
+        return Explanation(verdict, design, "")
+
     try:
-        data = await complete_json(system=_EXPLAIN_SYSTEM, user=user,
-                                   schema=_EXPLAIN_SCHEMA, max_tokens=1100)
+        data = await complete_json(**prompt._asdict())
     except LLMRateLimited as e:
         raise SummaryRateLimited(e.retry_after) from e
     except LLMUnavailable as e:
         raise SummaryUnavailable(str(e)) from e
-
-    return Explanation(
-        verdict=str(data.get("verdict", "")).strip(),
-        design=str(data.get("design", "")).strip(),
-        purpose=str(data.get("purpose", "")).strip(),
-        read_full_text=read_full,
-    )
+    return validate_explanation(data, read_full)
 
 
 def _mock_explain(paper: Paper) -> tuple[str, str]:

@@ -7,6 +7,13 @@ here. Endpoints:
     GET  /search?q=...          → ranked papers or the no-results state
     POST /summarize             → citation-grounded AI summary (lazy, on tap)
     POST /explain               → plain-language verdict + design for one paper
+
+/summarize and /explain each also come as /prepare and /finish, for readers who
+use their own AI account: we write the prompt, the phone runs it, we check the
+answer. Their credentials never reach this service.
+
+The app shows an error's `detail` to the reader word for word, so every one is
+a plain sentence.
 """
 
 from __future__ import annotations
@@ -15,14 +22,17 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 
-import httpx
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
 from . import llm, pipeline
 from .config import settings
-from .llm import (SummaryRateLimited, SummaryUnavailable,
+from .llm import (Explanation, SummaryRateLimited, SummaryUnavailable,
                   explain_paper, summarize)
-from .schemas import (ExplainRequest, ExplainResponse, SearchResponse,
+from .schemas import (ExplainFinishRequest, ExplainPrompt, ExplainRequest,
+                      ExplainResponse, Paper, Question, SearchResponse,
+                      SummaryClaim, SummaryFinishRequest, SummaryPrompt,
                       SummaryRequest, SummaryResponse)
 
 logging.basicConfig(level=logging.INFO)
@@ -57,6 +67,79 @@ app = FastAPI(title="Sourced", version="0.1.0",
               description="Peer-reviewed research search backend",
               lifespan=lifespan)
 
+# Room for a full page of papers with long abstracts, and little more.
+MAX_BODY_BYTES = 2 * 1024 * 1024
+
+_NO_PAPERS = "These papers aren't available any more. Search again to refresh them."
+_NO_PAPER = "This paper isn't available any more. Search again to reopen it."
+
+
+class BodyLimit:
+    """Turns away huge request bodies before they are read into memory."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        too_big = JSONResponse({"detail": "That was too much to send at once."}, 413)
+        # Collected here, not trusted from Content-Length, which can be absent.
+        messages, size = [], 0
+        while True:
+            message = await receive()
+            messages.append(message)
+            size += len(message.get("body", b""))
+            if size > MAX_BODY_BYTES:
+                return await too_big(scope, receive, send)
+            if message["type"] != "http.request" or not message.get("more_body"):
+                break
+
+        async def replay():
+            return messages.pop(0) if messages else await receive()
+
+        await self.app(scope, replay, send)
+
+
+app.add_middleware(BodyLimit)
+
+
+@app.exception_handler(RequestValidationError)
+async def unreadable_request(_: Request, exc: RequestValidationError) -> JSONResponse:
+    """FastAPI's own `detail` here is a list of objects, which the app can't
+    decode and a reader couldn't use."""
+    detail = "Sourced couldn't read that request. Please try again."
+    for error in exc.errors():
+        if error["type"] == "value_error":  # ours, written for the reader
+            detail = str(error["ctx"]["error"])
+            break
+        if error["type"] in ("too_long", "string_too_long"):
+            detail = "That was too much to send at once."
+    return JSONResponse({"detail": detail}, status_code=422)
+
+
+@app.exception_handler(Exception)
+async def unexpected(_: Request, exc: Exception) -> JSONResponse:
+    return JSONResponse({"detail": "Something went wrong on our side. Please try again."},
+                        status_code=500)
+
+
+@app.exception_handler(SummaryRateLimited)
+async def model_busy(_: Request, exc: SummaryRateLimited) -> JSONResponse:
+    # A throttled provider is a wait, not a failure. Say so, and let the app
+    # offer a retry.
+    return JSONResponse({"detail": str(exc)}, status_code=429,
+                        headers={"Retry-After": str(exc.retry_after)})
+
+
+@app.exception_handler(SummaryUnavailable)
+async def model_unavailable(_: Request, exc: SummaryUnavailable) -> JSONResponse:
+    # The reason names hosts and settings, which is for whoever runs this.
+    log.warning("model unavailable: %s", exc)
+    return JSONResponse(
+        {"detail": "Sourced's AI isn't available right now. Please try again later."},
+        status_code=503)
+
 
 @app.get("/health")
 async def health() -> dict:
@@ -73,7 +156,7 @@ async def health() -> dict:
 
 
 @app.get("/search", response_model=SearchResponse)
-async def search(q: str = Query(min_length=3, max_length=300)) -> SearchResponse:
+async def search(q: Question) -> SearchResponse:
     try:
         return await pipeline.run_search(q)
     except pipeline.UpstreamUnavailable:
@@ -82,64 +165,94 @@ async def search(q: str = Query(min_length=3, max_length=300)) -> SearchResponse
             detail="Research databases are unavailable right now. Please retry.",
             headers={"Retry-After": "10"},
         )
-    except httpx.HTTPStatusError as e:
-        if e.response.status_code == 429:
-            raise HTTPException(
-                status_code=429,
-                detail="Rate-limited by an upstream research database. Please retry shortly.",
-                headers={"Retry-After": e.response.headers.get("Retry-After", "15")},
-            )
-        raise HTTPException(status_code=502, detail="Upstream research database error.")
+
+
+def _summary_response(query: str, papers: list[Paper],
+                      result: tuple[bool, list[SummaryClaim], bool, list[str]]
+                      ) -> SummaryResponse:
+    sufficient, claims, conflicts, caveats = result
+    if not sufficient:
+        return SummaryResponse(
+            status="insufficient_evidence", query=query, cited_papers=papers,
+            message=("The retrieved papers don't contain enough directly "
+                     "relevant peer-reviewed evidence to answer this question."),
+        )
+    return SummaryResponse(
+        status="ok", query=query, claims=claims,
+        conflicts_noted=conflicts, caveats=caveats, cited_papers=papers,
+    )
+
+
+def _papers_for(req: SummaryRequest) -> tuple[list[Paper], bool]:
+    """The papers we can still find, once each, and whether all are our own."""
+    found, trusted = pipeline.resolve_papers(
+        list(dict.fromkeys(req.paper_ids)), req.papers)
+    return [p for p in found if p is not None], trusted
 
 
 @app.post("/summarize", response_model=SummaryResponse)
 async def summarize_endpoint(req: SummaryRequest) -> SummaryResponse:
-    papers = pipeline.get_cached_papers(req.paper_ids)
+    papers, trusted = _papers_for(req)
     if not papers:
         # Synthesize whenever there is at least one paper; only a truly empty
         # set (e.g. an expired cache) has nothing to work with.
-        return SummaryResponse(
-            status="insufficient_evidence",
-            query=req.query,
-            message=("No papers to summarize — the results may have expired. "
-                     "Re-run the search."),
-        )
+        return SummaryResponse(status="insufficient_evidence", query=req.query,
+                               message=_NO_PAPERS)
 
     # Same query + same papers → same synthesis. Skip the slow model call.
-    cache_key = pipeline.summary_cache_key(req.query, req.paper_ids)
+    # Keyed on the papers actually found, so a partly expired set isn't saved
+    # as the answer for the whole one.
+    cache_key = pipeline.summary_cache_key(req.query, [p.id for p in papers])
     cached = pipeline.summary_cache.get(cache_key)
     if cached is not None:
-        return cached
+        return cached.model_copy(update={"query": req.query})
 
-    try:
-        sufficient, claims, conflicts, caveats = await summarize(req.query, papers)
-    except SummaryRateLimited as e:
-        # A throttled provider is a wait, not a failure — say so, and let the
-        # client offer retry rather than showing a raw upstream error.
-        raise HTTPException(status_code=429, detail=str(e),
-                            headers={"Retry-After": str(e.retry_after)})
-    except SummaryUnavailable as e:
-        raise HTTPException(status_code=503, detail=str(e))
-    except anthropic_rate_limit_errors() as e:  # type: ignore[misc]
-        raise HTTPException(status_code=429, detail="AI summarization is rate-limited. Please retry.",
-                            headers={"Retry-After": "20"})
-
-    if not sufficient:
-        # Not cached: an empty result is usually the model underperforming on a
-        # given run, and a retry may do better — don't pin the failure.
-        return SummaryResponse(
-            status="insufficient_evidence",
-            query=req.query,
-            cited_papers=papers,
-            message=("The retrieved papers don't contain enough directly "
-                     "relevant peer-reviewed evidence to answer this question."),
-        )
-    response = SummaryResponse(
-        status="ok", query=req.query, claims=claims,
-        conflicts_noted=conflicts, caveats=caveats, cited_papers=papers,
-    )
-    pipeline.summary_cache.set(cache_key, response)
+    response = _summary_response(req.query, papers,
+                                 await summarize(req.query, papers))
+    # An empty result is usually the model underperforming on a given run, and
+    # a retry may do better, so don't pin the failure.
+    if trusted and response.status == "ok":
+        pipeline.summary_cache.set(cache_key, response)
     return response
+
+
+@app.post("/summarize/prepare", response_model=SummaryPrompt)
+async def summarize_prepare(req: SummaryRequest) -> SummaryPrompt:
+    papers, _ = _papers_for(req)
+    if not papers:
+        return SummaryPrompt(ready=False, message=_NO_PAPERS)
+    prompt, papers = llm.summary_prompt(req.query, papers)
+    return SummaryPrompt(
+        ready=True, system=prompt.system, user=prompt.user,
+        output_schema=prompt.schema, max_tokens=prompt.max_tokens,
+        paper_ids=[p.id for p in papers],
+    )
+
+
+@app.post("/summarize/finish", response_model=SummaryResponse)
+async def summarize_finish(req: SummaryFinishRequest) -> SummaryResponse:
+    """Check an answer the reader's own AI gave to a prepared prompt."""
+    found, _ = pipeline.resolve_papers(req.paper_ids, req.papers)
+    papers = [p for p in found if p is not None]
+    if len(papers) < len(found):
+        # Skipping one would shift the rest, and every citation after it would
+        # name the wrong study.
+        raise HTTPException(status_code=409, detail=_NO_PAPERS)
+    shown = min(len(papers), settings.summary_max_papers)
+    return _summary_response(req.query, papers,
+                             llm.validate_summary(req.output, shown))
+
+
+def _paper_for(req: ExplainRequest) -> tuple[Paper, bool]:
+    (paper,), trusted = pipeline.resolve_papers(
+        [req.paper_id], [req.paper] if req.paper else None)
+    if paper is None:
+        raise HTTPException(status_code=404, detail=_NO_PAPER)
+    return paper, trusted
+
+
+def _explain_response(paper_id: str, e: Explanation) -> ExplainResponse:
+    return ExplainResponse(paper_id=paper_id, **e._asdict())
 
 
 @app.post("/explain", response_model=ExplainResponse)
@@ -151,48 +264,37 @@ async def explain_endpoint(req: ExplainRequest) -> ExplainResponse:
     terms. Fetched lazily when a detail view opens, so the search path never
     waits on it.
     """
-    papers = pipeline.get_cached_papers([req.paper_id])
-    if not papers:
-        raise HTTPException(
-            status_code=404,
-            detail="That paper is no longer cached. Re-run the search.",
-        )
-    paper = papers[0]
-
-    cached = pipeline.explain_cache.get(paper.id)
+    cached = pipeline.explain_cache.get(req.paper_id)
     if cached is not None:
         return cached
 
-    try:
-        explanation = await explain_paper(paper)
-    except SummaryRateLimited as e:
-        raise HTTPException(status_code=429, detail=str(e),
-                            headers={"Retry-After": str(e.retry_after)})
-    except SummaryUnavailable as e:
-        raise HTTPException(status_code=503, detail=str(e))
-
-    verdict, design = explanation.verdict, explanation.design
-    response = ExplainResponse(
-        paper_id=paper.id, verdict=verdict, design=design,
-        purpose=explanation.purpose,
-        read_full_text=explanation.read_full_text,
-    )
+    paper, trusted = _paper_for(req)
+    response = _explain_response(paper.id, await explain_paper(paper))
     # Only cache a real answer. An empty result from a model hiccup would
     # otherwise be pinned for the whole TTL; a paper with no readable text
     # returns empty deterministically and costs nothing to recompute.
-    if verdict or design or explanation.purpose:
+    if trusted and (response.verdict or response.design or response.purpose):
         pipeline.explain_cache.set(paper.id, response)
     return response
 
-def anthropic_rate_limit_errors() -> tuple[type[BaseException], ...]:
-    """Rate-limit exception types worth translating into a 429.
 
-    Only meaningful on the hosted path, and the SDK is optional now that the
-    default backend is local — so this resolves to an empty tuple (matching
-    nothing) rather than failing the request with an ImportError.
-    """
-    try:
-        import anthropic
-    except ImportError:
-        return ()
-    return (anthropic.RateLimitError,)
+@app.post("/explain/prepare", response_model=ExplainPrompt)
+async def explain_prepare(req: ExplainRequest) -> ExplainPrompt:
+    paper, _ = _paper_for(req)
+    prompt, read_full = await llm.explain_prompt(paper)
+    if prompt is None:
+        return ExplainPrompt(
+            ready=False,
+            message="This paper has no abstract or free full text to read.")
+    return ExplainPrompt(
+        ready=True, system=prompt.system, user=prompt.user,
+        output_schema=prompt.schema, max_tokens=prompt.max_tokens,
+        read_full_text=read_full,
+    )
+
+
+@app.post("/explain/finish", response_model=ExplainResponse)
+async def explain_finish(req: ExplainFinishRequest) -> ExplainResponse:
+    """Check an answer the reader's own AI gave to a prepared prompt."""
+    return _explain_response(
+        req.paper_id, llm.validate_explanation(req.output, req.read_full_text))

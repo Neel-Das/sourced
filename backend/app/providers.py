@@ -82,12 +82,10 @@ async def complete_json(system: str, user: str, schema: dict,
                         max_tokens: int = 4096) -> dict:
     """Ask the configured provider for JSON matching `schema`."""
     provider = settings.llm_provider
-    if provider == "ollama":
-        return await _ollama(system, user, schema, max_tokens)
-    if provider == "openai":
-        return await _openai_compatible(system, user, schema, max_tokens)
-    if provider == "anthropic":
-        return await _anthropic(system, user, schema, max_tokens)
+    ask = {"ollama": _ollama, "openai": _openai_compatible,
+           "anthropic": _anthropic}.get(provider)
+    if ask:
+        return await ask(system, user, schema, max_tokens)
     raise LLMUnavailable(f"Unknown SOURCED_LLM_PROVIDER: {provider!r}")
 
 
@@ -107,15 +105,18 @@ def _parse(text: str) -> dict:
     if text.startswith("```"):
         text = text.split("\n", 1)[-1].rsplit("```", 1)[0]
     try:
-        return json.loads(text)
+        data = json.loads(text)
     except json.JSONDecodeError:
         start, end = text.find("{"), text.rfind("}")
         if start == -1 or end <= start:
             raise LLMUnavailable("Model did not return JSON.")
         try:
-            return json.loads(text[start:end + 1])
+            data = json.loads(text[start:end + 1])
         except json.JSONDecodeError as e:
             raise LLMUnavailable(f"Model returned malformed JSON: {e}") from e
+    if not isinstance(data, dict):
+        raise LLMUnavailable("Model returned JSON that isn't an object.")
+    return data
 
 
 # ---------------------------------------------------------------------------
@@ -162,7 +163,9 @@ async def _ollama(system: str, user: str, schema: dict, max_tokens: int) -> dict
                 f"No local model server at {settings.llm_base_url}. "
                 "Start one with `ollama serve`, or set SOURCED_LLM_PROVIDER."
             ) from e
-        except httpx.HTTPError as e:
+        except httpx.TimeoutException as e:
+            raise LLMUnavailable("Ollama took too long to answer.") from e
+        except (httpx.HTTPError, ValueError, LookupError, TypeError) as e:
             last = e
     raise LLMUnavailable(f"Ollama request failed: {last}")
 
@@ -294,7 +297,13 @@ async def _openai_request(model: str, system: str, user: str, schema: dict,
                 raise LLMUnavailable(
                     f"Could not reach {settings.llm_base_url}."
                 ) from e
-            except httpx.HTTPError as e:
+            except httpx.TimeoutException as e:
+                # Another format would wait just as long, and the app gives
+                # up before a second full timeout has passed.
+                raise LLMUnavailable(
+                    f"{settings.llm_base_url} took too long to answer.") from e
+            except (httpx.HTTPError, ValueError, LookupError, TypeError,
+                    AttributeError) as e:
                 last = e
     raise LLMUnavailable(f"LLM request failed: {last}")
 
@@ -311,13 +320,18 @@ async def _anthropic(system: str, user: str, schema: dict, max_tokens: int) -> d
     import anthropic as anthropic_sdk
 
     client = anthropic_sdk.AsyncAnthropic(api_key=settings.anthropic_api_key)
-    response = await client.messages.create(
-        model=settings.anthropic_model,
-        max_tokens=max_tokens,
-        output_config={"format": {"type": "json_schema", "schema": schema}},
-        system=system,
-        messages=[{"role": "user", "content": user}],
-    )
+    try:
+        response = await client.messages.create(
+            model=settings.anthropic_model,
+            max_tokens=max_tokens,
+            output_config={"format": {"type": "json_schema", "schema": schema}},
+            system=system,
+            messages=[{"role": "user", "content": user}],
+        )
+    except anthropic_sdk.RateLimitError as e:
+        raise LLMRateLimited(_retry_after(e.response)) from e
+    except anthropic_sdk.AnthropicError as e:
+        raise LLMUnavailable(f"Anthropic request failed: {e}") from e
     if response.stop_reason == "refusal":
         raise LLMUnavailable("The request was declined.")
-    return _parse(next(b.text for b in response.content if b.type == "text"))
+    return _parse("".join(b.text for b in response.content if b.type == "text"))

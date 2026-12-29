@@ -146,9 +146,10 @@ def test_explain_returns_verdict_and_design_for_a_cached_paper():
     assert body["design"]
 
 
-def test_explain_404s_for_an_uncached_paper():
+def test_explain_404s_for_an_unknown_paper():
     r = client.post("/explain", json={"paper_id": "nope:does-not-exist"})
     assert r.status_code == 404
+    assert isinstance(r.json()["detail"], str)
 
 
 def test_explain_is_empty_rather_than_invented_without_an_abstract():
