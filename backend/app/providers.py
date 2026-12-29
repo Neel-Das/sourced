@@ -217,6 +217,10 @@ async def _openai_request(model: str, system: str, user: str, schema: dict,
         "temperature": 0.2,
         "max_tokens": max_tokens,
     }
+    if "gpt-oss" in model:
+        # These always reason first. This is extraction, so deep reasoning
+        # adds seconds and spends the rate limit without improving the answer.
+        base["reasoning_effort"] = "low"
     headers = {"Content-Type": "application/json"}
     if settings.llm_api_key:
         headers["Authorization"] = f"Bearer {settings.llm_api_key}"

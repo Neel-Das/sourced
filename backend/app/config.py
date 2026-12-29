@@ -101,7 +101,7 @@ class Settings:
     # the wait. Long ones are trimmed from the middle rather than the tail —
     # the conclusion is usually the last sentence, and dropping it would strip
     # the finding the summary is meant to cite.
-    max_abstract_chars: int = int(os.getenv("SOURCED_MAX_ABSTRACT", "1400"))
+    max_abstract_chars: int = int(os.getenv("SOURCED_MAX_ABSTRACT", "1000"))
 
     # Safety cap on papers fed to the summarizer. Deliberately equal to
     # results_top_n: trimming below it is a tempting way to cut prompt cost and
