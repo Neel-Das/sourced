@@ -38,7 +38,7 @@ struct StorageView: View {
                         Button("Clear", role: .destructive, action: clearSaved)
                         Button("Cancel", role: .cancel) {}
                     } message: {
-                        Text("This deletes every search, synthesis and paper breakdown saved on this phone. Your history, open tabs, and the examples that come with the app stay.")
+                        Text("This deletes every search, synthesis and paper breakdown saved on this phone. Your history and the examples that come with the app stay. Open tabs stay too, but may need a connection to load again.")
                     }
                 Rule()
                 clearButton("Clear history", id: "clearHistory",
@@ -47,7 +47,7 @@ struct StorageView: View {
                         Button("Clear", role: .destructive, action: clearHistory)
                         Button("Cancel", role: .cancel) {}
                     } message: {
-                        Text("This deletes every question in your history, with the results and syntheses saved for it. Paper breakdowns, open tabs, and the examples that come with the app stay.")
+                        Text("This deletes every question in your history, with the results and syntheses saved for it. Paper breakdowns and the examples that come with the app stay. Open tabs stay too, but may need a connection to load again.")
                     }
             }
 

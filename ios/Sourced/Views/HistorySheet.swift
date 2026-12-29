@@ -52,7 +52,7 @@ struct HistorySheet: View {
                                 Button("Clear all", role: .destructive) { delete(history) }
                                 Button("Cancel", role: .cancel) {}
                             } message: {
-                                Text("This also removes the copies saved on this phone. Open tabs stay open.")
+                                Text("This also removes the copies saved on this phone. Open tabs stay, but may need a connection to load again.")
                             }
                     }
                 }
