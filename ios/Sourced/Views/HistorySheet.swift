@@ -37,19 +37,17 @@ struct HistorySheet: View {
         List {
             ForEach(history) { item in
                 Button { onSelect(item.query) } label: {
-                    HStack(spacing: 12) {
-                        IconTile(symbol: item.hadResults ? "doc.text" : "questionmark")
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(item.query)
-                                .font(.system(size: 16))
-                                .foregroundStyle(Theme.ink)
-                                .lineLimit(2)
-                            Text(detail(item))
-                                .font(.system(size: 12))
-                                .foregroundStyle(Theme.muted)
-                        }
-                        Spacer(minLength: 0)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(item.query.sentenceCased)
+                            .metaText(17)
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(2)
+                        Text(detail(item))
+                            .metaText()
+                            .foregroundStyle(Theme.muted)
                     }
+                    .padding(.vertical, 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(RowPressStyle())

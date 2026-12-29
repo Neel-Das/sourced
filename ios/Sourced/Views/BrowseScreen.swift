@@ -8,8 +8,6 @@ struct BrowseScreen: View {
     @Environment(\.modelContext) private var context
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @Environment(\.colorScheme) private var scheme
-    @AppStorage("readerTheme") private var readerTheme: ReaderTheme = .automatic
 
     @State private var path: [Paper] = []
     @State private var draft = ""
@@ -22,16 +20,25 @@ struct BrowseScreen: View {
         return nil
     }
 
+    /// The page backs away while search is up, showing it is still there.
+    private var isSteppedBack: Bool { isSearching && !reduceMotion }
+
     var body: some View {
         ZStack(alignment: .bottom) {
             SkyBackdrop()
 
-            if vm.state != .idle {
-                pages
-                    .ignoresSafeArea(.keyboard)
-                    .accessibilityHidden(isSearching)
-                    .transition(.opacity)
-            }
+            // Always built, even while hidden: making it on the first search
+            // would hold up the very animation that reveals it.
+            pages
+                .ignoresSafeArea(.keyboard)
+                .mask {
+                    RoundedRectangle(cornerRadius: isSteppedBack ? 44 : 0, style: .continuous)
+                        .ignoresSafeArea()
+                }
+                .scaleEffect(isSteppedBack ? 0.92 : 1, anchor: .top)
+                .opacity(vm.state == .idle ? 0 : 1)
+                .allowsHitTesting(!isSearching)
+                .accessibilityHidden(isSearching)
 
             if isSearching {
                 if vm.state != .idle { scrim }
@@ -41,6 +48,7 @@ struct BrowseScreen: View {
                     .zIndex(1)
             }
         }
+        .animation(Motion.panel, value: vm.state == .idle)
         .sheet(isPresented: $showHistory) {
             HistorySheet { search($0) }
         }
@@ -93,10 +101,11 @@ struct BrowseScreen: View {
             switch vm.state {
             case .idle:
                 Color.clear
-            case .loading:
-                SearchingView(query: vm.query)
-            case .results(let response):
-                ResultsList(response: response)
+            case .loading, .results:
+                // One view for both, so results settle into the page that was
+                // already there. A new question is a new page.
+                ResultsList(query: vm.query, response: results)
+                    .id(vm.query)
             case .noResults(let response):
                 NoResultsView(response: response) { search($0) }
             case .failed(let message, let retryable):
@@ -121,15 +130,15 @@ struct BrowseScreen: View {
                       withAnimation(Motion.panel) { isSearching = true }
                   }) {
             if let paper = path.last {
-                ReaderMenu(paper: paper)
-                    .transition(.opacity)
+                if let url = paper.readingURL {
+                    ReadPaperButton(url: url)
+                        .transition(.opacity)
+                }
             } else if results != nil {
                 SynthesizeButton { showSummary = true }
                     .transition(.opacity)
             }
         }
-        // Over a coloured page the glass follows the page, not the phone.
-        .environment(\.colorScheme, path.isEmpty ? scheme : readerTheme.scheme ?? scheme)
         .animation(Motion.release, value: path.isEmpty)
         .animation(Motion.release, value: results != nil)
     }

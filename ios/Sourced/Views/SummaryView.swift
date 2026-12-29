@@ -3,7 +3,7 @@ import SwiftUI
 /// AI-synthesized summary with tappable inline citations. Triggered only from
 /// the "Synthesize the evidence" button — never generated automatically.
 ///
-/// Each claim is running serif prose with its sources directly beneath, as
+/// Each claim is a sentence with its sources directly beneath, as
 /// tappable pills numbered the way the results page numbers them.
 struct SummaryView: View {
     let query: String
@@ -12,19 +12,16 @@ struct SummaryView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var selectedPaper: Paper?
 
+    private var response: SummaryResponse? {
+        if case .summary(let response) = vm.state { return response }
+        return nil
+    }
+
     var body: some View {
         ZStack {
             switch vm.state {
-            case .idle, .loading:
-                VStack(spacing: 26) {
-                    GooeyLoader()
-                    Text("Reading \(papers.count) papers")
-                        .metaText(15)
-                        .foregroundStyle(Theme.muted)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            case .summary(let response):
-                summaryContent(response)
+            case .idle, .loading, .summary:
+                page
             case .insufficient(let message):
                 RetryStateView(message: message, retryable: false) {}
             case .failed(let message, let retryable):
@@ -49,60 +46,89 @@ struct SummaryView: View {
         }
     }
 
-    private func summaryContent(_ response: SummaryResponse) -> some View {
+    private var page: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                Headline(primary: query.sentenceCased,
-                         secondary: "What \(response.citedPapers.count) papers say.", breaks: true)
-                    .padding(.bottom, 20)
+            VStack(alignment: .leading, spacing: 20) {
+                Headline(primary: query.sentenceCased, secondary: status,
+                         isWorking: response == nil)
 
-                if response.conflictsNoted {
-                    Text("Findings conflict across these studies. Both sides are attributed below.")
-                        .serifText(14)
-                        .foregroundStyle(Theme.muted)
-                        .italic()
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.leading, 12)
-                        .overlay(alignment: .leading) {
-                            Rectangle()
-                                .fill(Theme.rule)
-                                .frame(width: 2)
-                        }
-                        .padding(.bottom, 18)
-                }
-
-                VStack(alignment: .leading, spacing: 22) {
-                    ForEach(response.claims) { claim in
-                        ClaimRow(claim: claim, citedPapers: response.citedPapers) { paper in
-                            selectedPaper = paper
-                        }
+                ZStack(alignment: .topLeading) {
+                    if let response {
+                        findings(response).transition(.opacity)
+                    } else {
+                        placeholders.transition(.opacity)
                     }
                 }
-
-                if !response.caveats.isEmpty {
-                    Rule().padding(.vertical, 22)
-                    Text("Caveats")
-                        .metaText(17, weight: .semibold)
-                        .foregroundStyle(Theme.ink)
-                        .padding(.bottom, 10)
-                    VStack(alignment: .leading, spacing: 9) {
-                        ForEach(response.caveats, id: \.self) { caveat in
-                            Text("— " + caveat)
-                                .serifText(14)
-                                .foregroundStyle(Theme.muted)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
-                }
-
-                Rule().padding(.vertical, 22)
-                Text("Every claim above is attributed to specific studies. Sourced never reports a consensus the papers don't support.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.faint)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, Theme.margin)
             .padding(.vertical, 16)
+        }
+        .scrollDisabled(response == nil)
+    }
+
+    private var status: String {
+        guard let response else {
+            return "Reading \(papers.count) paper\(papers.count == 1 ? "" : "s")"
+        }
+        let count = response.citedPapers.count
+        return "What \(count) paper\(count == 1 ? " says" : "s say")"
+    }
+
+    private var placeholders: some View {
+        VStack(alignment: .leading, spacing: 34) {
+            PlaceholderLines(widths: [0.42, 1, 0.92, 0.66])
+            PlaceholderLines(widths: [0.36, 0.96, 0.78]).opacity(0.75)
+            PlaceholderLines(widths: [0.42, 1, 0.55]).opacity(0.5)
+        }
+        .shimmering()
+        .modifier(DelayedAppear())
+    }
+
+    private func findings(_ response: SummaryResponse) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if response.conflictsNoted {
+                Text("Findings conflict across these studies. Both sides are attributed below.")
+                    .bodyText(15)
+                    .foregroundStyle(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 12)
+                    .overlay(alignment: .leading) {
+                        Rectangle()
+                            .fill(Theme.rule)
+                            .frame(width: 2)
+                    }
+                    .padding(.bottom, 18)
+            }
+
+            VStack(alignment: .leading, spacing: 22) {
+                ForEach(response.claims) { claim in
+                    ClaimRow(claim: claim, citedPapers: response.citedPapers) { paper in
+                        selectedPaper = paper
+                    }
+                }
+            }
+
+            if !response.caveats.isEmpty {
+                Rule().padding(.vertical, 22)
+                Text("Caveats")
+                    .metaText(17, weight: .semibold)
+                    .foregroundStyle(Theme.ink)
+                    .padding(.bottom, 10)
+                VStack(alignment: .leading, spacing: 9) {
+                    ForEach(response.caveats, id: \.self) { caveat in
+                        Text(caveat)
+                            .bodyText(15)
+                            .foregroundStyle(Theme.muted)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+
+            Rule().padding(.vertical, 22)
+            Text("Every claim above is attributed to specific studies. Sourced never reports a consensus the papers don't support.")
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.faint)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -117,7 +143,7 @@ private struct ClaimRow: View {
             SignificanceTag(significance: claim.significance)
 
             Text(claim.text)
-                .serifText(16)
+                .bodyText()
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -173,10 +199,10 @@ private struct SignificanceTag: View {
             Image(systemName: significance.symbolName)
                 .font(.system(size: 10, weight: .semibold))
             Text(significance.label)
-                .labelText()
-                // "NOT STATISTICALLY SIGNIFICANT" is long, and at the largest
+                .metaText(12, weight: .medium)
+                // "Not statistically significant" is long, and at the largest
                 // accessibility sizes it would otherwise truncate — losing the
-                // "NOT" and inverting the meaning. Shrink rather than clip.
+                // "Not" and inverting the meaning. Shrink rather than clip.
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
         }

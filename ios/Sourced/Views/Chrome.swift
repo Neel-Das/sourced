@@ -146,38 +146,29 @@ struct PillButtonStyle: ButtonStyle {
 }
 
 /// Two thoughts in one headline: the first in ink, the second stepping back.
+/// While work is under way the second line shimmers, then becomes the answer
+/// in place, so a page never swaps out from under its own title.
 struct Headline: View {
     let primary: String
     let secondary: String
-    /// Gives the second part its own line, for a first part that is someone's
-    /// words and may not end in punctuation.
-    var breaks = false
-    @ScaledMetric(relativeTo: .title) private var size: CGFloat = 28
+    var isWorking = false
 
     var body: some View {
-        (Text(primary).foregroundStyle(Theme.ink)
-            + Text(breaks ? "\n" : " ")
-            + Text(secondary).foregroundStyle(Theme.muted))
-            .font(.system(size: size, weight: .semibold))
-            .tracking(size * -0.025)
-            .lineSpacing(1)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityAddTraits(.isHeader)
-    }
-}
-
-/// A small rounded tile holding a symbol, leading a row.
-struct IconTile: View {
-    let symbol: String
-    var tint: Color = Theme.muted
-
-    var body: some View {
-        Image(systemName: symbol)
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(tint)
-            .frame(width: 28, height: 28)
-            .background(tint.opacity(0.13), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(primary)
+                .foregroundStyle(Theme.ink)
+            ZStack(alignment: .topLeading) {
+                Text(secondary)
+                    .foregroundStyle(Theme.muted)
+                    .shimmering(isWorking)
+                    .id(secondary)
+                    .transition(.opacity)
+            }
+        }
+        .titleText()
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }

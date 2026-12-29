@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A single paper, set as a title page: serif title, metadata block, then the
+/// A single paper, set as a title page: title, metadata block, then the
 /// paper itself in layers the reader opens as needed.
 ///
 /// The layers run from most digested to most raw — what it found, how it was
@@ -20,19 +20,15 @@ struct PaperDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if let journal = paper.journal {
-                    SectionLabel(journal)
-                        .padding(.bottom, 10)
-                }
                 Text(paper.title)
-                    .displayTitle(27, weight: .bold)
+                    .titleText()
                     .foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.bottom, 12)
 
-                Text([paper.authorsShort, paper.year.map(String.init)]
-                    .compactMap { $0 }.joined(separator: " · "))
-                    .metaText(14)
+                Text(paper.authorsShort + " · " + paper.journalYear)
+                    .metaText(15)
+                    .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(Theme.muted)
                     .padding(.bottom, 14)
 
@@ -44,10 +40,6 @@ struct PaperDetailView: View {
                             .foregroundStyle(Theme.muted)
                     }
                 }
-                .padding(.bottom, 18)
-
-                links
-
                 Rule().padding(.vertical, 20)
 
                 CollapsibleSection(title: "Verdict",
@@ -68,7 +60,7 @@ struct PaperDetailView: View {
                     Rule().padding(.vertical, 20)
                     CollapsibleSection(title: "Abstract", isExpanded: $showAbstract) {
                         Text(abstract)
-                            .serifText(16)
+                            .bodyText()
                             .foregroundStyle(Theme.ink)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -86,7 +78,8 @@ struct PaperDetailView: View {
             .animation(reduceMotion ? nil : Motion.disclosure,
                        value: explainer.state.isSettled)
         }
-        .modifier(ReaderPage())
+        .statusBarBacking(Theme.paper)
+        .background(Theme.paper.ignoresSafeArea())
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .task { await explainer.load(paper: paper) }
@@ -96,7 +89,7 @@ struct PaperDetailView: View {
     /// collapsed section says whether opening it will show anything yet.
     private var explainerNote: String? {
         switch explainer.state {
-        case .idle, .loading: return "reading…"
+        case .idle, .loading: return nil
         case .unavailable: return "no abstract"
         case .failed: return "unavailable"
         case .loaded: return nil
@@ -116,17 +109,16 @@ struct PaperDetailView: View {
                                  kind: ExplanationKind) -> some View {
         switch explainer.state {
         case .idle, .loading:
-            HStack(spacing: 8) {
-                ProgressView().controlSize(.small)
-                Text("Reading the paper")
-                    .serifText(14)
-                    .foregroundStyle(Theme.faint)
-            }
+            PlaceholderLines(widths: [1, 0.94, 0.6])
+                .padding(.vertical, 4)
+                .shimmering()
+                .accessibilityElement()
+                .accessibilityLabel("Reading the paper")
         case .unavailable:
             SectionProse(text: "", fallback:
                 "This record arrived without an abstract and has no open-access "
-                + "full text, so there is nothing to restate. Open the publisher "
-                + "link above to read the study itself.")
+                + "full text, so there is nothing to restate. Open the "
+                + "paper below to read the study itself.")
         case .failed(let message):
             SectionProse(text: "", fallback: message)
         case .loaded(let explanation):
@@ -142,7 +134,7 @@ struct PaperDetailView: View {
                         .foregroundStyle(Theme.faint)
                 } else if kind == .verdict, explanation.hasPurpose {
                     Text("This paper reports no finding of its own. What it covers:")
-                        .serifText(14)
+                        .bodyText(15)
                         .foregroundStyle(Theme.faint)
                         .fixedSize(horizontal: false, vertical: true)
                     SectionProse(text: explanation.purpose, fallback: "")
@@ -168,29 +160,12 @@ struct PaperDetailView: View {
         }
     }
 
-    @ViewBuilder private var links: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if paper.openAccess, let oa = paper.openAccessURL, let url = URL(string: oa) {
-                Link("Read full text — open access", destination: url)
-                    .font(.system(size: 15, weight: .medium))
-            } else if paper.openAccess {
-                Text("Open access available")
-                    .metaText()
-                    .foregroundStyle(Theme.muted)
-            }
-            if let urlString = paper.url, let url = URL(string: urlString) {
-                Link("View on publisher site", destination: url)
-                    .font(.system(size: 15, weight: .medium))
-            }
-        }
-    }
-
     private var scoringSection: some View {
         CollapsibleSection(title: "Why this ranks here", isExpanded: $showScoring) {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(paper.rankingExplanations, id: \.self) { line in
-                    Text("— " + line)
-                        .serifText(14)
+                    Text(line.sentenceCased)
+                        .bodyText(15)
                         .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -201,15 +176,6 @@ struct PaperDetailView: View {
                     }
                 }
                 .padding(.top, 4)
-
-                HStack {
-                    Text("Overall")
-                        .font(.system(size: 12, weight: .semibold))
-                    Spacer()
-                    Text(String(format: "%.3f", paper.score))
-                        .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                }
-                .foregroundStyle(Theme.ink)
             }
         }
     }
@@ -224,7 +190,7 @@ struct PaperDetailView: View {
     }
 }
 
-/// A hairline meter — a ruled bar rather than a tinted progress view.
+/// How the paper did on one criterion, as a length and a colour.
 private struct ScoreBar: View {
     let label: String
     let value: Double
@@ -232,24 +198,24 @@ private struct ScoreBar: View {
     var body: some View {
         HStack(spacing: 10) {
             Text(label)
-                .font(.system(size: 12))
+                .metaText(15)
                 .foregroundStyle(Theme.muted)
             Spacer(minLength: 8)
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    Rectangle()
-                        .fill(Theme.rule)
-                        .frame(height: 3)
-                    Rectangle()
+                    Capsule()
+                        .fill(Theme.tile)
+                        .frame(height: 5)
+                    Capsule()
                         .fill(Theme.score(value))
-                        .frame(width: geo.size.width * min(max(value, 0), 1), height: 3)
+                        .frame(width: geo.size.width * min(max(value, 0), 1), height: 5)
                 }
                 .frame(height: geo.size.height, alignment: .center)
             }
-            .frame(width: 88, height: 12)
-            Text(String(format: "%.2f", value))
-                .font(.system(size: 12, weight: .medium).monospacedDigit())
-                .foregroundStyle(Theme.score(value))
+            .frame(width: 110, height: 12)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityValue(value.formatted(.percent.precision(.fractionLength(0))))
     }
 }

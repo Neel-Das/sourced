@@ -66,17 +66,16 @@ struct SectionProse: View {
     /// Shown when `text` is empty. Phrased as a limit of the source, never as
     /// an app failure, because that distinction is the product.
     let fallback: String
-    var size: CGFloat = 16
 
     var body: some View {
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             Text(fallback)
-                .serifText(14)
+                .bodyText(15)
                 .foregroundStyle(Theme.faint)
                 .fixedSize(horizontal: false, vertical: true)
         } else {
             Text(text)
-                .serifText(size)
+                .bodyText()
                 .foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }

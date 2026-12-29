@@ -41,16 +41,15 @@ struct NoResultsView: View {
                         if let url = URL(string: suggestion.url) {
                             Link(destination: url) {
                                 HStack(spacing: 12) {
-                                    IconTile(symbol: "globe")
                                     Text(suggestion.label)
-                                        .metaText(16)
+                                        .metaText(17)
                                         .foregroundStyle(Theme.ink)
                                     Spacer(minLength: 0)
                                     Image(systemName: "arrow.up.right")
                                         .font(.system(size: 12, weight: .semibold))
                                         .foregroundStyle(Theme.faint)
                                 }
-                                .padding(.vertical, 9)
+                                .padding(.vertical, 12)
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(RowPressStyle())

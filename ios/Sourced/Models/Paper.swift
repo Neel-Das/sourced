@@ -145,10 +145,10 @@ enum Significance: String, Codable {
     /// two apart is the whole job, so each state says what it is.
     var label: String {
         switch self {
-        case .significant: return "STATISTICALLY SIGNIFICANT"
-        case .notSignificant: return "NOT STATISTICALLY SIGNIFICANT"
-        case .mixed: return "MIXED SIGNIFICANCE"
-        case .notReported: return "SIGNIFICANCE NOT REPORTED"
+        case .significant: return "Statistically significant"
+        case .notSignificant: return "Not statistically significant"
+        case .mixed: return "Mixed significance"
+        case .notReported: return "Significance not reported"
         }
     }
 

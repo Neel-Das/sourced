@@ -1,36 +1,80 @@
 import SwiftUI
 
-/// The results page: the question as a headline, then the papers.
+/// The results page, from the moment a question is asked. The question is its
+/// headline throughout; papers arrive into the places held for them.
 struct ResultsList: View {
-    let response: SearchResponse
+    let query: String
+    /// Nil while the search is running.
+    let response: SearchResponse?
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                Headline(primary: response.query.sentenceCased, secondary: found, breaks: true)
+            VStack(alignment: .leading, spacing: 0) {
+                Headline(primary: query.sentenceCased, secondary: status,
+                         isWorking: response == nil)
                     .padding(.horizontal, Theme.margin)
                     .padding(.top, 20)
                     .padding(.bottom, 14)
 
-                ForEach(Array(response.papers.enumerated()), id: \.element.id) { index, paper in
-                    NavigationLink(value: paper) {
-                        PaperRow(paper: paper, index: index + 1)
+                ZStack(alignment: .top) {
+                    if let response {
+                        papers(response).transition(.opacity)
+                    } else {
+                        placeholders.transition(.opacity)
                     }
-                    .buttonStyle(RowPressStyle())
-                    .accessibilityIdentifier("paper.\(index + 1)")
-                    .staggeredAppear(index)
                 }
             }
             .padding(.bottom, 16)
         }
+        .scrollDisabled(response == nil)
     }
 
-    private var found: String {
-        let count = response.papers.count
-        var text = "\(count) peer-reviewed paper\(count == 1 ? "" : "s")."
-        let retracted = response.excludedRetractedCount
-        if retracted > 0 { text += " \(retracted) retracted, left out." }
-        return text
+    private var status: String {
+        guard let count = response?.papers.count else { return "Searching the research" }
+        return "\(count) peer-reviewed paper\(count == 1 ? "" : "s")"
+    }
+
+    private func papers(_ response: SearchResponse) -> some View {
+        LazyVStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(response.papers.enumerated()), id: \.element.id) { index, paper in
+                NavigationLink(value: paper) {
+                    PaperRow(paper: paper, index: index + 1)
+                }
+                .buttonStyle(RowPressStyle())
+                .accessibilityIdentifier("paper.\(index + 1)")
+                .staggeredAppear(index)
+            }
+            if response.excludedRetractedCount > 0 {
+                let count = response.excludedRetractedCount
+                Text("\(count) retracted paper\(count == 1 ? "" : "s") left out")
+                    .metaText()
+                    .foregroundStyle(Theme.muted)
+                    .padding(.horizontal, Theme.margin)
+                    .padding(.top, 12)
+            }
+        }
+    }
+
+    /// Laid out like `PaperRow`, so the real rows land where these were.
+    private var placeholders: some View {
+        VStack(spacing: 0) {
+            ForEach(0..<5, id: \.self) { index in
+                HStack(alignment: .top, spacing: 14) {
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .fill(Theme.tile)
+                        .frame(width: 32, height: 32)
+                    PlaceholderLines(widths: index.isMultiple(of: 2) ? [0.95, 0.7, 0.45]
+                                                                     : [0.88, 0.8, 0.5])
+                        .padding(.top, 4)
+                }
+                .padding(.horizontal, Theme.margin)
+                .padding(.vertical, 13)
+                .opacity(1 - Double(index) * 0.18)
+            }
+        }
+        .shimmering()
+        .modifier(DelayedAppear())
+        .accessibilityHidden(true)
     }
 }
 
@@ -54,7 +98,6 @@ struct PaperRow: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(paper.title)
                     .metaText(17, weight: .medium)
-                    .tracking(-0.2)
                     .foregroundStyle(Theme.ink)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
