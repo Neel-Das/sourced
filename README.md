@@ -1,4 +1,4 @@
-# Sourced — peer-reviewed research search (iOS MVP)
+# Sourced: peer-reviewed research search for iOS
 
 Sourced answers plain-language health / exercise-science / nutrition questions
 with **only peer-reviewed academic research**, plus an optional AI summary in
@@ -9,17 +9,20 @@ says so and signposts WHO / NIH / CDC guidance instead of fabricating relevance.
 ```
 ┌────────────┐        ┌──────────────────────────────┐        ┌──────────────┐
 │  iOS app   │  HTTPS │  FastAPI backend (proxy)     │  HTTPS │ PubMed        │
-│ (SwiftUI)  │ ─────► │  reformulate → retrieve →    │ ─────► │ OpenAlex      │
-│            │        │  rank → (lazy) summarize     │        │ Unpaywall     │
-│            │ ◄───── │  all third-party keys here   │ ◄───── │ Semantic S.   │
+│ (SwiftUI)  │ ─────► │  reformulate → retrieve →    │ ─────► │ OpenAlex, S2  │
+│            │        │  rank → (lazy) summarize     │        │ Europe PMC    │
+│            │ ◄───── │  all our own keys here       │ ◄───── │ Unpaywall     │
 └────────────┘        └──────────────────────────────┘        └──────────────┘
                                     │
                                     └──► LLM: local (Ollama) by default,
                                          or any OpenAI-compatible endpoint
 ```
 
-The client only ever talks to the backend, so no third-party API key ever ships
-in the iOS bundle.
+The research databases and Sourced's own AI are only ever reached through the
+backend, so none of our API keys ship in the iOS bundle. The one exception is a
+reader using their own AI account: the phone then calls that provider directly,
+so that the account's credentials never reach us (see
+[Readers' own AI accounts](#readers-own-ai-accounts)).
 
 ---
 
@@ -34,10 +37,10 @@ sourced/
       pipeline.py         ← reformulate → retrieve → dedupe → enrich → rank
       llm.py              ← query rewriting + citation-grounded summaries
       providers.py        ← swappable model backends (ollama / openai / anthropic)
-      sources/            ← PubMed, OpenAlex, Unpaywall, Semantic Scholar clients
-      main.py             ← HTTP API (/health, /search, /summarize)
+      sources/            ← PubMed, OpenAlex, Semantic Scholar, Europe PMC, Unpaywall
+      main.py             ← HTTP API
     fixtures/         Recorded papers for offline mock mode + tests
-    tests/            Unit tests (ranking, classifier) + end-to-end mock tests
+    tests/            Unit tests + end-to-end mock tests
   ios/
     Sourced/          SwiftUI app (MVVM, SwiftData history cache)
     project.yml       XcodeGen spec → run `xcodegen generate`
@@ -70,27 +73,67 @@ curl "localhost:8077/health"
 curl "localhost:8077/search?q=does%20creatine%20affect%20kidney%20function"
 ```
 
+### API
+
+| Endpoint | Body | Returns |
+|---|---|---|
+| `GET /health` | | Status and which model is configured |
+| `GET /search?q=` | | Ranked papers, or the no-results state |
+| `POST /summarize` | `query, paper_ids, papers?` | Cited synthesis |
+| `POST /explain` | `paper_id, paper?` | One paper in plain words |
+| `POST /summarize/prepare` | same as `/summarize` | `ready, message, system, user, schema, max_tokens, paper_ids` |
+| `POST /summarize/finish` | `query, paper_ids, papers?, output` | Same as `/summarize` |
+| `POST /explain/prepare` | same as `/explain` | `ready, message, system, user, schema, max_tokens, read_full_text` |
+| `POST /explain/finish` | `paper_id, output, read_full_text` | Same as `/explain` |
+
+- **`papers` / `paper`** are the app's own copies. The server remembers papers for
+  an hour, but a page can stay open for days. The server's copy is used when it
+  has one. Nothing made from a client's copy is cached for others, and links in
+  one are never fetched.
+- **Errors** always carry a plain-sentence string in `detail`, because the app
+  shows it as it is. 422 means the request was unusable, 413 too large, 404 or
+  409 that papers are gone and the search needs repeating, 429 busy (with
+  `Retry-After` when we know it), and 503 that the databases or the model are down.
+- Limits: 300 characters per question, 50 papers and 2 MB per request, 20,000
+  characters per abstract.
+
+### Readers' own AI accounts
+
+The `prepare` and `finish` pairs let a reader's own AI account do the writing:
+
+1. The phone asks `prepare` for the prompt and JSON schema.
+2. The phone calls the provider itself, with credentials only it holds.
+3. The phone posts the model's JSON to `finish`, which applies the same checks as
+   our own model's answers get.
+
+No request has a field for a key or token, so the server never sees one. The
+question, the papers and the model's answer do pass through it, as they do with
+the included AI. `finish` answers are never cached.
+`paper_ids` from `prepare` must be sent back unchanged: citations are positions in
+that list, and a paper that can't be found is a 409 rather than a shifted citation.
+
 ### Tests
 
 ```bash
 cd backend
-SOURCED_MOCK=1 ./.venv/bin/python -m pytest -q   # 25 tests, no network required
+SOURCED_MOCK=1 ./.venv/bin/python -m pytest -q   # 202 tests, no network required
 ```
 
 ---
 
 ## API keys — what you need and how to get them
 
-All keys are **server-side only** (in `backend/.env`). None are required to run
+All of these are **server-side only** (in `backend/.env`). None are required to run
 in mock mode; in live mode only the ones your usage touches matter.
 
 | Service | Needed for | Key required? | Where to get it |
 |---|---|---|---|
 | **PubMed / PMC E-utilities** | Primary retrieval (health/exercise focus) | Optional | No key works at low volume (3 req/s). A free [NCBI API key](https://www.ncbi.nlm.nih.gov/account/settings/) raises it to 10 req/s. |
 | **OpenAlex** | Citation counts, venue, **retraction flags** | No | Free, keyless. Set `SOURCED_CONTACT_EMAIL` to join the faster "polite pool". |
-| **Unpaywall** | Open-access availability before summarizing | No (email) | Free; requires a contact email per their ToS — reuses `SOURCED_CONTACT_EMAIL`. |
+| **Europe PMC** | Full text of open-access papers for `/explain` | No | Free, keyless. |
+| **Unpaywall** | Open-access status and links to free PDFs | No (email) | Free; requires a contact email per their ToS — reuses `SOURCED_CONTACT_EMAIL`. |
 | **Semantic Scholar** | Fallback source + TLDR summary seed | Optional | Works keyless; request a free key at [semanticscholar.org/product/api](https://www.semanticscholar.org/product/api) to raise limits. |
-| **LLM (summaries + query rewriting)** | Synthesis and query rewriting | No — runs locally by default | Defaults to a local model via [Ollama](https://ollama.com): `brew install ollama && ollama serve && ollama pull qwen3:8b`. Swap in any OpenAI-compatible endpoint (Groq, Gemini, OpenRouter, Cerebras, LM Studio) or Anthropic — see `backend/.env.example`. |
+| **LLM (summaries + query rewriting)** | Synthesis and query rewriting | No — runs locally by default | Defaults to a local model via [Ollama](https://ollama.com): `brew install ollama && ollama serve && ollama pull qwen3:4b`. Swap in any OpenAI-compatible endpoint (Groq, Gemini, OpenRouter, Cerebras, LM Studio) or Anthropic — see `backend/.env.example`. |
 
 **Search works with no keys and no model at all.** Without a reachable model,
 query rewriting falls back to a keyword heuristic and `/summarize` returns a
@@ -103,7 +146,7 @@ generation, so a small local model is a reasonable fit:
 
 | Option | Set `SOURCED_LLM_PROVIDER` | Notes |
 |---|---|---|
-| **Ollama + `qwen3:8b`** (default) | `ollama` | ~5 GB, comfortable on 16 GB. No key, no egress, no per-query cost. Synthesis takes roughly a minute on an M1. |
+| **Ollama + `qwen3:4b`** (default) | `ollama` | Runs on a laptop. No key, no egress, no per-query cost. Synthesis takes roughly 20 to 35 seconds on an M1. |
 | **Groq / Gemini / OpenRouter / Cerebras** | `openai` | Free tiers, far faster than local, and better quality at the top end. Needs a key you create yourself. |
 | **Anthropic** | `anthropic` | Best synthesis quality; costs per call. |
 
@@ -117,8 +160,9 @@ smaller models.
 
 - Responses are cached in-process, keyed on the normalized query, for 1 hour
   (`SOURCED_CACHE_TTL`). Swap `app/cache.py` for Redis to share across workers.
-- Upstream 429s surface to the client as an HTTP 429 with `Retry-After`; the iOS
-  app renders a retry state, never a crash or blank screen.
+- A busy model surfaces as an HTTP 429 with `Retry-After`, after trying
+  `SOURCED_LLM_FALLBACK_MODEL` if one is set. If the databases are down, a search
+  is a 503, never "no research found".
 
 ### Working offline
 
@@ -178,27 +222,22 @@ open Sourced.xcodeproj
 
 Then start the backend (`backend/./run.sh mock`) and run the app on the
 **iOS Simulator** — it reaches the backend at `http://localhost:8077`
-(`NSAllowsLocalNetworking` is enabled for local dev). To run on a physical
-device, change `baseURL` in `ios/Sourced/Networking/APIClient.swift` to your
-Mac's LAN IP.
+(`NSAllowsLocalNetworking` is enabled for local dev). For a physical device,
+build with `SOURCED_API_URL=http://<your Mac's LAN IP>:8077`.
 
-### Screens (MVP scope)
+### Main screens
 
-1. **Search** — single bar, example prompts, minimal chrome.
-2. **Results** — a ruled list set like a journal contents page: serif title,
-   authors · journal · year, study-type label with a monochrome evidence mark
-   (filled = RCT/meta-analysis/systematic review, half = observational,
-   hollow = weak design or preprint), one-line relevance blurb.
-3. **Paper detail** — abstract, citation count, open-access badge + link, and an
-   expandable **“Why this ranks here”** scoring breakdown.
-4. **Summary** — reached via the **“Summarize findings”** button (never
-   automatic, to control API cost). AI synthesis with tappable inline citations
-   that jump to the relevant paper detail. Conflicts are stated explicitly.
-5. **No-results** — the mandatory state: labeled WHO/NIH/CDC + systematic-review
-   signposts and a “broaden query” action. Never a silent low-quality fallback.
-6. **History** — SwiftData local cache of past queries; tap to re-run.
-
-Not built for MVP (by design): accounts, social, bookmarking/sync, push.
+1. **Search**: one field on the sky, with suggested questions.
+2. **Results**: title, authors, journal and year, study design, and a one-line
+   summary for each paper.
+3. **Paper**: the finding and method in plain words, the abstract, citation count,
+   a link to a free copy when there is one, and a **Why this ranks here** breakdown.
+4. **Synthesis**: written when you tap **Synthesize**, never automatically. Each
+   claim names its studies, links to them and shows whether the result was
+   statistically significant. Conflicts are stated.
+5. **No results**: labeled WHO, NIH, CDC and systematic-review signposts, and a
+   broader question. Never a silent low-quality fallback.
+6. **History**: past questions, saved on the phone.
 
 ---
 
@@ -213,15 +252,15 @@ Run these against mock mode (`./run.sh mock`) or live. Behavior is covered by
 | `optimal rep range for hypertrophy` | **Results.** The meta-analysis ranks #1; a preprint is present but down-weighted (flagged, not excluded). |
 | `does purple moonlight quinoa cure telekinesis` | **No-results state.** Returns the "no strong peer-reviewed research" message with WHO / NIH / CDC / systematic-review signposts and a broadened-query suggestion — the deliberately obscure query. |
 
-Then tap **Summarize findings** on either results screen: the summary lists
+Then tap **Synthesize** on either results screen: the synthesis lists
 attributed, inline-cited claims (each `citation_indexes` is 1-based into the
-cited-paper list) and never asserts a consensus the papers don't support. With
-fewer than 2 papers, summarization is refused with an "insufficient evidence"
-state.
+cited-paper list) and never asserts a consensus the papers don't support. One
+paper is enough. If no claim survives the citation check, the answer is an
+"insufficient evidence" state.
 
 ---
 
-## Explicit non-goals (MVP)
+## Explicit non-goals
 
 - No full-text scraping of paywalled content; no paywall bypass.
 - No "consensus" claims — findings are always attributed to specific studies.
