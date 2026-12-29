@@ -15,6 +15,7 @@ struct PaperDetailView: View {
     @State private var showDesign = false
     @State private var showAbstract = false
     @State private var showScoring = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ScrollView {
@@ -77,6 +78,10 @@ struct PaperDetailView: View {
             }
             .padding(.horizontal, Theme.margin)
             .padding(.vertical, 16)
+            // The prose is taller than its placeholder; ease the sections
+            // below it down rather than letting them jump.
+            .animation(reduceMotion ? nil : Motion.disclosure,
+                       value: explainer.state.isSettled)
         }
         .background(Theme.paper)
         .navigationTitle("")

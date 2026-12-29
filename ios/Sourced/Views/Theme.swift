@@ -248,6 +248,24 @@ extension View {
     }
 }
 
+/// The app's motion vocabulary. Every animation draws from these, so the whole
+/// interface moves at one pace. Nothing here overshoots: this is a reading
+/// surface, and bounce belongs to things the reader has physically thrown.
+enum Motion {
+    /// Press-down: near-instant, so the control answers the finger.
+    static let press = Animation.easeOut(duration: 0.08)
+    /// Release: a slightly longer settle back to rest.
+    static let release = Animation.smooth(duration: 0.25)
+    /// One screen state dissolving into the next.
+    static let state = Animation.easeInOut(duration: 0.25)
+    /// Sections opening and closing.
+    static let disclosure = Animation.smooth(duration: 0.3)
+    /// Content arriving for the first time.
+    static let entrance = Animation.smooth(duration: 0.4)
+
+    static func press(_ isPressed: Bool) -> Animation { isPressed ? press : release }
+}
+
 /// A quiet, bordered action. Replaces `.borderedProminent` — no fill, no tint.
 struct QuietButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -267,7 +285,7 @@ struct QuietButtonStyle: ButtonStyle {
             // control heard the tap. Subtle (0.97) per the design skills.
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .opacity(configuration.isPressed ? 0.7 : 1)
-            .animation(.easeOut(duration: 0.13), value: configuration.isPressed)
+            .animation(Motion.press(configuration.isPressed), value: configuration.isPressed)
     }
 }
 
@@ -279,28 +297,31 @@ struct RowPressStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.985 : 1)
             .opacity(configuration.isPressed ? 0.6 : 1)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .animation(Motion.press(configuration.isPressed), value: configuration.isPressed)
     }
 }
 
 /// Staggered entrance: each row fades and rises in, delayed by its index, so a
 /// results list arrives as a cascade rather than a single pop. Decorative and
 /// one-shot; disabled under Reduce Motion.
+///
+/// Only the opening screenful cascades. The list is lazy, so later rows appear
+/// as they are scrolled to, and delaying those would show the reader blanks.
 struct StaggeredAppear: ViewModifier {
     let index: Int
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = false
 
+    private static let cascadeCount = 6
+    private var animates: Bool { !reduceMotion && index < Self.cascadeCount }
+
     func body(content: Content) -> some View {
         content
-            .opacity(shown || reduceMotion ? 1 : 0)
-            .offset(y: shown || reduceMotion ? 0 : 6)
+            .opacity(shown || !animates ? 1 : 0)
+            .offset(y: shown || !animates ? 0 : 8)
             .onAppear {
-                guard !reduceMotion, !shown else { return }
-                // Cap the delay so a long list doesn't crawl; 40ms between
-                // rows is lively without feeling slow.
-                let delay = Double(min(index, 8)) * 0.04
-                withAnimation(.easeOut(duration: 0.3).delay(delay)) { shown = true }
+                guard animates, !shown else { return }
+                withAnimation(Motion.entrance.delay(Double(index) * 0.04)) { shown = true }
             }
     }
 }

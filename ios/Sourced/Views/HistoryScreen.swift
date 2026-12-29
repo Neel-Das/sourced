@@ -74,7 +74,7 @@ private struct RerunContainer: View {
     @Environment(\.modelContext) private var context
 
     var body: some View {
-        Group {
+        ZStack {
             switch vm.state {
             case .idle, .loading:
                 SearchingView(query: query, message: "Running this search again")
@@ -88,6 +88,8 @@ private struct RerunContainer: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(Motion.state, value: vm.state)
         .background(Theme.paper)
         .navigationTitle(query)
         .navigationBarTitleDisplayMode(.inline)

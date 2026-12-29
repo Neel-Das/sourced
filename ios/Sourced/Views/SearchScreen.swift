@@ -7,7 +7,9 @@ struct SearchScreen: View {
 
     var body: some View {
         NavigationStack {
-            Group {
+            // A ZStack, not a Group, so outgoing and incoming states overlap
+            // and dissolve instead of cutting.
+            ZStack {
                 switch vm.state {
                 case .idle:
                     idleView
@@ -26,6 +28,8 @@ struct SearchScreen: View {
                     }
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(Motion.state, value: vm.state)
             .background(Theme.paper)
             // No app-name chrome — the search field is the whole interface.
             // Empty inline title keeps the bar compact and reclaims the space

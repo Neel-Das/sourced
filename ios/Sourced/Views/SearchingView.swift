@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// The soft tick as each sheet turns past. Deliberately faint — this fires
-/// several times a second for as long as the search runs, so anything with
+/// repeatedly for as long as the search runs, so anything with
 /// real weight to it would become irritating fast.
 private enum RiffleFeedback {
     private static let generator = UIImpactFeedbackGenerator(style: .soft)
@@ -51,8 +51,9 @@ struct SearchingView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// A full pass of the carousel — brisk, like thumbing a stack.
-    private let cycle: Double = 2.4
+    /// A full pass of the carousel — unhurried, like leafing through a stack.
+    /// Each sheet holds centre long enough for its marked words to be read.
+    private let cycle: Double = 4.5
     private let sheetCount = 5
 
     /// Seconds between one sheet reaching centre and the next. Drives haptics.
@@ -196,12 +197,12 @@ private struct CarouselSlot: ViewModifier {
         let d = abs(signed) * 2                   // 0 centre → 1 edge
 
         content
-            .scaleEffect(1 - 0.30 * d)
-            // Deeper perspective reads as a closer camera — the sheets turn
-            // away from you rather than sliding flat past.
-            .rotation3DEffect(.degrees(signed * 64),
+            .scaleEffect(1 - 0.18 * d)
+            // A slight turn gives the stack depth; more than this and the
+            // sheets visibly swing, which competes with the words on them.
+            .rotation3DEffect(.degrees(signed * 36),
                               axis: (x: 0, y: 1, z: 0),
-                              perspective: 0.78)
+                              perspective: 0.5)
             // A shallow arc, so the stack reads as riffled rather than sliding.
             .offset(x: signed * 2 * travel, y: d * 12)
             // Depth of field. Blurring what isn't centred smooths the whole

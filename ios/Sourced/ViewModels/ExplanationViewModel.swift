@@ -14,6 +14,15 @@ final class ExplanationViewModel: ObservableObject {
         /// The paper has no abstract, so there is nothing to restate.
         case unavailable
         case failed(String)
+
+        /// Whether the wait is over, whatever the outcome. Drives the
+        /// placeholder-to-prose animation.
+        var isSettled: Bool {
+            switch self {
+            case .idle, .loading: return false
+            case .loaded, .unavailable, .failed: return true
+            }
+        }
     }
 
     @Published private(set) var state: State = .idle

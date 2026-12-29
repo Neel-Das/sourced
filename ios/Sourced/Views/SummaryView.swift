@@ -14,7 +14,7 @@ struct SummaryView: View {
     @State private var selectedPaper: Paper?
 
     var body: some View {
-        Group {
+        ZStack {
             switch vm.state {
             case .idle, .loading:
                 VStack(spacing: 26) {
@@ -34,6 +34,8 @@ struct SummaryView: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .animation(Motion.state, value: vm.state)
         .background(Theme.paper)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)

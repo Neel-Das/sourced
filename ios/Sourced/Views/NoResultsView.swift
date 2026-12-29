@@ -57,7 +57,7 @@ struct NoResultsView: View {
                                 .padding(.vertical, 14)
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(RowPressStyle())
                             Rule()
                         }
                     }

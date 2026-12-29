@@ -16,10 +16,14 @@ struct CollapsibleSection<Content: View>: View {
     @Binding var isExpanded: Bool
     @ViewBuilder var content: () -> Content
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
-                withAnimation(.easeInOut(duration: 0.18)) { isExpanded.toggle() }
+                withAnimation(reduceMotion ? nil : Motion.disclosure) {
+                    isExpanded.toggle()
+                }
             } label: {
                 HStack(spacing: 8) {
                     SectionLabel(title)
@@ -28,6 +32,7 @@ struct CollapsibleSection<Content: View>: View {
                         Text(note)
                             .font(.system(size: 11))
                             .foregroundStyle(Theme.faint)
+                            .transition(.opacity)
                     }
                     Image(systemName: "chevron.down")
                         .font(.system(size: 10, weight: .semibold))
@@ -36,15 +41,19 @@ struct CollapsibleSection<Content: View>: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(RowPressStyle())
             .accessibilityAddTraits(.isButton)
             .accessibilityHint(isExpanded ? "Collapses this section" : "Expands this section")
 
             if isExpanded {
                 content()
                     .padding(.top, 12)
+                    .transition(.opacity)
             }
         }
+        // Text is revealed by the opening edge rather than drawn over the
+        // section below while the height catches up.
+        .clipped()
     }
 }
 
