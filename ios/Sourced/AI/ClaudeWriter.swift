@@ -83,8 +83,9 @@ struct ClaudeWriter: Sendable {
                 }
             }
         } catch let problem as HTTPProblem {
-            // The key is finished, not just refused this once.
-            if problem.status == 401 { store.delete(.claudeKey) }
+            // The key is finished, not just refused this once. The reader may
+            // have put a new one in its place while this was running.
+            if problem.status == 401, store.read(.claudeKey) == saved { store.delete(.claudeKey) }
             throw Self.failure(for: problem)
         } catch let error as URLError where error.code != .cancelled {
             throw failure(.offline)
