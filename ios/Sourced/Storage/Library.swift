@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import NaturalLanguage
 
 /// Everything the reader has already fetched, kept on the phone so it can be
 /// opened again with no connection, plus a small starter set shipped with the
@@ -48,7 +49,7 @@ struct Library: Sendable {
         var best: [String: (paper: Paper, score: Double)] = [:]
         for saved in savedSearches + (starter?.searches ?? []) {
             let asked = Self.terms(saved.query)
-            for paper in saved.papers where best[paper.id] == nil {
+            for paper in saved.papers {
                 let title = Self.terms(paper.title)
                 let headline = title.union(asked)
                 let body = Self.terms(paper.abstract ?? "")
@@ -59,23 +60,62 @@ struct Library: Sendable {
                 guard inHeadline > 0, covered * 2 > terms.count else { continue }
                 // The paper's own title counts for more than the search it came from.
                 let inTitle = terms.intersection(title).count
-                best[paper.id] = (paper, Double(inTitle * 2 + covered) + paper.score)
+                let score = Double(inTitle * 2 + covered) + paper.score
+                // Files come back in no set order, so a paper saved under two
+                // questions takes its better score, not its first.
+                if score > best[paper.id]?.score ?? -1 { best[paper.id] = (paper, score) }
             }
         }
         guard !best.isEmpty else { return nil }
-        let papers = best.values.sorted { $0.score > $1.score }.prefix(8).map(\.paper)
+        let papers = best.values
+            .sorted { ($0.score, $1.paper.id) > ($1.score, $0.paper.id) }
+            .prefix(8).map(\.paper)
         var response = SearchResponse(status: "ok", query: question, papers: papers)
         response.origin = .matched
         return response
     }
 
     /// Forgets a question and any synthesis written for it.
-    func remove(question: String) {
-        let key = Self.key(question)
+    func remove(question: String) { remove(questions: [question]) }
+
+    func remove(questions: [String]) {
+        let keys = Set(questions.map(Self.key))
         for folder in [searches, summaries] {
-            for file in files(in: folder) where file.lastPathComponent.hasPrefix(key) {
+            for file in files(in: folder)
+            where keys.contains(String(file.lastPathComponent.prefix(Self.keyLength))) {
                 try? FileManager.default.removeItem(at: file)
             }
+        }
+    }
+
+    // MARK: Housekeeping
+
+    /// What the reader's own copies add up to. The starter set isn't counted:
+    /// it is part of the app and can't be cleared.
+    struct Usage: Equatable, Sendable {
+        var searches = 0
+        var syntheses = 0
+        var breakdowns = 0
+        var bytes = 0
+
+        var isEmpty: Bool { searches + syntheses + breakdowns == 0 }
+    }
+
+    /// Reads the disk, so call it off the main thread.
+    func usage() -> Usage {
+        let kept = [searches, summaries, explanations].map(files(in:))
+        let bytes = kept.joined().reduce(0) { sum, file in
+            sum + ((try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
+        }
+        return Usage(searches: kept[0].count, syntheses: kept[1].count,
+                     breakdowns: kept[2].count, bytes: bytes)
+    }
+
+    /// Deletes every saved copy. The starter set stays.
+    func removeAll() throws {
+        for folder in [searches, summaries, explanations]
+        where FileManager.default.fileExists(atPath: folder.path) {
+            try FileManager.default.removeItem(at: folder)
         }
     }
 
@@ -128,17 +168,28 @@ struct Library: Sendable {
         guard let data = try? JSONEncoder().encode(value) else { return }
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
                                                  withIntermediateDirectories: true)
+        // It can all be fetched again, so it has no place in the reader's backup.
+        var root = folder
+        var unbacked = URLResourceValues()
+        unbacked.isExcludedFromBackup = true
+        try? root.setResourceValues(unbacked)
         try? data.write(to: url, options: .atomic)
     }
 
     private func read<T: Decodable>(_ url: URL) -> T? {
         guard let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(T.self, from: data)
+        if let value = try? JSONDecoder().decode(T.self, from: data) { return value }
+        // Damaged, and it always will be. Gone, it stops being counted as saved
+        // and stops taking a place from a copy that works.
+        try? FileManager.default.removeItem(at: url)
+        return nil
     }
 
+    /// Only finished copies: a write cut short can leave a temporary file.
     private func files(in folder: URL) -> [URL] {
-        (try? FileManager.default.contentsOfDirectory(
-            at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        ((try? FileManager.default.contentsOfDirectory(
+            at: folder, includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey])) ?? [])
+            .filter { $0.pathExtension == "json" }
     }
 
     private func modified(_ url: URL) -> Date {
@@ -157,16 +208,25 @@ struct Library: Sendable {
     // MARK: Words
 
     private static func words(_ text: String) -> [String] {
-        text.lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted)
+        // Composed first, or the same accented word typed two ways is two words.
+        text.precomposedStringWithCanonicalMapping.lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted)
             .filter { !$0.isEmpty }
     }
 
     /// Case, spacing and punctuation don't make a different question.
     static func normalized(_ question: String) -> String {
-        words(question).joined(separator: " ")
+        let words = words(question)
+        // Nothing but symbols: keep them, or all such questions become one.
+        guard !words.isEmpty else {
+            return question.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return words.joined(separator: " ")
     }
 
     private static func key(_ question: String) -> String { hash(normalized(question)) }
+
+    /// Hex digits in a SHA-256, the part of a file name that names its question.
+    private static let keyLength = 64
 
     private static func hash(_ text: String) -> String {
         SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
@@ -174,9 +234,45 @@ struct Library: Sendable {
 
     /// The words that carry the topic, with plurals folded in.
     static func terms(_ text: String) -> Set<String> {
-        Set(words(text).filter { $0.count > 2 && !filler.contains($0) }.map {
-            $0.count > 4 && $0.hasSuffix("s") && !$0.hasSuffix("ss") ? String($0.dropLast()) : $0
-        })
+        var terms: Set<String> = []
+        let words = words(text)
+        for (index, word) in words.enumerated() {
+            if word.unicodeScalars.contains(where: isUnspaced) {
+                terms.formUnion(segments(word))
+            } else if word == "vitamin", index + 1 < words.count, words[index + 1].count <= 3,
+                      words[index + 1].first.map({ "abcdek".contains($0) }) == true,
+                      words[index + 1].dropFirst().allSatisfy(\.isNumber) {
+                // The letter is the topic: vitamin C papers don't answer vitamin D.
+                terms.insert("vitamin " + words[index + 1])
+            } else if word.count == 2, word.contains(where: \.isLetter), word.contains(where: \.isNumber) {
+                terms.insert(word)  // d3, b6, k2
+            } else if word.count > 2, !filler.contains(word) {
+                terms.insert(word.count > 4 && word.hasSuffix("s") && !word.hasSuffix("ss")
+                             ? String(word.dropLast()) : word)
+            }
+        }
+        return terms
+    }
+
+    /// Scripts written without spaces, or whose ordinary words are two
+    /// characters long, so the length test above would throw them away.
+    private static func isUnspaced(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.value {
+        case 0x0E00...0x0E7F,   // Thai
+             0x3040...0x30FF,   // Hiragana, Katakana
+             0xAC00...0xD7AF:   // Hangul
+            return true
+        default:
+            return scalar.properties.isIdeographic
+        }
+    }
+
+    private static func segments(_ run: String) -> [String] {
+        let tokenizer = NLTokenizer(unit: .word)
+        tokenizer.string = run
+        return tokenizer.tokens(for: run.startIndex..<run.endIndex)
+            .map { String(run[$0]) }
+            .filter { $0.count > 1 }
     }
 
     private static let filler: Set<String> = [
@@ -188,6 +284,13 @@ struct Library: Sendable {
         "good", "bad", "best", "better", "safe", "okay", "optimal", "need", "take", "taking",
         "get", "make", "really", "actually", "people", "it's", "not", "too", "any", "one",
     ]
+}
+
+extension Notification.Name {
+    /// Posted on the main thread after Settings clears saved research or
+    /// history. A page already open stays readable; anything kept to redraw a
+    /// closed one, such as a snapshot, should go.
+    static let savedResearchCleared = Notification.Name("savedResearchCleared")
 }
 
 /// The set shipped with the app, built by `backend/scripts/build_starter_library.py`
