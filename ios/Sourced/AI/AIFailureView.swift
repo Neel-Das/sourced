@@ -43,17 +43,22 @@ struct AIFailureView: View {
     let onUseIncluded: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                Headline(primary: failure.usagePage == nil ? "That didn't work." : "Usage limit reached.",
-                         secondary: failure.localizedDescription)
-                AIFailureActions(failure: failure, onRetry: onRetry, onUseIncluded: onUseIncluded)
-            }
-            .padding(.horizontal, Theme.margin)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        // Centred, until large text needs the room; then it starts at the top.
+        ViewThatFits(in: .vertical) {
+            content
+            ScrollView { content.padding(.vertical, 20) }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .defaultScrollAnchor(.center)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            Headline(primary: failure.usagePage == nil ? "That didn't work." : "Usage limit reached.",
+                     secondary: failure.localizedDescription)
+            AIFailureActions(failure: failure, onRetry: onRetry, onUseIncluded: onUseIncluded)
+        }
+        .padding(.horizontal, Theme.margin)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
