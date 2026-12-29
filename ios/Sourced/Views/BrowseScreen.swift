@@ -242,9 +242,14 @@ struct BrowseScreen: View {
                     ReadPaperButton(url: url)
                         .transition(.opacity)
                 }
-            } else if let results, store.active?.model?.canSynthesize(results) == true {
-                SynthesizeButton { present(.synthesis(results)) }
+            } else if let results {
+                ShareResultsButton(page: SharedPage(results)) { BarCircle(symbol: "square.and.arrow.up") }
+                    .accessibilityIdentifier("bar.share")
                     .transition(.opacity)
+                if store.active?.model?.canSynthesize(results) == true {
+                    SynthesizeButton { present(.synthesis(results)) }
+                        .transition(.opacity)
+                }
             }
         }
         .animation(Motion.release, value: paper?.id)

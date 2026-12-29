@@ -237,6 +237,8 @@ build with `SOURCED_API_URL=http://<your Mac's LAN IP>:8077`.
 5. **Synthesis**: written when you tap **Synthesize**, never automatically. Each
    claim names its studies, links to them and shows whether the result was
    statistically significant. Conflicts are stated.
+   Results and syntheses can be **shared** as a single web page that opens in any
+   browser, without the app.
 6. **No results**: labeled WHO, NIH, CDC and systematic-review signposts, and a
    broader question. Never a silent low-quality fallback.
 7. **Tabs**: every question has its own page. The tabs button shows them as cards

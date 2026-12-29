@@ -55,6 +55,11 @@ final class TabFlowTests: TabTestCase {
         grip.press(forDuration: 0.05, thenDragTo: grip.withOffset(.init(dx: 0, dy: 220)))
         waitUntilHittable(button("paper.1"))
         XCTAssertFalse(field.exists)
+        // Home has its own search, in its usual place and not where that one was left.
+        tap("bar.tabs")
+        tap("tabs.new")
+        waitUntilHittable(button("suggestion.3"))
+        ask(reps)
         // And works again afterwards.
         tap("bar.search")
         waitUntilHittable(field)
@@ -105,5 +110,88 @@ final class TabFlowTests: TabTestCase {
         waitFor(app.buttons["Close"]).tap()
         waitUntilHittable(button("paper.1"))
         assertTitle(creatine)
+    }
+
+    func testDoubleTappingACloseButtonClosesOneTab() {
+        openTwo()
+        tap("bar.tabs")
+        tap("tabs.new")
+        ask("does caffeine affect sleep")
+        tap("bar.tabs")
+        waitUntilHittable(button("tab.1.close"))
+        button("tab.1.close").doubleTap()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(app.staticTexts["tabs.title"].label, "2 tabs")
+        XCTAssert(button("tabs.done").isHittable, "the second tap opened something")
+    }
+
+    func testDoneKeepsAHalfTypedQuestion() {
+        ask(creatine)
+        tap("bar.tabs")
+        tap("tabs.new")
+        waitUntilHittable(field)
+        field.tap()
+        field.typeText("does zinc")
+        tap("home.tabs")
+        tap("tabs.done")
+        waitUntilHittable(field)
+        XCTAssertEqual(field.value as? String, "does zinc")
+    }
+
+    func testLargestTextReachesEverySuggestion() {
+        launch(fresh: true, ["-UIPreferredContentSizeCategoryName",
+                             "UICTContentSizeCategoryAccessibilityXXXL"])
+        waitUntilHittable(button("suggestion.1"))
+        let last = button("suggestion.3")
+        let grip = button("suggestion.1").coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5))
+        for _ in 0..<4 where !last.isHittable {
+            grip.press(forDuration: 0.05, thenDragTo: grip.withOffset(.init(dx: 0, dy: -90)))
+        }
+        XCTAssert(last.isHittable)
+    }
+
+    /// The bar floats over the page, so the page has to end above it.
+    func testTheEndOfAPageClearsTheBar() {
+        ask(creatine)
+        waitUntilHittable(button("paper.1"))
+        app.swipeUp()
+        app.swipeUp()
+        assertClearsBar(app.staticTexts["1 retracted paper left out"])
+        app.swipeDown()
+        tap("paper.1")
+        let last = app.buttons["Why this ranks here"]
+        waitFor(last)
+        app.swipeUp()
+        app.swipeUp()
+        assertClearsBar(last)
+    }
+
+    func testASourceOfASynthesisCanBeRead() {
+        ask(creatine)
+        tap("bar.synthesize")
+        let source = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Source: '")).firstMatch
+        waitUntilHittable(source)
+        source.tap()
+        tap("bar.read")
+        waitFor(app.webViews.firstMatch)
+    }
+
+    func testSharingResultsAndASynthesis() {
+        ask(creatine)
+        waitUntilHittable(button("bar.synthesize"))
+        tap("bar.share")
+        let sheet = app.otherElements["ActivityListView"]
+        waitFor(sheet)
+        app.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.2)).tap()
+        XCTAssert(sheet.waitForNonExistence(timeout: 10))
+        tap("bar.synthesize")
+        tap("summary.share")
+        waitFor(sheet)
+    }
+
+    private func assertClearsBar(_ element: XCUIElement, line: UInt = #line) {
+        waitFor(element, line: line)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertLessThanOrEqual(element.frame.maxY, button("bar.tabs").frame.minY, line: line)
     }
 }

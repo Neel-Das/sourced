@@ -46,6 +46,15 @@ struct SummaryView: View {
             ToolbarItem(placement: .cancellationAction) {
                 CloseButton { dismiss() }
             }
+            if let response {
+                ToolbarItem(placement: .primaryAction) {
+                    ShareResultsButton(page: SharedPage(question: query, papers: papers, summary: response)) {
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                    .tint(Theme.ink)
+                    .accessibilityIdentifier("summary.share")
+                }
+            }
         }
         .task { await vm.summarize(query: query, papers: papers) }
         .onDisappear { retry?.cancel() }
