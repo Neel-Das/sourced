@@ -134,38 +134,165 @@ _REFORMULATE_SYSTEM = (
 )
 
 
-# Minimal domain glossary for the no-key fallback path.
-# Longest keys are applied first so "kidney function" wins over "kidney" —
-# otherwise the shorter rule fires inside the longer phrase and produces
-# nonsense like "renal function function".
-_FALLBACK_SYNONYMS = {
-    "muscle growth": "skeletal muscle hypertrophy",
-    "building muscle": "resistance training hypertrophy",
-    "build muscle": "resistance training hypertrophy",
-    "weight loss": "body mass reduction adiposity",
-    "fat loss": "fat mass reduction body composition",
-    "kidney function": "renal function",
-    "kidney damage": "nephrotoxicity renal injury",
-    "heart health": "cardiovascular outcomes",
-    "kidneys": "renal function",
-    "kidney": "renal",
-    "sleep quality": "sleep quality polysomnography",
-    "gut health": "gut microbiome",
-}
+# Everyday wording mapped to the literature's, for when no model is reachable.
+# Each entry is (what people type, what papers say). The first paper form goes
+# into the database query; all of them count when judging whether a paper is
+# on topic.
+_LEXICON: list[tuple[tuple[str, ...], tuple[str, ...]]] = [
+    # Training
+    (("muscle growth", "building muscle", "build muscle", "gain muscle",
+      "gaining muscle", "muscle gain", "muscle gains", "grow muscle",
+      "muscle building", "bigger muscles", "put on muscle", "hypertrophy"),
+     ("muscle hypertrophy", "hypertrophy", "muscle mass", "lean mass",
+      "fat-free mass", "muscle growth", "muscle protein synthesis")),
+    (("lift weights", "lifting weights", "weight lifting", "weightlifting",
+      "weight training", "strength training", "working out with weights",
+      "resistance training", "lifting"),
+     ("resistance training", "resistance exercise", "strength training",
+      "weight training", "weightlifting")),
+    (("every day", "everyday", "daily", "how often", "times a week",
+      "times per week", "days a week"),
+     ("frequency", "daily", "per week", "weekly")),
+    (("rep range", "how many reps", "reps", "repetitions"),
+     ("repetition", "repetitions", "training load", "loading")),
+    (("sore muscles", "muscle soreness", "soreness", "sore"),
+     ("muscle soreness", "delayed onset muscle soreness", "doms",
+      "muscle damage")),
+    (("work out", "working out", "workout", "workouts", "exercise",
+      "exercising"),
+     ("exercise", "training", "physical activity")),
+    (("cardio", "running", "jogging"),
+     ("aerobic exercise", "endurance training", "running", "aerobic training")),
+    # Nutrition
+    (("protein powder", "protein shake", "protein shakes", "whey"),
+     ("protein supplementation", "whey protein", "whey", "protein supplement")),
+    (("protein intake", "protein"),
+     ("protein intake", "dietary protein", "protein supplementation",
+      "protein ingestion", "protein")),
+    (("coffee", "caffeine"), ("caffeine", "coffee")),
+    (("alcohol", "drinking", "booze", "beer", "wine"),
+     ("alcohol consumption", "alcohol", "ethanol")),
+    (("intermittent fasting", "fasting"),
+     ("intermittent fasting", "time-restricted eating", "fasting")),
+    (("keto", "keto diet", "low carb", "low-carb"),
+     ("ketogenic diet", "ketogenic", "low-carbohydrate", "carbohydrate-restricted")),
+    # Body and health
+    (("weight loss", "lose weight", "losing weight"),
+     ("weight loss", "body weight", "body mass", "weight reduction")),
+    (("fat loss", "lose fat", "losing fat", "burn fat", "belly fat"),
+     ("fat loss", "fat mass", "body composition", "adiposity", "visceral fat")),
+    (("kidney function", "kidney damage", "kidneys", "kidney"),
+     ("kidney function", "renal function", "kidney", "renal", "nephrotoxicity")),
+    (("heart health", "heart disease", "heart attack", "heart"),
+     ("cardiovascular disease", "cardiovascular", "cardiac", "heart disease",
+      "coronary")),
+    (("high blood pressure", "blood pressure"),
+     ("blood pressure", "hypertension")),
+    (("blood sugar",), ("blood glucose", "glycemic control", "glycaemic", "glucose")),
+    (("fall asleep", "falling asleep", "sleep quality", "sleeping", "sleep",
+      "insomnia"),
+     ("sleep", "sleep quality", "insomnia", "sleep latency")),
+    (("gut health", "gut bacteria", "gut"),
+     ("gut microbiome", "gut microbiota", "intestinal")),
+    (("hair loss", "losing hair", "balding"),
+     ("hair loss", "alopecia", "androgenetic alopecia")),
+    (("memory", "brain fog", "focus"),
+     ("cognitive function", "cognition", "cognitive", "memory", "attention")),
+]
+
+# Question scaffolding and vague judgements. They say how something was asked,
+# not what about, and PubMed ANDs every term, so one stray word like "wreck"
+# is enough to empty an otherwise good search.
+_FILLER = set(
+    "a an the and or but if of for to in on at by with from as is are am be "
+    "was were been do does did can could will would should may might must i "
+    "me my we our you your it its this that these those there he she they "
+    "what which who when where why how much many more most less least any "
+    "some every all about into than then so just really actually very too "
+    "ok okay safe good bad best better worse worst optimal ideal enough "
+    "right wrong lose losing need needed get getting take taking make makes making have "
+    "has having work works help helps affect affects effect effects cause "
+    "causes hurt hurts harm harmful wreck wrecks ruin ruins mess up "
+    "increase increases improve improves reduce reduces person people "
+    "someone day days not no don't doesn't isn't can't won't".split()
+)
 
 
-def _heuristic_reformulate(question: str) -> tuple[list[str], str]:
-    q = question.lower()
-    q = re.sub(r"[?!.]", "", q)
-    q = re.sub(r"\b(what|is|the|does|do|for|of|a|an|how|much|many|best|should"
-               r"|i|my|to|are|can|will)\b", " ", q)
-    q = re.sub(r"\s+", " ", q).strip()
-    expanded = q
-    for k in sorted(_FALLBACK_SYNONYMS, key=len, reverse=True):
-        expanded = re.sub(rf"\b{re.escape(k)}\b", _FALLBACK_SYNONYMS[k], expanded)
-    queries = [q] if q == expanded else [q, expanded]
-    broadened = " ".join(expanded.split()[:3]) or expanded
-    return queries or [question], broadened
+def _heuristic_concepts(question: str) -> tuple[list[list[str]], list[str]]:
+    """Split a question into (concepts, plain words) without a model.
+
+    Concepts are alias groups in the order they were asked about. A word the
+    lexicon doesn't know becomes its own single-form concept.
+    """
+    q = re.sub(r"\s+", " ", re.sub(r"[^a-z0-9' -]", " ",
+                                    question.lower().replace("\u2019", "'"))).strip()
+    found: list[tuple[int, list[str]]] = []
+    rest = q
+    # Longest first, so "kidney function" is claimed before "kidney".
+    phrases = sorted(((p, forms) for typed, forms in _LEXICON for p in typed),
+                     key=lambda pair: len(pair[0]), reverse=True)
+    for phrase, forms in phrases:
+        m = re.search(rf"\b{re.escape(phrase)}\b", rest)
+        if not m:
+            continue
+        # Blank it out at the same length so later positions stay true.
+        rest = re.sub(rf"\b{re.escape(phrase)}\b", lambda x: " " * len(x[0]), rest)
+        if all(forms[0] != kept[0] for _, kept in found):
+            found.append((m.start(), list(forms)))
+    for m in re.finditer(r"[a-z0-9][a-z0-9'-]*", rest):
+        if len(m[0]) > 1 and m[0] not in _FILLER:
+            found.append((m.start(), [m[0]]))
+    concepts = [forms for _, forms in sorted(found, key=lambda pair: pair[0])]
+    plain = [w for w in q.split() if w not in _FILLER]
+    return concepts, plain
+
+
+def _heuristic_reformulate(question: str) -> tuple[list[str], str, list[list[str]]]:
+    """Model-free version of `reformulate_query`, same return shape."""
+    concepts, plain = _heuristic_concepts(question)
+    candidates = [" ".join(c[0] for c in concepts), " ".join(plain)]
+    queries = [q for q in dict.fromkeys(candidates) if q] or [question]
+    return queries, broaden(question), concepts
+
+
+def _with_literal_query(question: str, queries: list[str]) -> list[str]:
+    """Put the lexicon's reading of the question ahead of the model's.
+
+    The model tends to elaborate: asked about lifting every day it searches
+    recovery and overtraining, and the papers on training frequency never
+    enter the pool. Only done when the lexicon knows every word, since an
+    unknown one may be a misspelling the model has already corrected.
+    """
+    concepts, _ = _heuristic_concepts(question)
+    if len(concepts) < 2 or any(len(c) == 1 for c in concepts):
+        return queries
+    literal = " ".join(c[0] for c in concepts)
+    return list(dict.fromkeys([literal, *queries]))[:3]
+
+
+def _same_topic(a: str, b: str) -> bool:
+    """Whether two questions ask the same thing, ignoring phrasing."""
+    def key(q: str) -> set[str]:
+        return {c[0] for c in _heuristic_concepts(q)[0]}
+    return key(a) == key(b)
+
+
+def broaden(question: str, suggested: str = "") -> str:
+    """A genuinely broader question, or "" when there isn't one.
+
+    Offering the same question back gives the reader a button that appears to
+    do nothing, so a suggestion that only rewords the question is replaced by
+    the question with its narrowest part removed.
+    """
+    if suggested and not _same_topic(question, suggested):
+        return suggested
+    concepts, _ = _heuristic_concepts(question)
+    if len(concepts) < 2:
+        return ""
+    # Words the lexicon doesn't know are the likeliest to be over-specific.
+    unknown = [i for i, c in enumerate(concepts) if len(c) == 1]
+    drop = unknown[-1] if unknown else len(concepts) - 1
+    return " ".join(c[0] for i, c in enumerate(concepts) if i != drop)
 
 
 def _parse_concepts(raw: object) -> list[list[str]]:
@@ -204,8 +331,7 @@ async def reformulate_query(question: str) -> tuple[list[str], str, list[list[st
     was on topic. Handing both out of the same call keeps them in step.
     """
     if settings.mock_mode:
-        queries, broadened = _heuristic_reformulate(question)
-        return queries, broadened, []
+        return _heuristic_reformulate(question)
 
     try:
         data = await complete_json(
@@ -218,14 +344,15 @@ async def reformulate_query(question: str) -> tuple[list[str], str, list[list[st
         broadened = str(data.get("broadened_query", "")).strip()
         if not queries:
             raise LLMUnavailable("no usable queries returned")
+        queries = _with_literal_query(question, queries)
         return (queries,
-                broadened or _heuristic_reformulate(question)[1],
-                _parse_concepts(data.get("concepts")))
+                broaden(question, broadened),
+                _parse_concepts(data.get("concepts"))
+                or _heuristic_concepts(question)[0])
     except (LLMUnavailable, KeyError, TypeError, AttributeError) as e:
         # Search still works without a model; a worse query beats no results.
         log.warning("reformulation fell back to heuristic: %s", e)
-        queries, broadened = _heuristic_reformulate(question)
-        return queries, broadened, []
+        return _heuristic_reformulate(question)
 
 
 # ---------------------------------------------------------------------------

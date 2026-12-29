@@ -18,7 +18,7 @@ import httpx
 
 from .cache import TTLCache, normalize_query
 from .config import settings
-from .llm import reformulate_query
+from .llm import broaden, reformulate_query
 from .ranking import RankablePaper, rank, retrieval_match_score
 from .schemas import Paper, SearchResponse, Suggestion
 from .sources import openalex, pubmed, semantic_scholar, unpaywall
@@ -382,7 +382,7 @@ def _no_results_response(question: str, queries: list[str], broadened: str,
                        url=("https://pubmed.ncbi.nlm.nih.gov/?term="
                             f"{topic}&filter=pubt.systematicreview")),
         ],
-        broadened_query=broadened,
+        broadened_query=broadened or None,
     )
 
 
@@ -481,7 +481,7 @@ def _mock_search(question: str) -> SearchResponse:
     dedupe/enrich-less rank path over the fixture papers so mock mode
     exercises the same ranking code as production."""
     fixture = _load_fixture_for(question)
-    queries, broadened = [normalize_query(question)], normalize_query(question)
+    queries, broadened = [normalize_query(question)], broaden(question)
     if fixture is None:
         return _no_results_response(question, queries, broadened, 0)
 
