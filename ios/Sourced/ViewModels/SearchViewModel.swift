@@ -56,7 +56,9 @@ final class SearchViewModel {
 
     /// Asks the server, starting the page over.
     func rerun(_ question: String, context: ModelContext?) async {
-        if begin(question) { await fetch(context: context) }
+        guard begin(question) else { return }
+        remember(in: context)
+        await fetch(context: context)
     }
 
     /// Puts up a question's page at once. `fetch` then answers it.
@@ -97,8 +99,7 @@ final class SearchViewModel {
     /// Drops any answer still on its way.
     func abandon() { latestRun += 1 }
 
-    /// `isNew` is false for a tab reopened rather than a question asked.
-    func fetch(context: ModelContext?, isNew: Bool = true) async {
+    func fetch(context: ModelContext?) async {
         latestRun += 1
         let run = latestRun
         let question = query
@@ -113,7 +114,7 @@ final class SearchViewModel {
                 library.save(response, for: question)
             }
             record(context, query: question, count: response.papers.count,
-                   hadResults: !response.isNoResults, isNew: isNew)
+                   hadResults: !response.isNoResults)
         } catch {
             let failure = error as? APIError
             let retryable = failure?.isRetryable ?? true
@@ -123,8 +124,7 @@ final class SearchViewModel {
             settle(offline: true)
             if let saved {
                 state = .results(saved)
-                record(context, query: question, count: saved.papers.count,
-                       hadResults: true, isNew: isNew)
+                record(context, query: question, count: saved.papers.count, hadResults: true)
             } else if let current {
                 state = .results(current)
             } else if case .transport = failure {
@@ -155,21 +155,30 @@ final class SearchViewModel {
         !isOffline || library.summary(for: response.query, papers: response.papers) != nil
     }
 
-    /// Only asking puts a question in history. Reopening a tab doesn't bring
-    /// back one that was deleted.
-    private func record(_ context: ModelContext?, query: String, count: Int,
-                        hadResults: Bool, isNew: Bool) {
+    private func inHistory(_ question: String, _ context: ModelContext) -> SearchHistoryItem? {
+        try? context.fetch(FetchDescriptor<SearchHistoryItem>(
+            predicate: #Predicate { $0.query == question })).first
+    }
+
+    /// Puts the question in history as it is asked, so leaving before the
+    /// answer doesn't lose it.
+    func remember(in context: ModelContext?) {
         guard let context else { return }
-        let descriptor = FetchDescriptor<SearchHistoryItem>(
-            predicate: #Predicate { $0.query == query }
-        )
-        if let existing = try? context.fetch(descriptor).first {
+        if let existing = inHistory(query, context) {
             existing.lastRun = .now
-            existing.resultCount = count
-            existing.hadResults = hadResults
-        } else if isNew {
-            context.insert(SearchHistoryItem(query: query, resultCount: count, hadResults: hadResults))
+        } else {
+            context.insert(SearchHistoryItem(query: query))
         }
+        try? context.save()
+    }
+
+    /// Notes what came of it. Only asking adds a question, so an answer doesn't
+    /// bring back one that was deleted.
+    private func record(_ context: ModelContext?, query: String, count: Int, hadResults: Bool) {
+        guard let context, let item = inHistory(query, context) else { return }
+        item.lastRun = .now
+        item.resultCount = count
+        item.hadResults = hadResults
         try? context.save()
     }
 }

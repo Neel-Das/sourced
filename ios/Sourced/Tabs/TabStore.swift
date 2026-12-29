@@ -205,7 +205,9 @@ final class TabStore {
 
     private func fetch(for tab: BrowserTab, isNew: Bool) {
         guard let model = tab.model, model.begin(tab.question) else { return }
-        Task { [context] in await model.fetch(context: context, isNew: isNew) }
+        // Reopening a tab doesn't bring back a question deleted from history.
+        if isNew { model.remember(in: context) }
+        Task { [context] in await model.fetch(context: context) }
     }
 
     // MARK: On disk

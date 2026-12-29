@@ -100,6 +100,8 @@ struct HistorySheet: View {
     private func detail(_ item: SearchHistoryItem) -> String {
         let day = item.lastRun.formatted(date: .abbreviated, time: .omitted)
         guard item.hadResults else { return "\(day) · No results" }
+        // Left before the answer came.
+        guard item.resultCount > 0 else { return day }
         return "\(day) · \(item.resultCount) result\(item.resultCount == 1 ? "" : "s")"
     }
 

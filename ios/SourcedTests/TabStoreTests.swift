@@ -217,11 +217,37 @@ final class TabStoreTests: XCTestCase {
         let model = SearchViewModel(api: APIClient(baseURL: URL(string: "http://127.0.0.1:9")!),
                                     library: library)
         XCTAssertTrue(model.begin(caffeine))
-        await model.fetch(context: container.mainContext, isNew: false)
+        await model.fetch(context: container.mainContext)
         XCTAssertNotNil(model.results)
         let items = FetchDescriptor<SearchHistoryItem>()
         XCTAssertEqual(try container.mainContext.fetch(items).count, 0)
+        await model.refresh(context: container.mainContext)
+        XCTAssertEqual(try container.mainContext.fetch(items).count, 0, "nor does refreshing it")
         await model.rerun(caffeine, context: container.mainContext)
         XCTAssertEqual(try container.mainContext.fetch(items).count, 1)
+    }
+
+    func testAQuestionLeftBeforeItsAnswerIsInHistory() async throws {
+        let container = try ModelContainer(for: SearchHistoryItem.self,
+                                           configurations: .init(isStoredInMemoryOnly: true))
+        let store = store()
+        store.context = container.mainContext
+        store.ask(protein)
+        store.ask(caffeine)
+        store.closeAll()
+        let items = FetchDescriptor<SearchHistoryItem>()
+        XCTAssertEqual(Set(try container.mainContext.fetch(items).map(\.query)), [protein, caffeine])
+    }
+
+    func testAskingAgainFromElsewhereTriesAgain() async {
+        let store = store()
+        store.ask(protein)
+        let tab = store.active
+        while tab?.model?.state == .loading { try? await Task.sleep(for: .milliseconds(5)) }
+        guard case .failed = tab?.model?.state else { return XCTFail("nothing here to answer it") }
+        store.goHome()
+        store.ask(protein)
+        XCTAssertEqual(store.active?.id, tab?.id)
+        XCTAssertEqual(tab?.model?.state, .loading)
     }
 }
