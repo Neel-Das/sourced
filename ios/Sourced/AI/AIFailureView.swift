@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What to do when the reader's own AI couldn't answer. Never switches to
-/// Sourced's on its own: which AI reads their question is the reader's choice.
+/// What to do when the reader's own AI couldn't answer. Never has Sourced's
+/// answer in its place: which AI reads their question is the reader's choice.
 struct AIFailureActions: View {
     let failure: AIFailure
     let onRetry: () -> Void

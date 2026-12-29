@@ -30,8 +30,8 @@ struct AIFailure: LocalizedError, Equatable {
         case (.limitReached, .chatGPT):
             return "You've reached the usage limit on your ChatGPT plan or for this app."
         case (.limitReached, _): return "Your Claude API account has reached its spending limit."
-        case (.disconnected, .chatGPT): return "ChatGPT has signed you out. Connect it again in Settings."
-        case (.disconnected, _): return "Claude no longer accepts your API key. Add a new one in Settings."
+        case (.disconnected, .chatGPT): return "ChatGPT has signed you out. Until you connect it again in Settings, Sourced uses its own AI."
+        case (.disconnected, _): return "Claude no longer accepts your API key. Until you add a new one in Settings, Sourced uses its own AI."
         case (.notAccepted, _): return "\(name) didn't accept your sign-in. Try connecting it again in Settings."
         case (.notAllowed, .chatGPT): return "Your ChatGPT account can't be used in this app right now."
         case (.notAllowed, _): return "Your Claude API key isn't allowed to do this."
