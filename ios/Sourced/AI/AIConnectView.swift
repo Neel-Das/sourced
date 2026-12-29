@@ -41,7 +41,7 @@ struct AIConnectView: View {
             if account.provider == .chatGPT {
                 Button("Manage usage") { openURL(ChatGPT.usagePage) }
                     .metaText(15, weight: .medium)
-                    .foregroundStyle(Theme.link)
+                    .foregroundStyle(.tint)
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
                     .buttonStyle(RowPressStyle())
@@ -209,7 +209,7 @@ private struct AIRow<Accessory: View>: View {
                         if let action {
                             Text(action)
                                 .metaText(15, weight: .medium)
-                                .foregroundStyle(Theme.link)
+                                .foregroundStyle(.tint)
                                 .padding(.top, 5)
                         }
                     }
@@ -326,7 +326,7 @@ private struct ClaudeKeySheet: View {
                         Link(destination: ClaudeWriter.keysPage) {
                             Text("Create a key at platform.claude.com")
                                 .metaText(15, weight: .medium)
-                                .foregroundStyle(Theme.link)
+                                .foregroundStyle(.tint)
                                 .multilineTextAlignment(.leading)
                                 .frame(minHeight: 44)
                         }

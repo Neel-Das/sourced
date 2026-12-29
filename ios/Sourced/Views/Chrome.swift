@@ -10,13 +10,13 @@ struct SkyBackdrop: View {
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
             ZStack {
-                LinearGradient(colors: [Color(red: 0.13, green: 0.01, blue: 0.44),
-                                        Color(red: 0.21, green: 0.04, blue: 0.44),
-                                        Color(red: 0.24, green: 0.15, blue: 0.42)],
+                LinearGradient(colors: [Color(red: 0.44, green: 0.03, blue: 0.24),
+                                        Color(red: 0.56, green: 0.08, blue: 0.24),
+                                        Color(red: 0.58, green: 0.10, blue: 0.29)],
                                startPoint: .topLeading, endPoint: .bottom)
-                Glow(color: Color(red: 0.38, green: 0.27, blue: 0.52), size: w * 1.7)
+                Glow(color: Color(red: 0.64, green: 0.15, blue: 0.34), size: w * 1.7)
                     .position(x: w * 1.05, y: h * 0.16)
-                Glow(color: Color(red: 0.52, green: 0.13, blue: 0.34), size: w * 1.5)
+                Glow(color: Color(red: 0.73, green: 0.24, blue: 0.05), size: w * 1.5)
                     .position(x: w * 0.05, y: h * 0.62)
             }
         }
@@ -32,10 +32,10 @@ struct PanelBackdrop: View {
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
             ZStack {
-                LinearGradient(colors: [Color(red: 0.33, green: 0.21, blue: 0.48),
-                                        Color(red: 0.25, green: 0.20, blue: 0.46)],
+                LinearGradient(colors: [Color(red: 0.54, green: 0.15, blue: 0.26),
+                                        Color(red: 0.46, green: 0.12, blue: 0.20)],
                                startPoint: .top, endPoint: .bottom)
-                Glow(color: Color(red: 0.55, green: 0.17, blue: 0.36), size: w * 1.5)
+                Glow(color: Color(red: 0.67, green: 0.24, blue: 0.10), size: w * 1.5)
                     .position(x: 0, y: h * 0.42)
             }
         }

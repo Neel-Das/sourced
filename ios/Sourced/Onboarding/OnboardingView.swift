@@ -45,6 +45,7 @@ struct OnboardingView: View {
         // Leaving opens the keyboard underneath; the scene shouldn't jump for it.
         .ignoresSafeArea(flow.step == .ready ? .keyboard : [])
         .environmentObject(flow)
+        .tint(Theme.linkOnSky)
         .sensoryFeedback(.impact(weight: .light), trigger: hasResults) { _, now in
             now && flow.step == .papers
         }
@@ -60,6 +61,7 @@ struct OnboardingView: View {
                         }
                     }
             }
+            .tint(Theme.link)
             .presentationCornerRadius(30)
         }
         .onAppear { isAwake = true }
@@ -83,8 +85,8 @@ struct OnboardingView: View {
                 // A light that starts behind the mark and sinks as the steps
                 // go by, gone by the end so home's sky is already here.
                 Circle()
-                    .fill(RadialGradient(colors: [Color(red: 0.66, green: 0.36, blue: 0.78),
-                                                  Color(red: 0.66, green: 0.36, blue: 0.78).opacity(0)],
+                    .fill(RadialGradient(colors: [Color(red: 0.80, green: 0.26, blue: 0.30),
+                                                  Color(red: 0.80, green: 0.26, blue: 0.30).opacity(0)],
                                          center: .center, startRadius: 0, endRadius: size / 2))
                     .frame(width: size, height: size)
                     .scaleEffect(isAwake || reduceMotion ? 1 : 0.5)

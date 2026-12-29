@@ -255,6 +255,8 @@ struct SignificanceTag: View {
         .background {
             Capsule()
                 .fill(isNull ? tint : tint.opacity(0.12))
+                // Unseen on a page; keeps the colour true over the sky.
+                .background(Theme.paper, in: Capsule())
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(significance.accessibilityDescription)

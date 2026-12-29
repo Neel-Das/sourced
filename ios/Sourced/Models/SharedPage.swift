@@ -187,8 +187,8 @@ struct SharedPage: Transferable, Sendable {
     html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
     body{background:var(--paper);color:var(--ink);font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",\
     Roboto,"Helvetica Neue",Arial,sans-serif;overflow-wrap:anywhere}
-    header{color:#fff;background:#3a1f80;background:radial-gradient(90% 130% at 8% 100%,#8d2c6b,transparent 65%),\
-    radial-gradient(80% 120% at 100% 0,#5a4a94,transparent 60%),linear-gradient(150deg,#250a78,#43297f)}
+    header{color:#fff;background:#8c1a3d;background:radial-gradient(90% 130% at 8% 100%,#c94a18,transparent 65%),\
+    radial-gradient(80% 120% at 100% 0,#b03561,transparent 60%),linear-gradient(150deg,#70083d,#941a4a)}
     header div,main,footer{max-width:720px;margin:0 auto;padding:0 22px}
     header div{padding-top:26px;padding-bottom:34px}
     .brand{display:flex;align-items:center;gap:9px;font-weight:600;margin-bottom:56px}

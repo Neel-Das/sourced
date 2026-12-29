@@ -172,7 +172,7 @@ struct PaperRow: View {
 
             Text(title)
                 .metaText(20)
-                .foregroundStyle(Theme.link)
+                .foregroundStyle(.tint)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
 

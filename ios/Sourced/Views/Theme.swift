@@ -3,7 +3,7 @@ import SwiftUI
 /// Visual language for Sourced: a reading surface, not a dashboard.
 ///
 /// Works like a browser: pages fill the screen and a few glass controls float
-/// over them. Search sits on a violet sky, pages on dark gray; the app is
+/// over them. Search sits on a sunset sky, pages on dark gray; the app is
 /// always dark, so there is one set of colours. One typeface throughout, the
 /// system sans, with size and weight doing the work.
 enum Theme {
@@ -12,7 +12,8 @@ enum Theme {
     /// Body and heading text.
     static let ink = Color.primary
     /// Supporting metadata — journal, year, author lines.
-    static let muted = Color.secondary
+    /// Lighter than the system's, to stay readable over the sky's glow.
+    static let muted = Color.white.opacity(0.7)
     /// Legal-line text: disclaimers, footnotes.
     static let faint = Color(uiColor: .tertiaryLabel)
     /// Hairline rules. Replaces card fills and material backgrounds.
@@ -24,6 +25,8 @@ enum Theme {
 
     /// The accent, for things that open: result titles and links.
     static let link = Color(red: 0.60, green: 0.74, blue: 1.0)
+    /// The same over the sky, where blue turns muddy.
+    static let linkOnSky = Color(red: 1.0, green: 0.87, blue: 0.74)
 
     /// Per-criterion score colour for the ranking breakdown: green strong,
     /// amber middling, red weak.
