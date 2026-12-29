@@ -229,6 +229,18 @@ def _concepts_for(question: str, llm_concepts: list[list[str]]) -> list[list[str
     return cleaned or [[t] for t in _content_terms(question)]
 
 
+def _searched_for_something_else(concepts: list[list[str]], queries: list[str]) -> bool:
+    """Whether the queries leave out everything the question was about.
+
+    Given nonsense, the model can keep the nonsense words as concepts but
+    search for a stand-in like "health". What comes back then has nothing to do
+    with the question, however good the papers are.
+    """
+    searched = fold(" ".join(queries))
+    return bool(concepts) and not any(
+        _term_matches(a, searched) for aliases in concepts for a in aliases)
+
+
 class UpstreamUnavailable(Exception):
     pass
 
@@ -422,10 +434,13 @@ async def run_search(question: str) -> SearchResponse:
         await _enrich(client, papers)
 
     pool = len(papers)
-    concepts = _usable_concepts(_concepts_for(question, llm_concepts), papers)
+    asked = _concepts_for(question, llm_concepts)
+    concepts = _usable_concepts(asked, papers)
     rankables = [_to_rankable(p, i, pool, concepts) for i, p in enumerate(papers)]
     top, retracted = rank(rankables, top_n=settings.results_top_n)
     top = _apply_quality_floor(top, {p.id: _topical_overlap(p, concepts) for p in papers})
+    if not concepts and _searched_for_something_else(asked, queries):
+        top = []
 
     if len(top) < settings.min_results_threshold:
         response = _no_results_response(question, queries, broadened, len(retracted))
@@ -504,9 +519,10 @@ def resolve_papers(paper_ids: list[str], supplied: list[Paper] | None = None
 summary_cache = TTLCache(ttl_seconds=settings.cache_ttl_seconds)
 
 
-def summary_cache_key(query: str, paper_ids: list[str]) -> str:
-    # Sorted, so the key doesn't depend on the order ids arrive in.
-    return normalize_query(query) + "|" + "|".join(sorted(paper_ids))
+def summary_cache_key(query: str, paper_ids: list[str]) -> tuple[str, ...]:
+    # Sorted, so the key doesn't depend on the order ids arrive in. Kept apart
+    # rather than joined, or a question could be worded to match another's key.
+    return (normalize_query(query), *sorted(paper_ids))
 
 
 # ---------------------------------------------------------------------------

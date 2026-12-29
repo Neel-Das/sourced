@@ -116,7 +116,7 @@ that list, and a paper that can't be found is a 409 rather than a shifted citati
 
 ```bash
 cd backend
-SOURCED_MOCK=1 ./.venv/bin/python -m pytest -q   # 202 tests, no network required
+SOURCED_MOCK=1 ./.venv/bin/python -m pytest -q   # 208 tests, no network required
 ```
 
 ---
@@ -227,17 +227,33 @@ build with `SOURCED_API_URL=http://<your Mac's LAN IP>:8077`.
 
 ### Main screens
 
-1. **Search**: one field on the sky, with suggested questions.
-2. **Results**: title, authors, journal and year, study design, and a one-line
+1. **Introduction**: what the app does, a sample answer with its sources, topics,
+   an optional AI connection, then a first search. Settings can show it again.
+2. **Home**: one field on the sky, with suggested questions.
+3. **Results**: title, authors, journal and year, study design, and a one-line
    summary for each paper.
-3. **Paper**: the finding and method in plain words, the abstract, citation count,
+4. **Paper**: the finding and method in plain words, the abstract, citation count,
    a link to a free copy when there is one, and a **Why this ranks here** breakdown.
-4. **Synthesis**: written when you tap **Synthesize**, never automatically. Each
+5. **Synthesis**: written when you tap **Synthesize**, never automatically. Each
    claim names its studies, links to them and shows whether the result was
    statistically significant. Conflicts are stated.
-5. **No results**: labeled WHO, NIH, CDC and systematic-review signposts, and a
+6. **No results**: labeled WHO, NIH, CDC and systematic-review signposts, and a
    broader question. Never a silent low-quality fallback.
-6. **History**: past questions, saved on the phone.
+7. **Tabs**: every question has its own page. The tabs button shows them as cards
+   to open, swipe away or close, and swiping along the bar moves between them.
+   They are still there after a relaunch.
+8. **History**: past questions, saved on the phone.
+9. **Settings**: connected AI, topics, what is saved on the phone, and privacy.
+
+### Tests
+
+`SourcedTests` needs no server. `SourcedUITests` drives the app against mock mode:
+
+```bash
+SOURCED_MOCK=1 ./backend/.venv/bin/python -m uvicorn app.main:app --app-dir backend --port 8077
+cd ios && xcodebuild test -project Sourced.xcodeproj -scheme Sourced \
+  -destination 'platform=iOS Simulator,name=iPhone 17'
+```
 
 ---
 

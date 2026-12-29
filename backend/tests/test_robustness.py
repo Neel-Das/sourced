@@ -11,6 +11,7 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app import llm, main, pipeline, providers  # noqa: E402
+from app.cache import TTLCache  # noqa: E402
 from app.config import settings  # noqa: E402
 from app.providers import LLMRateLimited, LLMUnavailable  # noqa: E402
 from app.schemas import Paper  # noqa: E402
@@ -234,3 +235,18 @@ def test_failed_extras_do_not_cost_the_results(sources):
     sources["s2"] = ValueError("not JSON")
     r = search()
     assert r.json()["status"] == "ok" and len(r.json()["papers"]) == 3
+
+
+# --- caches ----------------------------------------------------------------
+
+def test_a_question_cannot_be_worded_into_anothers_synthesis():
+    key = pipeline.summary_cache_key
+    assert key("q", ["pmid:1", "pmid:2"]) == key("Q ", ["pmid:2", "pmid:1"])
+    assert key("q", ["pmid:1", "pmid:2"]) != key("q|pmid:1", ["pmid:2"])
+
+
+def test_old_answers_are_dropped_without_being_asked_for():
+    cache = TTLCache(ttl_seconds=-1)
+    cache.set("a", 1)
+    cache.set("b", 2)
+    assert list(cache._store) == ["b"]

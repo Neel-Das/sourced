@@ -13,6 +13,9 @@ import os
 os.environ["SOURCED_MOCK"] = "1"
 
 from app.llm import _parse_concepts  # noqa: E402
+import pytest  # noqa: E402
+
+from app import pipeline  # noqa: E402
 from app.pipeline import (  # noqa: E402
     _concepts_for,
     _topical_overlap,
@@ -113,3 +116,31 @@ def test_parse_concepts_tolerates_junk():
     assert _parse_concepts(None) == []
     assert _parse_concepts(["not an object"]) == []
     assert _parse_concepts([{"term": "a", "aliases": []}]) == []   # too short to match on
+
+
+# --- questions about nothing ----------------------------------------------
+
+@pytest.mark.parametrize("queries, status", [
+    # The model gave up on the words and searched for something of its own.
+    (["health"], "no_results"),
+    # A spelling only the database understood: its papers still count.
+    (["zxmcn"], "ok"),
+])
+async def test_papers_from_a_stand_in_search_are_not_an_answer(monkeypatch, queries, status):
+    async def reformulate(_):
+        return queries, "", [["zxmcn"]]
+
+    async def retrieve(*_):
+        return [Paper(id=str(i), title=f"One Health outlook {i}", abstract="Global health.",
+                      year=2021, study_type="meta_analysis", citation_count=900) for i in range(8)], True
+
+    async def nothing(*_):
+        return None
+
+    pipeline.search_cache._store.clear()
+    monkeypatch.setattr(pipeline.settings, "mock_mode", False)
+    monkeypatch.setattr(pipeline, "reformulate_query", reformulate)
+    monkeypatch.setattr(pipeline, "_retrieve", retrieve)
+    monkeypatch.setattr(pipeline, "_enrich", nothing)
+    assert (await pipeline.run_search("zxmcn")).status == status
+    pipeline.search_cache._store.clear()

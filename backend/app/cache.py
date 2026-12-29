@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 import time
-from typing import Any, Optional
+from typing import Any, Hashable, Optional
 
 
 def normalize_query(q: str) -> str:
@@ -19,9 +19,9 @@ class TTLCache:
     def __init__(self, ttl_seconds: int = 3600, max_entries: int = 512):
         self._ttl = ttl_seconds
         self._max = max_entries
-        self._store: dict[str, tuple[float, Any]] = {}
+        self._store: dict[Hashable, tuple[float, Any]] = {}
 
-    def get(self, key: str) -> Optional[Any]:
+    def get(self, key: Hashable) -> Optional[Any]:
         entry = self._store.get(key)
         if entry is None:
             return None
@@ -31,9 +31,13 @@ class TTLCache:
             return None
         return value
 
-    def set(self, key: str, value: Any) -> None:
+    def set(self, key: Hashable, value: Any) -> None:
+        # Nothing asked for again would otherwise outstay its hour.
+        now = time.monotonic()
+        for old in [k for k, (expires_at, _) in self._store.items() if now > expires_at]:
+            del self._store[old]
         if len(self._store) >= self._max:
             # Evict the entry closest to expiry.
             oldest = min(self._store, key=lambda k: self._store[k][0])
             del self._store[oldest]
-        self._store[key] = (time.monotonic() + self._ttl, value)
+        self._store[key] = (now + self._ttl, value)
