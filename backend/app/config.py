@@ -78,6 +78,12 @@ class Settings:
     llm_model: str = _provider_model()
     llm_base_url: str = _provider_base_url()
     llm_api_key: str | None = os.getenv("SOURCED_LLM_API_KEY")
+    # Answers when the main model is throttled. Hosts meter each model
+    # separately, so a second one is spare capacity rather than a longer wait:
+    # Groq's free tier allows 8k tokens a minute, about two syntheses.
+    llm_fallback_model: str = os.getenv(
+        "SOURCED_LLM_FALLBACK_MODEL",
+        "openai/gpt-oss-20b" if "groq.com" in _provider_base_url() else "")
 
     # Sized to the real prompt (~1.5–4k tokens once abstracts are trimmed).
     # Oversizing is not free: the KV cache is allocated up front, and going

@@ -173,7 +173,28 @@ async def _ollama(system: str, user: str, schema: dict, max_tokens: int) -> dict
 
 async def _openai_compatible(system: str, user: str, schema: dict,
                              max_tokens: int) -> dict:
-    # The schema goes in the prompt, not just the response_format. Native
+    """Ask the main model, moving to the fallback one if it is throttled."""
+    try:
+        return await _openai_request(settings.llm_model, system, user, schema,
+                                     max_tokens)
+    except LLMRateLimited as limited:
+        fallback = settings.llm_fallback_model
+        if not fallback or fallback == settings.llm_model:
+            raise
+        log.info("%s is throttled; using %s", settings.llm_model, fallback)
+        try:
+            return await _openai_request(fallback, system, user, schema,
+                                         max_tokens)
+        except LLMUnavailable as e:
+            # The caller can act on "busy, retry in N seconds". It can't act
+            # on the spare model being missing.
+            log.warning("fallback model failed: %s", e)
+            raise limited from e
+
+
+async def _openai_request(model: str, system: str, user: str, schema: dict,
+                          max_tokens: int) -> dict:
+    # Without native schema support the schema goes in the prompt. Native
     # json_schema support is uneven across the free tiers (Groq's
     # llama-3.3-70b rejects it), and generic json_object mode only guarantees
     # *valid* JSON, not the right keys — a model left to itself returns
@@ -186,13 +207,13 @@ async def _openai_compatible(system: str, user: str, schema: dict,
         "no markdown fences. It must match this JSON schema exactly, using "
         "these exact keys:\n" + json.dumps(schema)
     )
-    messages = [
-        {"role": "system", "content": system + schema_instruction},
-        {"role": "user", "content": user},
-    ]
+    def messages(system_text: str) -> list[dict]:
+        return [{"role": "system", "content": system_text},
+                {"role": "user", "content": user}]
+
     base = {
-        "model": settings.llm_model,
-        "messages": messages,
+        "model": model,
+        "messages": messages(system + schema_instruction),
         "temperature": 0.2,
         "max_tokens": max_tokens,
     }
@@ -201,11 +222,12 @@ async def _openai_compatible(system: str, user: str, schema: dict,
         headers["Authorization"] = f"Bearer {settings.llm_api_key}"
 
     # Degrade in steps: native strict schema → generic JSON mode → plain text.
-    # The schema is already in the prompt, so even the plain variant produces
-    # correctly-keyed JSON; `_parse` plus the caller's validation cover the
-    # rest.
+    # The strict variant enforces the schema itself, so it isn't repeated in
+    # the prompt and paid for twice. The others carry it there, so even plain
+    # text produces correctly-keyed JSON; `_parse` plus the caller's
+    # validation cover the rest.
     variants = [
-        {**base, "response_format": {
+        {**base, "messages": messages(system), "response_format": {
             "type": "json_schema",
             "json_schema": {"name": "sourced_response", "schema": schema,
                             "strict": True},
@@ -232,7 +254,7 @@ async def _openai_compatible(system: str, user: str, schema: dict,
                     # decommissioned model once broke synthesis silently.
                     raise LLMUnavailable(
                         f"{settings.llm_base_url} has no model "
-                        f"'{settings.llm_model}'. Set SOURCED_LLM_MODEL to one "
+                        f"'{model}'. Set SOURCED_LLM_MODEL to one "
                         "this host serves — a model name is per-provider, so "
                         "changing SOURCED_LLM_BASE_URL means changing it too."
                     )
