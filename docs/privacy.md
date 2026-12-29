@@ -47,7 +47,8 @@ Please don't put names or personal details in a question.
 ## What the server keeps
 
 - Questions, results, syntheses and breakdowns are held in memory and reused
-  for up to an hour. They are not written to a database.
+  for up to an hour. They are cleared as new ones arrive, or when the server
+  restarts. They are not written to a database.
 - The request log records each search, including the question, with the internet
   address it came from. Other log lines can contain words from a question or a
   line of a synthesis. How long logs last depends on where the server is
