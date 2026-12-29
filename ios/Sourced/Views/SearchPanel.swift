@@ -116,10 +116,11 @@ struct SearchPanel: View {
     @ViewBuilder
     private var suggestions: some View {
         if typeSize.isAccessibilitySize {
-            // Three large rows may not fit above the keyboard.
+            // Three large rows would cover History and Settings on a small phone.
+            // The part of a second one says there is more to scroll to.
             ScrollView { list }
                 .scrollBounceBehavior(.basedOnSize)
-                .frame(maxHeight: rowHeight * 3)
+                .frame(maxHeight: rowHeight * 1.6)
         } else {
             // Always three rows tall, so the field stays put while typing.
             list.frame(height: rowHeight * 3, alignment: .top)

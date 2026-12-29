@@ -9,6 +9,7 @@ struct BrowseScreen: View {
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var draft = ""
     /// Search over a page. On the home screen it is always there.
@@ -87,7 +88,8 @@ struct BrowseScreen: View {
                 if !isHome { scrim }
                 SearchPanel(query: $draft, isActive: sheet == nil) { search($0) }
                     .offset(y: pull)
-                    .highPriorityGesture(pullDown)
+                    // Large suggestions scroll, and a drag can't do both.
+                    .highPriorityGesture(pullDown, including: typeSize.isAccessibilitySize ? .subviews : .all)
                     .transition(reduceMotion ? .opacity
                                              : .move(edge: .bottom).combined(with: .opacity))
                     .zIndex(1)
