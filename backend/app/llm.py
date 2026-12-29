@@ -449,20 +449,21 @@ _SUMMARY_SYSTEM = (
 
 
 def _trim_abstract(text: str | None) -> str:
-    """Bound an abstract's length, cutting from the middle.
+    """Bound an abstract's length, cutting from the background.
 
-    Prompt evaluation dominates latency on a local model, and abstracts are
-    most of the prompt. Truncating the tail would be the obvious move and the
-    wrong one: structured abstracts put the finding in the last sentence, so
-    the conclusion the summary needs to cite is exactly what would be lost.
-    Keeping the head and the tail preserves both the setup and the result.
+    The limit has to clear an ordinary structured abstract (1,500 to 2,200
+    characters). Cut one short and the figures go missing from between the
+    methods and the conclusion, and the model writes around the hole: with a
+    limit of 1,000 it invented effect sizes and reported P = 0.06 as
+    significant. For the rare longer one, the opening says what was studied
+    and the back half holds results and conclusion, so the cut falls between.
     """
     if not text:
         return "(no abstract available)"
     limit = settings.max_abstract_chars
     if len(text) <= limit:
         return text
-    head = int(limit * 0.55)
+    head = int(limit * 0.25)
     tail = limit - head
     return f"{text[:head].rstrip()} […] {text[-tail:].lstrip()}"
 

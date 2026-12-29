@@ -97,11 +97,10 @@ class Settings:
     # ~28s to ~7s in testing.
     llm_keep_alive: str = os.getenv("SOURCED_LLM_KEEP_ALIVE", "30m")
 
-    # Abstracts are the bulk of the prompt and prompt evaluation is the bulk of
-    # the wait. Long ones are trimmed from the middle rather than the tail —
-    # the conclusion is usually the last sentence, and dropping it would strip
-    # the finding the summary is meant to cite.
-    max_abstract_chars: int = int(os.getenv("SOURCED_MAX_ABSTRACT", "1000"))
+    # Abstracts are the bulk of the prompt, but this must clear an ordinary
+    # one: cutting into the results makes the model misreport them. See
+    # llm._trim_abstract.
+    max_abstract_chars: int = int(os.getenv("SOURCED_MAX_ABSTRACT", "2600"))
 
     # Safety cap on papers fed to the summarizer. Deliberately equal to
     # results_top_n: trimming below it is a tempting way to cut prompt cost and
