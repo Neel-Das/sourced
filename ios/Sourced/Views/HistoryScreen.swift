@@ -77,11 +77,15 @@ private struct RerunContainer: View {
         ZStack {
             switch vm.state {
             case .idle, .loading:
-                SearchingView(query: query, message: "Running this search again")
+                SearchingView(query: vm.query,
+                              message: vm.query == query ? "Running this search again"
+                                                         : "Searching peer-reviewed research")
             case .results(let response):
                 ResultsList(response: response)
             case .noResults(let response):
-                NoResultsView(response: response) { _ in }
+                NoResultsView(response: response) { broadened in
+                    Task { await vm.rerun(broadened, context: context) }
+                }
             case .failed(let message, let retryable):
                 RetryStateView(message: message, retryable: retryable) {
                     Task { await vm.rerun(query, context: context) }
@@ -91,7 +95,7 @@ private struct RerunContainer: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .animation(Motion.state, value: vm.state)
         .background(Theme.paper)
-        .navigationTitle(query)
+        .navigationTitle(vm.query.isEmpty ? query : vm.query)
         .navigationBarTitleDisplayMode(.inline)
         .task { await vm.rerun(query, context: context) }
     }

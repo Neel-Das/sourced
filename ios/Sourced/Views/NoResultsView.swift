@@ -27,6 +27,7 @@ struct NoResultsView: View {
                         onBroaden(broadened)
                     } label: {
                         Text("Broaden to “\(broadened)”")
+                            .multilineTextAlignment(.center)
                     }
                     .buttonStyle(QuietButtonStyle())
                     .padding(.bottom, 26)
