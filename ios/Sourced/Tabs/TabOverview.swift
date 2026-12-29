@@ -55,7 +55,8 @@ struct TabOverview: View {
     /// Told each time a card is given its place.
     let onPlaced: (BrowserTab) -> Void
     let onOpen: (BrowserTab) -> Void
-    let onClose: (BrowserTab, Animation) -> Void
+    /// With how it was thrown, or nil from its close button.
+    let onClose: (BrowserTab, Animation?) -> Void
     let onCloseAll: () -> Void
     let onSettings: () -> Void
 
@@ -128,7 +129,7 @@ struct TabOverview: View {
                            frames.cards[tab.id] = frame
                            onPlaced(tab)
                        },
-                       onOpen: { onOpen(tab) }, onClose: { onClose(tab, Motion.release) })
+                       onOpen: { onOpen(tab) }, onClose: { onClose(tab, nil) })
             .offset(x: x)
             .opacity(1 - min(abs(x) / layout.screen.width, 0.7))
             .zIndex(swiped == tab.id ? 1 : 0)

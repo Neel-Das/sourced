@@ -138,7 +138,7 @@ struct BrowseScreen: View {
                             frames: frames,
                             onPlaced: { cardPlaced($0) },
                             onOpen: { open($0) },
-                            onClose: { close($0, $1) },
+                            onClose: { close($0, thrown: $1) },
                             onCloseAll: closeAll,
                             onSettings: { present(.settings) })
                     .modifier(Camera(progress: showsTabs ? 1 : 0, card: flightFrame, layout: layout))
@@ -416,8 +416,11 @@ struct BrowseScreen: View {
         takeoff += 1
     }
 
-    private func close(_ tab: BrowserTab, _ animation: Animation) {
-        withAnimation(animation) { store.close(tab) }
+    /// `thrown` is how a card left, if it wasn't by its close button. The button
+    /// brings the next card's under the finger, where a second tap would press it.
+    private func close(_ tab: BrowserTab, thrown: Animation?) {
+        if thrown == nil { holdTaps() }
+        withAnimation(thrown ?? Motion.release) { store.close(tab) }
         if store.tabs.isEmpty { newTab() }
     }
 
