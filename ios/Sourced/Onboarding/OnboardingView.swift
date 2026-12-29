@@ -116,8 +116,6 @@ struct OnboardingView: View {
                 .allowsHitTesting(flow.distance(to: .ask ... .papers) == 0)
             SynthesisPage(sample: chosen, isWritten: isWritten, onOpen: open)
                 .allowsHitTesting(flow.distance(to: .synthesis ... .synthesis) == 0)
-            InterestsPage(accepts: { flow.acceptsTaps })
-                .allowsHitTesting(flow.distance(to: .interests ... .interests) == 0)
             AIPage()
                 .allowsHitTesting(flow.distance(to: .ai ... .ai) == 0)
             ReadyPage()

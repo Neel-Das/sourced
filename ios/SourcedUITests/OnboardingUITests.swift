@@ -17,7 +17,7 @@ class OnboardingUITestCase: XCTestCase {
     var finish: XCUIElement { app.buttons["onboarding.finish"] }
 
     static let titles = ["Ask a health question. Get", "Start with", "peer-reviewed", "Every claim",
-                         "What are you", "Choose your", "Now ask"]
+                         "Choose your", "Now ask"]
 
     func expect(_ step: Int, file: StaticString = #filePath, line: UInt = #line) {
         let format = step == 2 ? "label CONTAINS %@" : "label BEGINSWITH %@"
@@ -38,11 +38,11 @@ class OnboardingUITestCase: XCTestCase {
 final class OnboardingFlowUITests: OnboardingUITestCase {
     func testForwardToWorkingSearch() {
         launch()
-        for step in 0..<6 {
+        for step in 0..<5 {
             expect(step)
             pill.tap()
         }
-        expect(6)
+        expect(5)
         XCTAssertFalse(pill.exists)
         finish.tap()
         expectWorkingSearch()
@@ -51,7 +51,7 @@ final class OnboardingFlowUITests: OnboardingUITestCase {
 
     func testBackThroughEveryStep() {
         launch(at: "ready")
-        for step in stride(from: 6, to: 0, by: -1) {
+        for step in stride(from: 5, to: 0, by: -1) {
             expect(step)
             back.tap()
         }
@@ -63,19 +63,19 @@ final class OnboardingFlowUITests: OnboardingUITestCase {
         launch()
         expect(0)
         skip.tap()
-        expect(6)
+        expect(5)
         XCTAssertFalse(skip.exists)
         back.tap()
         expect(0)
         skip.tap()
-        expect(6)
+        expect(5)
         finish.tap()
         expectWorkingSearch()
     }
 
     func testDoubleTapsMoveOneStep() {
         launch()
-        for step in 0..<5 {
+        for step in 0..<4 {
             expect(step)
             pill.doubleTap()
             expect(step + 1)
@@ -102,11 +102,11 @@ final class OnboardingDetailUITests: OnboardingUITestCase {
     /// Rows span the page, so a sideways swipe begins and ends on the same one.
     func testSwipingAcrossARowDoesNotPressIt() {
         launch(at: "ai")
-        expect(5)
+        expect(4)
         let row = app.buttons["ai.claude"]
         XCTAssert(row.waitForExistence(timeout: 5))
         row.swipeRight()
-        expect(4)
+        expect(3)
         XCTAssertFalse(app.secureTextFields.firstMatch.waitForExistence(timeout: 1.5))
     }
 
@@ -124,7 +124,7 @@ final class OnboardingDetailUITests: OnboardingUITestCase {
         // The launch arguments only shadow what is stored, so finish once,
         // then launch without them.
         launch(at: "ready")
-        expect(6)
+        expect(5)
         finish.tap()
         XCTAssert(app.textFields["search.field"].waitForExistence(timeout: 8))
         app.terminate()
@@ -154,7 +154,7 @@ final class OnboardingDetailUITests: OnboardingUITestCase {
 
     func testControlsAreLabelledAndLargeEnough() throws {
         launch()
-        for step in 0...6 {
+        for step in 0...5 {
             expect(step)
             Thread.sleep(forTimeInterval: 1.5)
             try app.performAccessibilityAudit(for: [.sufficientElementDescription, .trait]) { issue in
@@ -164,25 +164,16 @@ final class OnboardingDetailUITests: OnboardingUITestCase {
             for button in app.buttons.allElementsBoundByIndex where button.isHittable {
                 XCTAssertGreaterThanOrEqual(button.frame.height.rounded(), 44, button.label)
             }
-            if step < 6 { pill.tap() }
+            if step < 5 { pill.tap() }
         }
     }
 
-    func testInterestsToggleAndLargestTextStillFinishes() {
-        launch(at: "interests", ["-UIPreferredContentSizeCategoryName",
-                                 "UICTContentSizeCategoryAccessibilityXXXL"])
+    func testLargestTextStillFinishes() {
+        launch(at: "ai", ["-UIPreferredContentSizeCategoryName",
+                          "UICTContentSizeCategoryAccessibilityXXXL"])
         expect(4)
-        let sleep = app.buttons["onboarding.interest.sleep"]
-        while !sleep.isHittable { app.swipeUp() }
-        let wasOn = sleep.isSelected
-        sleep.tap()
-        XCTAssertNotEqual(sleep.isSelected, wasOn)
-        sleep.tap()
-        XCTAssertEqual(sleep.isSelected, wasOn)
         pill.tap()
         expect(5)
-        pill.tap()
-        expect(6)
         finish.tap()
         XCTAssert(app.textFields["search.field"].waitForExistence(timeout: 8))
     }

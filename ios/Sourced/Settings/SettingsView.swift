@@ -3,21 +3,18 @@ import SwiftUI
 /// Presented as a sheet from the home screen and from the tab overview.
 struct SettingsView: View {
     @ObservedObject private var account: AIAccount = .shared
-    @ObservedObject private var preferences: Preferences = .shared
     @Environment(\.dismiss) private var dismiss
 
     @State private var usage: Library.Usage?
     @State private var showIntroduction = false
 
-    private enum Page: Hashable { case ai, topics, storage, method, privacy, credits }
+    private enum Page: Hashable { case ai, storage, method, privacy, credits }
 
     var body: some View {
         NavigationStack {
             SettingsPage(title: "Settings") {
                 VStack(spacing: 0) {
                     row("AI", value: account.provider.settingsName, page: .ai, id: "ai")
-                    Rule()
-                    row("Topics", value: topics, page: .topics, id: "topics")
                     Rule()
                     row("Saved on this phone", value: saved, page: .storage, id: "storage")
                 }
@@ -66,7 +63,6 @@ struct SettingsView: View {
     private func destination(_ page: Page) -> some View {
         switch page {
         case .ai: SettingsPage(title: "AI") { AIConnectView() }
-        case .topics: TopicsView()
         case .storage: StorageView()
         case .method: MethodView()
         case .privacy: PrivacyView()
@@ -78,15 +74,6 @@ struct SettingsView: View {
         NavigationLink(value: page) { SettingsRow(title: title, value: value) }
             .buttonStyle(RowPressStyle())
             .accessibilityIdentifier("settings.\(id)")
-    }
-
-    private var topics: String {
-        let chosen = Interest.allCases.filter(preferences.interests.contains)
-        switch chosen.count {
-        case 0, Interest.allCases.count: return "All"
-        case 1, 2: return chosen.map(\.title).joined(separator: ", ")
-        default: return "\(chosen.count) chosen"
-        }
     }
 
     private var saved: String {

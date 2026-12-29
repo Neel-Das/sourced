@@ -8,7 +8,7 @@ import SwiftUI
 @MainActor
 final class OnboardingFlow: ObservableObject {
     enum Step: String, CaseIterable {
-        case welcome, ask, papers, synthesis, interests, ai, ready
+        case welcome, ask, papers, synthesis, ai, ready
 
         /// Where to pick up if the app was closed here. The search is one
         /// thing done in three steps, so it starts again from the question.

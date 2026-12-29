@@ -86,8 +86,8 @@ final class OnboardingFlowTests: XCTestCase {
 
     func testResumesWhereItWasClosed() async throws {
         let first = flow()
-        try await advance(first, to: .interests)
-        XCTAssertEqual(flow().step, .interests)
+        try await advance(first, to: .ai)
+        XCTAssertEqual(flow().step, .ai)
     }
 
     func testClosedDuringTheSearchResumesAtTheQuestion() async throws {

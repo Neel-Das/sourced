@@ -7,11 +7,11 @@ The app says the same in Settings, under Privacy.
 
 ## On your phone
 
-Your history, topics, open tabs and saved research (searches, syntheses and
+Your history, open tabs and saved research (searches, syntheses and
 paper breakdowns) are stored on your phone. There is no Sourced account. There
 are no ads, no analytics and no tracking.
 
-Saved research is left out of device backups. History, topics and tabs may be
+Saved research is left out of device backups. History and tabs may be
 included in the backups you make of your phone.
 
 You can delete all of this in the app, under Settings, Saved on this phone.

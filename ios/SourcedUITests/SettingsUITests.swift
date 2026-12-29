@@ -37,7 +37,7 @@ final class SettingsUITests: XCTestCase {
 
     private func visitEveryPage(_ tag: String) {
         snap("\(tag)-root")
-        for (id, title) in [("ai", "AI"), ("topics", "Topics"), ("storage", "Saved on this phone"),
+        for (id, title) in [("ai", "AI"), ("storage", "Saved on this phone"),
                             ("method", "How Sourced works"), ("privacy", "Privacy"), ("credits", "Credits")] {
             let row = app.buttons["settings.\(id)"]
             reveal(row)
@@ -64,27 +64,6 @@ final class SettingsUITests: XCTestCase {
     func testLargestTextReachesEverything() {
         openSettings(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         visitEveryPage("large")
-    }
-
-    func testTopicsAreRemembered() {
-        openSettings()
-        let topics = app.buttons["settings.topics"]
-        topics.tap()
-        let sleep = app.buttons["topics.sleep"]
-        XCTAssert(sleep.waitForExistence(timeout: 5))
-        let before = sleep.isSelected
-        sleep.tap()
-        XCTAssertNotEqual(sleep.isSelected, before)
-        snap("topics-chosen")
-        app.navigationBars["Topics"].buttons.firstMatch.tap()
-        XCTAssert(topics.waitForExistence(timeout: 5))
-        app.terminate()
-        openSettings()
-        topics.tap()
-        XCTAssert(sleep.waitForExistence(timeout: 5))
-        XCTAssertNotEqual(sleep.isSelected, before)
-        sleep.tap()
-        XCTAssertEqual(sleep.isSelected, before)
     }
 
     /// Needs the mock backend, to have something to clear.

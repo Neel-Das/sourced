@@ -62,8 +62,8 @@ struct PrivacyView: View {
     var body: some View {
         SettingsPage(title: "Privacy") {
             AboutSection("On this phone", [
-                "Your history, topics, tabs and saved research are stored on this phone. There is no Sourced account, and no ads or tracking.",
-                "Saved research is left out of device backups. Your history, topics and tabs may be included in them.",
+                "Your history, tabs and saved research are stored on this phone. There is no Sourced account, and no ads or tracking.",
+                "Saved research is left out of device backups. Your history and tabs may be included in them.",
             ])
             AboutSection("What you ask", [
                 "Your question goes to Sourced's server. The server sends it to an AI service to choose search terms, then sends those terms to the research databases. They see the server, not your phone.",

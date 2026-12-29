@@ -227,7 +227,7 @@ build with `SOURCED_API_URL=http://<your Mac's LAN IP>:8077`.
 
 ### Main screens
 
-1. **Introduction**: what the app does, a sample answer with its sources, topics,
+1. **Introduction**: what the app does, a sample answer with its sources,
    an optional AI connection, then a first search. Settings can show it again.
 2. **Home**: one field on the sky, with suggested questions.
 3. **Results**: title, authors, journal and year, study design, and a one-line
@@ -245,7 +245,7 @@ build with `SOURCED_API_URL=http://<your Mac's LAN IP>:8077`.
    to open, swipe away or close, and swiping along the bar moves between them.
    They are still there after a relaunch.
 8. **History**: past questions, saved on the phone.
-9. **Settings**: connected AI, topics, what is saved on the phone, and privacy.
+9. **Settings**: connected AI, what is saved on the phone, and privacy.
 
 ### Tests
 

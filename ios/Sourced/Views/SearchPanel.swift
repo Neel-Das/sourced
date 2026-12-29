@@ -12,7 +12,6 @@ struct SearchPanel: View {
 
     @Query(sort: \SearchHistoryItem.lastRun, order: .reverse)
     private var history: [SearchHistoryItem]
-    @ObservedObject private var preferences = Preferences.shared
     @FocusState private var isFocused: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 46
@@ -164,7 +163,7 @@ struct SearchPanel: View {
     private var rows: [Row] {
         let typed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let all = history.map { Row(question: $0.query, isRecent: true) }
-            + preferences.starterQuestions.map { Row(question: $0) }
+            + StarterQuestions.all.map { Row(question: $0) }
         var seen: Set<String> = [typed]
         let matches = all.filter { row in
             let question = row.question.lowercased()
