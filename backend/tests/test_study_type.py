@@ -9,6 +9,14 @@ def test_pubmed_type_wins_and_prioritized():
     assert st == StudyType.META_ANALYSIS
 
 
+def test_title_naming_its_method_beats_plain_review_tag():
+    assert classify("Creatine in adolescents: a systematic review", "",
+                    ["Journal Article", "Review"]) == StudyType.SYSTEMATIC_REVIEW
+    # The abstract doesn't count: narrative reviews cite systematic ones.
+    assert classify("Creatine: an overview", "We discuss a systematic review.",
+                    ["Review"]) == StudyType.NARRATIVE_REVIEW
+
+
 def test_rct_from_publication_type():
     assert classify("t", "a", ["Randomized Controlled Trial"]) == StudyType.RCT
 

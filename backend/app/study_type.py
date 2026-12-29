@@ -70,8 +70,15 @@ def classify(title: str = "", abstract: str = "",
             if pt.lower() in _PUBMED_TYPE_MAP
         }
         for st in _PUBMED_PRIORITY:
-            if st in found:
-                return st
+            if st not in found:
+                continue
+            if st is StudyType.NARRATIVE_REVIEW:
+                # PubMed files many systematic reviews under plain "Review".
+                # A title that names its method is the better witness.
+                for named, pattern in _TEXT_PATTERNS[:2]:
+                    if pattern.search(title):
+                        return named
+            return st
 
     text = f"{title}\n{abstract}"
     for st, pattern in _TEXT_PATTERNS:
