@@ -6,12 +6,18 @@ final class Preferences: ObservableObject {
     static let shared = Preferences()
 
     @Published var hasOnboarded: Bool { didSet { defaults.set(hasOnboarded, forKey: "hasOnboarded") } }
+    /// The library to read paid papers through, if the reader picked one.
+    @Published var library: CollegeLibrary? {
+        didSet { defaults.set(library.flatMap { try? JSONEncoder().encode($0) }, forKey: "library") }
+    }
 
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         hasOnboarded = defaults.bool(forKey: "hasOnboarded")
+        library = defaults.data(forKey: "library")
+            .flatMap { try? JSONDecoder().decode(CollegeLibrary.self, from: $0) }
         // Earlier versions asked for topics. Don't keep what is no longer used.
         defaults.removeObject(forKey: "interests")
     }

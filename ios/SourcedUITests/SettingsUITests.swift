@@ -37,7 +37,7 @@ final class SettingsUITests: XCTestCase {
 
     private func visitEveryPage(_ tag: String) {
         snap("\(tag)-root")
-        for (id, title) in [("ai", "AI"), ("storage", "Saved on this phone"),
+        for (id, title) in [("ai", "AI"), ("library", "College library"), ("storage", "Saved on this phone"),
                             ("method", "How Sourced works"), ("privacy", "Privacy"), ("credits", "Credits")] {
             let row = app.buttons["settings.\(id)"]
             reveal(row)

@@ -1,0 +1,4102 @@
+{
+"source": "Library Proxy URL Database, https://libproxy-db.org, by Tom Wambold and contributors",
+"license": "CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/",
+"changes": "Checked 2026-12-30: only libraries that showed a sign-in page or sign-in service are kept, some links use https or were replaced with the same library's OpenAthens link, and locations are left out.",
+"libraries": [
+[
+"A.T. Still University of Health Sciences",
+"https://go.openathens.net/redirector/atsu.edu?url=$@",
+"United States"
+],
+[
+"Aalborg Universitet",
+"https://zorac.aub.aau.dk/login?qurl=$@",
+"Denmark"
+],
+[
+"Abertay",
+"https://libproxy.abertay.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"Acadia",
+"http://ezproxy.acadiau.ca:2048/login?url=$@",
+"United States"
+],
+[
+"Adams State",
+"https://adams.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Adler University",
+"https://go.openathens.net/redirector/adler.edu?url=$@",
+"United States"
+],
+[
+"Advocate Health",
+"https://liblynxgateway.com/aah?url=$@",
+"United States"
+],
+[
+"AFRL D'Azzo Research Library",
+"https://wrs.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Aichi Shukutoku University Library",
+"https://aasa.idm.oclc.org/login?url=$@",
+"Japan"
+],
+[
+"Air University",
+"https://aufric.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Akademie ved Ceske republiky",
+"https://ezproxy.lib.cas.cz/login?url=$@",
+"Czechia"
+],
+[
+"Alberta Health Services",
+"https://ahs.idm.oclc.org/login?url=$@",
+"Canada"
+],
+[
+"Allegheny College",
+"https://go.openathens.net/redirector/allegheny.edu?url=$@",
+"United States"
+],
+[
+"American Institutes for Research",
+"https://air.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"American Public University System",
+"https://login.ezproxy1.apus.edu/login?url=$@",
+"United States"
+],
+[
+"American Public University System (Alternative)",
+"https://ezproxy.apus.edu/login?url=$@",
+"United States"
+],
+[
+"American University",
+"https://go.openathens.net/redirector/american.edu?url=$@",
+"United States"
+],
+[
+"American University of Beirut",
+"https://ezproxy.aub.edu.lb/login?url=$@",
+"Lebanon"
+],
+[
+"Amherst College",
+"https://ezproxy.amherst.edu/login?url=$@",
+"United States"
+],
+[
+"Anadolu University Library",
+"https://offcampus.anadolu.edu.tr/login?url=$@",
+"Türkiye"
+],
+[
+"Angelina College",
+"https://ezproxy.angelina.edu/login?url=$@",
+"United States"
+],
+[
+"Angelo State",
+"https://go.openathens.net/redirector/angelo.edu?url=$@",
+"United States"
+],
+[
+"Anglo-European College of Chiropractic",
+"https://aecc.idm.oclc.org/login?url=$@",
+"United Kingdom"
+],
+[
+"Antioch",
+"https://antioch.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"ANZCA",
+"https://ezproxy.anzca.edu.au/login?url=$@",
+"Australia"
+],
+[
+"Arizona State University",
+"https://login.ezproxy1.lib.asu.edu/login?url=$@",
+"United States"
+],
+[
+"Arkansas State",
+"https://ezproxy.library.astate.edu/login?url=$@",
+"United States"
+],
+[
+"Arts University Bournemouth",
+"https://go.openathens.net/redirector/aub.ac.uk?url=$@",
+"United Kingdom"
+],
+[
+"Athabasca",
+"http://ezproxy.athabascau.ca:2048/login?url=$@",
+"Canada"
+],
+[
+"Auburn University",
+"https://auaccess.auburn.edu/c/portal/login?url=$@",
+"United States"
+],
+[
+"Auckland University of Technology",
+"https://ezproxy.aut.ac.nz/login?url=$@",
+"New Zealand"
+],
+[
+"Augsburg",
+"https://ezproxy.augsburg.edu/login?url=$@",
+"Germany"
+],
+[
+"Augusta University",
+"https://go.openathens.net/redirector/augusta.edu?url=$@",
+"United States"
+],
+[
+"Auraria Library",
+"https://aurarialibrary.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Austin College",
+"https://webster.austincollege.edu/login?url=$@",
+"United States"
+],
+[
+"Austin Community College",
+"https://go.openathens.net/redirector/austincc.edu?url=$@",
+"United States"
+],
+[
+"Austin Peay State",
+"https://ezproxy.lib.apsu.edu/login?url=$@",
+"United States"
+],
+[
+"Australian Catholic University",
+"https://go.openathens.net/redirector/acu.edu.au?url=$@",
+"Australia"
+],
+[
+"Australian National University",
+"https://virtual.anu.edu.au/login?url=$@",
+"Australia"
+],
+[
+"Baden State Library",
+"https://login.ezproxy.blb-karlsruhe.de/login?url=$@",
+"Germany"
+],
+[
+"Ball State",
+"https://proxy.bsu.edu/login?url=$@",
+"United States"
+],
+[
+"Barwon Health Library",
+"https://bh.idm.oclc.org/login?url=$@",
+"Australia"
+],
+[
+"Bath Spa University",
+"https://bathspa.idm.oclc.org/login?url=$@",
+"United Kingdom"
+],
+[
+"Bavarian State Library Munich",
+"https://emedia1.bsb-muenchen.de/hanapi/action?method=getHANID&id=search&url=$@",
+"Germany"
+],
+[
+"Baylor University",
+"https://ezproxy.baylor.edu/login?url=$@",
+"United States"
+],
+[
+"Beaumont Health System - LibLynx",
+"https://liblynxgateway.com/beaumont?url=$@",
+"United States"
+],
+[
+"Bellevue University",
+"https://ezproxy.bellevue.edu/login?url=$@",
+"United States"
+],
+[
+"Beloit",
+"https://go.openathens.net/redirector/beloit.edu?url=$@",
+"United States"
+],
+[
+"Ben Gurion University",
+"https://bengurionu.idm.oclc.org/login?url=$@",
+"Israel"
+],
+[
+"Berkeley Public Library",
+"https://login.ezproxy.berkeleypubliclibrary.org/login?url=$@",
+"United States"
+],
+[
+"Bethel",
+"https://ezproxy.bethel.edu/login?url=$@",
+"United States"
+],
+[
+"BI Norwegian Business School",
+"https://bi.idm.oclc.org/login?url=$@",
+"Norway"
+],
+[
+"Bibliothèque nationale de Luxembourg",
+"https://proxy.bnl.lu/login?url=$@",
+"Luxembourg"
+],
+[
+"Binghamton University",
+"https://login.proxy.binghamton.edu/login?url=$@",
+"United States"
+],
+[
+"Biola",
+"https://go.openathens.net/redirector/biola.edu?url=$@",
+"United States"
+],
+[
+"Birkbeck University of London",
+"https://go.openathens.net/redirector/bbk.ac.uk?url=$@",
+"United Kingdom"
+],
+[
+"Blekinge Tekniska Hogskola",
+"https://miman.bib.bth.se/login?url=$@",
+"Sweden"
+],
+[
+"Bloomsburg University",
+"https://proxy-bloomu.klnpa.org/login?url=$@",
+"United States"
+],
+[
+"Boise State",
+"https://go.openathens.net/redirector/boisestate.edu?url=$@",
+"United States"
+],
+[
+"Boston Architectural",
+"https://proxy.the-bac.edu/login?url=$@",
+"United States"
+],
+[
+"Boston College",
+"https://login.proxy.bc.edu/login?url=$@",
+"United States"
+],
+[
+"Boston Public Library",
+"https://ezproxy.bpl.org/login?url=$@",
+"United States"
+],
+[
+"Boston University",
+"https://ezproxy.bu.edu/login?url=$@",
+"United States"
+],
+[
+"Bournemouth University",
+"https://go.openathens.net/redirector/bournemouth.ac.uk?url=$@",
+"United Kingdom"
+],
+[
+"Bowdoin",
+"https://ezproxy.bowdoin.edu/login?url=$@",
+"United States"
+],
+[
+"Bowling Green State",
+"http://ezproxy.bgsu.edu:8080/login?url=$@",
+"United States"
+],
+[
+"Bradley",
+"https://login.ezproxy.bradley.edu/login?url=$@",
+"United States"
+],
+[
+"Brandeis University",
+"https://go.openathens.net/redirector/brandeis.edu?url=$@",
+"United States"
+],
+[
+"Brenau",
+"https://go.openathens.net/redirector/brenau.edu?url=$@",
+"United States"
+],
+[
+"Brigham Young University",
+"https://www.lib.byu.edu/cgi-bin/remoteauth.pl?url=$@",
+"United States"
+],
+[
+"British Medical Association",
+"https://go.openathens.net/redirector/bma.org.uk?url=$@",
+"United Kingdom"
+],
+[
+"Brno University of Technology",
+"https://ezproxy.lib.vutbr.cz/login?qurl=$@",
+"Czechia"
+],
+[
+"Brock University",
+"https://login.proxy.library.brocku.ca/login?qurl=$@",
+"Canada"
+],
+[
+"Brunel University",
+"https://login.ezproxy.brunel.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"Bryn Mawr",
+"https://proxy.brynmawr.edu/login?url=$@",
+"United States"
+],
+[
+"Bucknell University",
+"https://ezproxy.bucknell.edu/login?url=$@",
+"United States"
+],
+[
+"Butler",
+"https://go.openathens.net/redirector/butler.edu?url=$@",
+"United States"
+],
+[
+"Cal Poly Pomona",
+"https://login.proxy.library.cpp.edu/login?url=$@",
+"United States"
+],
+[
+"California Baptist",
+"https://go.openathens.net/redirector/calbaptist.edu?url=$@",
+"United States"
+],
+[
+"California Health Sciences University",
+"https://chsu.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"California Institute of Integral Studies",
+"https://ciis.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"California Polytechnic State University",
+"https://calpoly.idm.oclc.org/login?qurl=$@",
+"United States"
+],
+[
+"California State Library",
+"https://castatelib.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"California State University San Marcos",
+"https://ezproxy.csusm.edu/login?url=$@",
+"United States"
+],
+[
+"California State University Stanislaus",
+"http://libproxy.csustan.edu/login?url=$@",
+"United States"
+],
+[
+"California State University, Northridge",
+"https://libproxy.csun.edu/login?url=$@",
+"United States"
+],
+[
+"California University of PA",
+"http://proxy-calu.klnpa.org/login?url=$@",
+"United States"
+],
+[
+"Caltech",
+"https://go.openathens.net/redirector/caltech.edu?url=$@",
+"United States"
+],
+[
+"Calvin",
+"https://lib-proxy.calvin.edu/login?url=$@",
+"United States"
+],
+[
+"Cameron",
+"https://ezproxy.cameron.edu/login?url=$@",
+"United States"
+],
+[
+"Canadian Memorial Chiropractic",
+"https://ezproxy.cmcc.ca/login?url=$@",
+"France"
+],
+[
+"Cape Breton University",
+"https://cbu.idm.oclc.org/login?url=$@",
+"Canada"
+],
+[
+"Cape Peninsula University of Technology",
+"https://ezproxy.cput.ac.za/login?url=$@",
+"South Africa"
+],
+[
+"Capella",
+"https://ezproxy.library.capella.edu/login?url=$@",
+"United States"
+],
+[
+"Capilano",
+"https://ezproxy.capilanou.ca/login?url=$@",
+"Canada"
+],
+[
+"Cardiff Metropolitan University",
+"https://go.openathens.net/redirector/cardiffmet.ac.uk?url=$@",
+"United Kingdom"
+],
+[
+"Carleton",
+"https://go.openathens.net/redirector/carleton.edu?url=$@",
+"Canada"
+],
+[
+"Carleton University",
+"https://login.proxy.library.carleton.ca/login?url=$@",
+"Canada"
+],
+[
+"Carlow",
+"https://carlow.idm.oclc.org/login?url=$@",
+"Ireland"
+],
+[
+"Carnegie Mellon University (CMU)",
+"https://cmu.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Cedar Crest College",
+"https://cedarcrestcollege.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Centenary College of Louisiana",
+"https://centenary.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Central Baptist Theological Seminary",
+"https://go.openathens.net/redirector/cbts.edu?url=$@",
+"United States"
+],
+[
+"Central Michigan",
+"https://cmich.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Central Oregon",
+"http://library.cocc.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Central Washington",
+"https://login.ezp.lib.cwu.edu/login?url=$@",
+"United States"
+],
+[
+"Centre College",
+"https://ezproxy.centre.edu/login?url=$@",
+"United Kingdom"
+],
+[
+"CeRA - Indian Agricultural Research Institute",
+"http://14.139.56.75/login?url=$@",
+"India"
+],
+[
+"CERN",
+"https://ezproxy.cern.ch/login?url=$@",
+"Switzerland"
+],
+[
+"Chalmers tekniska hogskola AB",
+"https://proxy.lib.chalmers.se/login?url=$@",
+"Sweden"
+],
+[
+"Chalmers University of Technology",
+"https://login.proxy.lib.chalmers.se/login?url=$@",
+"Sweden"
+],
+[
+"Champlain College Online",
+"https://cobalt.champlain.edu/login?url=$@",
+"United States"
+],
+[
+"Charles Darwin University",
+"https://go.openathens.net/redirector/cdu.edu.au?url=$@",
+"Australia"
+],
+[
+"Charles Sturt University",
+"https://ezproxy.csu.edu.au/login?url=$@",
+"Australia"
+],
+[
+"Charleston Southern University",
+"https://go.openathens.net/redirector/csuniv.edu?url=$@",
+"United States"
+],
+[
+"Cheyney University",
+"https://proxy-cheyney.klnpa.org/login?url=$@",
+"United States"
+],
+[
+"Chulalongkorn University, Faculty of Medicine",
+"https://login.cuml1.md.chula.ac.th/login?qurl=$@",
+"Thailand"
+],
+[
+"CIAP, NSW Health",
+"https://acs.hcn.com.au/?acc=36422&url=$@",
+"Australia"
+],
+[
+"City University of Hong Kong",
+"https://ezproxy.cityu.edu.hk/login?url=$@",
+"Hong Kong"
+],
+[
+"City University of Seattle",
+"https://go.openathens.net/redirector/cityu.edu?url=$@",
+"United States"
+],
+[
+"Claremont Colleges",
+"https://ccl.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Clarion University",
+"https://proxy-clarion.klnpa.org/login?url=$@",
+"United States"
+],
+[
+"Clark University",
+"https://goddard40.clarku.edu/login?qurl=$@",
+"United States"
+],
+[
+"Clarkson University",
+"https://ezproxy.clarkson.edu/login?url=$@",
+"United States"
+],
+[
+"Clemson",
+"http://proxy.lib.clemson.edu/login?url=$@",
+"United States"
+],
+[
+"Clemson University",
+"https://libproxy.clemson.edu/login?url=$@",
+"United States"
+],
+[
+"Cleveland State",
+"http://proxy.ulib.csuohio.edu:2050/login?url=$@",
+"United States"
+],
+[
+"CNRS IN2P3",
+"https://in2p3.bib.cnrs.fr/login?url=$@",
+"France"
+],
+[
+"CNRS INEE",
+"https://inee.bib.cnrs.fr/login?url=$@",
+"France"
+],
+[
+"CNRS INS2I",
+"https://ins2i.bib.cnrs.fr/login?url=$@",
+"France"
+],
+[
+"CNRS INSB",
+"https://insb.bib.cnrs.fr/login?url=$@",
+"France"
+],
+[
+"CNRS INSU",
+"https://insu.bib.cnrs.fr/login?url=$@",
+"France"
+],
+[
+"Coastal Carolina",
+"https://go.openathens.net/redirector/coastal.edu?url=$@",
+"United States"
+],
+[
+"Coastline Community College",
+"https://coastline.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Colby",
+"https://colby.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"College of Charleston",
+"https://nuncio.cofc.edu/login?url=$@",
+"United States"
+],
+[
+"College of DuPage",
+"https://cod.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"College of Southern Nevada",
+"https://ezproxy.library.csn.edu/login?url=$@",
+"United States"
+],
+[
+"College of the Holy Cross",
+"https://holycross.idm.oclc.org/login?auth=cas&url=$@",
+"United States"
+],
+[
+"College of the Sequoias",
+"https://cos.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"College of William and Mary",
+"https://proxy.wm.edu/login?url=$@",
+"United States"
+],
+[
+"Colorado Mountain",
+"https://go.openathens.net/redirector/coloradomtn.edu?url=$@",
+"United States"
+],
+[
+"Colorado School of Mines",
+"https://mines.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Colorado State University",
+"https://ezproxy2.library.colostate.edu/login?url=$@",
+"United States"
+],
+[
+"Colorado State University-Global Campus",
+"https://csuglobal.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Columbia College",
+"https://proxy.ccis.edu/login?url=$@",
+"United States"
+],
+[
+"Columbia Gorge",
+"https://cgcc-access.sage.eou.edu/login?url=$@",
+"United States"
+],
+[
+"Columbia University",
+"https://ezproxy.cul.columbia.edu/login?url=$@",
+"United States"
+],
+[
+"Concordia University",
+"https://go.openathens.net/redirector/cui.edu?url=$@",
+"Canada"
+],
+[
+"Concordia University (Montreal, Canada)",
+"https://lib-ezproxy.concordia.ca/login?url=$@",
+"Canada"
+],
+[
+"Concordia University St Paul",
+"https://go.openathens.net/redirector/csp.edu?url=$@",
+"United States"
+],
+[
+"Connecticut State Library",
+"https://login.cslib.idm.oclc.org/login?qurl=$@",
+"United States"
+],
+[
+"Consiglio Nazionale delle Ricerche",
+"https://biblioproxy.cnr.it/login?url=$@",
+"Italy"
+],
+[
+"Copenhagen Business School",
+"https://esc-web.lib.cbs.dk/login?url=$@",
+"Denmark"
+],
+[
+"Copenhagen University (Royal Danish Library)",
+"https://login.kb-ku.idm.oclc.org/login?qurl=$@",
+"Denmark"
+],
+[
+"Corban",
+"https://go.openathens.net/redirector/corban.edu?url=$@",
+"United States"
+],
+[
+"Cornell",
+"https://proxy.library.cornell.edu/login?url=$@",
+"United States"
+],
+[
+"Cornell University",
+"https://encompass.library.cornell.edu/cgi-bin/checkIP.cgi?access=gateway_standard&url=$@",
+"United States"
+],
+[
+"County College of Morris",
+"http://skynet.ccm.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Covenant Theological Seminary",
+"https://search.covenantseminary.edu/login?url=$@",
+"United States"
+],
+[
+"CQUniversity Australia",
+"https://go.openathens.net/redirector/cqu.edu.au?url=$@",
+"Australia"
+],
+[
+"Creighton University",
+"https://go.openathens.net/redirector/creighton.edu?url=$@",
+"United States"
+],
+[
+"CSU Chico",
+"https://mantis.csuchico.edu/login?url=$@",
+"United States"
+],
+[
+"CSU East Bay",
+"https://proxylib.csueastbay.edu/login?url=$@",
+"United States"
+],
+[
+"CSU Fresno",
+"http://hmlproxy.lib.csufresno.edu/login?url=$@",
+"United States"
+],
+[
+"CSU Sacramento",
+"https://proxy.lib.csus.edu/login?url=$@",
+"United States"
+],
+[
+"CSU San Bernardino",
+"https://libproxy.lib.csusb.edu/login?url=$@",
+"United States"
+],
+[
+"CUNY Baruch",
+"https://remote.baruch.cuny.edu/login?url=$@",
+"United States"
+],
+[
+"CUNY Graduate Center",
+"https://ezproxy.gc.cuny.edu/login?url=$@",
+"United States"
+],
+[
+"CUNY Hunter",
+"https://proxy.wexler.hunter.cuny.edu/login?url=$@",
+"United States"
+],
+[
+"CUNY John Jay College of Criminal Justice",
+"https://ez.lib.jjay.cuny.edu/login?url=$@",
+"United States"
+],
+[
+"Curry College",
+"https://go.openathens.net/redirector/curry.edu?url=$@",
+"United States"
+],
+[
+"Curtin University",
+"https://link.library.curtin.edu.au/gw?url=$@",
+"Australia"
+],
+[
+"Dakota State University",
+"https://login.ezproxy.dsu.edu/login?url=$@",
+"United States"
+],
+[
+"Dalhousie University",
+"https://login.ezproxy.library.dal.ca/login?url=$@",
+"Canada"
+],
+[
+"Dallas Baptist",
+"http://library.dbu.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Dartmouth",
+"https://dartmouth.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Davidson College (Alternative)",
+"https://login.proxy048.nclive.org/login?url=$@",
+"United States"
+],
+[
+"Daviess County Public Library",
+"https://ezproxy.dcplibrary.org/login?url=$@",
+"United States"
+],
+[
+"De Montfort University",
+"http://proxy.library.dmu.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"Delta College",
+"http://ezproxy.delta.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Dixon Center",
+"http://proxy-dixon.klnpa.org/login?url=$@",
+"United States"
+],
+[
+"Drake University",
+"https://login.cowles-proxy.drake.edu/login?qurl=$@",
+"United States"
+],
+[
+"Drew University",
+"http://ezproxy.drew.edu/login?url=$@",
+"United States"
+],
+[
+"Drexel University",
+"https://ezproxy2.library.drexel.edu/login?url=$@",
+"United States"
+],
+[
+"Dublin City University",
+"https://dcu.idm.oclc.org/login?url=$@",
+"Ireland"
+],
+[
+"Duke",
+"http://proxy.lib.duke.edu/login?url=$@",
+"United States"
+],
+[
+"Duquesne",
+"https://go.openathens.net/redirector/duq.edu?url=$@",
+"United States"
+],
+[
+"Durban University of Technology",
+"https://go.openathens.net/redirector/dut.ac.za?url=$@",
+"South Africa"
+],
+[
+"Durham University",
+"https://ezphost.dur.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"Dyersburg State",
+"http://ezproxy.dscc.edu:2048/login?url=$@",
+"United States"
+],
+[
+"DYouville",
+"https://dyc.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"East Carolina",
+"https://go.openathens.net/redirector/ecu.edu?url=$@",
+"United States"
+],
+[
+"East Texas Baptist University",
+"https://go.openathens.net/redirector/etbu.edu?url=$@",
+"United States"
+],
+[
+"Eastern Kentucky University",
+"https://libproxy.eku.edu/login?url=$@",
+"United States"
+],
+[
+"Eastern Michigan",
+"https://ezproxy.emich.edu/login?url=$@",
+"United States"
+],
+[
+"Eastern Virginia Medical School",
+"https://evms.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Eastern Washington",
+"http://ezproxy.library.ewu.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Ecole Nationale Superieure dArts et Metiers",
+"https://rp1.ensam.eu/login?url=$@",
+"France"
+],
+[
+"Ecole normale superieure",
+"https://proxy.rubens.ens.fr/login?url=$@",
+"France"
+],
+[
+"Edge Hill",
+"https://edgehill.idm.oclc.org/login?url=$@",
+"United Kingdom"
+],
+[
+"Edinboro University",
+"https://proxy-edinboro.klnpa.org/login?url=$@",
+"United States"
+],
+[
+"Edith Cowan University",
+"https://ezproxy.ecu.edu.au/login?url=$@",
+"Australia"
+],
+[
+"Elmira",
+"http://ezproxy.elmira.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Elms",
+"https://elms.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Embry-Riddle Aeronautical University - Hunt Library",
+"https://go.openathens.net/redirector/erau.edu?url=$@",
+"United States"
+],
+[
+"Emerson College",
+"https://proxy.emerson.edu/login?url=$@",
+"United States"
+],
+[
+"Emory University",
+"https://proxy.library.emory.edu/login?url=$@",
+"United States"
+],
+[
+"Emporia State University",
+"https://go.openathens.net/redirector/emporia.edu?url=$@",
+"United States"
+],
+[
+"ERDC",
+"https://erdclibrary.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Erie",
+"https://go.openathens.net/redirector/ecc.edu?url=$@",
+"United States"
+],
+[
+"European University Institute",
+"https://go.openathens.net/redirector/eui.eu?url=$@",
+"Italy"
+],
+[
+"Evangelische Hochschule Nürnberg",
+"https://evhn.idm.oclc.org/login?url=$@",
+"Germany"
+],
+[
+"Everett",
+"https://ezproxy.everettcc.edu/login?url=$@",
+"United States"
+],
+[
+"Evergreen Valley College",
+"https://login.evcezproxy.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Fashion Institute of Technology",
+"https://libproxy.fitsuny.edu/login?url=$@",
+"United States"
+],
+[
+"Faulkner University",
+"https://go.openathens.net/redirector/faulkner.edu?url=$@",
+"United States"
+],
+[
+"Finger Lakes",
+"https://ezproxy.flcc.edu/login?url=$@",
+"United States"
+],
+[
+"Flinders University",
+"https://go.openathens.net/redirector/flinders.edu.au?url=$@",
+"Australia"
+],
+[
+"Florida Atlantic University",
+"https://go.openathens.net/redirector/fau.edu?url=$@",
+"United States"
+],
+[
+"Florida Gulf Coast",
+"https://go.openathens.net/redirector/fgcu.edu?url=$@",
+"United States"
+],
+[
+"Florida International",
+"https://ezproxy.fiu.edu/login?url=$@",
+"United States"
+],
+[
+"Florida International University",
+"https://login.ezproxy.fiu.edu/login?url=$@",
+"United States"
+],
+[
+"Florida Southern",
+"https://go.openathens.net/redirector/flsouthern.edu?url=$@",
+"United States"
+],
+[
+"Florida State",
+"https://login.proxy.lib.fsu.edu/login?url=$@",
+"United States"
+],
+[
+"Fort Hays State",
+"http://ezproxy.fhsu.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Fort Lewis",
+"https://fortlewis.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Francis Marion",
+"https://fmarion.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Franklin College",
+"https://ezproxy.franklincollege.edu/login?url=$@",
+"United States"
+],
+[
+"Fred Hutchinson Cancer Research Center",
+"https://login.fhcrc.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Free Library of Philadelphia",
+"https://login.freelibrary.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Free University Bozen Bolzano",
+"https://libproxy.unibz.it/login?url=$@",
+"Italy"
+],
+[
+"Furman",
+"https://login.libproxy.furman.edu/login?url=$@",
+"United States"
+],
+[
+"Gadjah Mada University",
+"https://ezproxy.ugm.ac.id/login?url=$@",
+"Indonesia"
+],
+[
+"Geneva University",
+"https://proxy-geneva.klnpa.org/login?url=$@",
+"Switzerland"
+],
+[
+"George Fox",
+"https://georgefox.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"George Mason University",
+"https://mutex.gmu.edu/login?url=$@",
+"United States"
+],
+[
+"George Washington University Law School",
+"https://gwlaw.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Georgetown",
+"https://go.openathens.net/redirector/georgetowncollege.edu?url=$@",
+"United States"
+],
+[
+"Georgetown University",
+"https://go.openathens.net/redirector/georgetown.edu?url=$@",
+"United States"
+],
+[
+"Georgia Institute of Technology",
+"https://go.openathens.net/redirector/gatech.edu?url=$@",
+"United States"
+],
+[
+"Georgia Southern",
+"https://go.openathens.net/redirector/georgiasouthern.edu?url=$@",
+"United States"
+],
+[
+"Glasgow Caledonian",
+"https://gcu.idm.oclc.org/login?url=$@",
+"United Kingdom"
+],
+[
+"Glendale",
+"https://libproxy.gc.maricopa.edu/login?url=$@",
+"United States"
+],
+[
+"Goethe-Uni Frankfurt am Main",
+"https://proxy.ub.uni-frankfurt.de/login?url=$@",
+"Germany"
+],
+[
+"Golden West College",
+"https://gwc.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Goshen",
+"https://ezproxy.goshen.edu/login?url=$@",
+"United States"
+],
+[
+"Grand Canyon",
+"https://lopes.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Grand Valley State",
+"https://ezproxy.gvsu.edu/login?url=$@",
+"United States"
+],
+[
+"Grand Valley State University",
+"https://login.ezproxy.gvsu.edu/login?url=$@",
+"United States"
+],
+[
+"Griffith Univsity",
+"https://libraryproxy.griffith.edu.au/login?url=$@",
+"Australia"
+],
+[
+"Grinnell",
+"https://grinnell.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"GSSI - Gran Sasso Science Institute",
+"https://gssi.idm.oclc.org/login?url=$@",
+"Italy"
+],
+[
+"Halmstad University",
+"https://ezproxy.bib.hh.se/login?url=$@",
+"Sweden"
+],
+[
+"Hamilton",
+"http://ez.hamilton.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Hamline",
+"http://ezproxy.hamline.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Hardin-Simmons",
+"http://ezproxy.hsutx.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Harrisburg University",
+"http://proxy-harrisburg.klnpa.org/login?url=$@",
+"United States"
+],
+[
+"Hartwick",
+"http://ezproxy.hartwick.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Harvard University",
+"https://go.openathens.net/redirector/harvard.edu?url=$@",
+"United States"
+],
+[
+"Haverford",
+"https://ezproxy.haverford.edu/login?url=$@",
+"United States"
+],
+[
+"Haverford College",
+"https://www.ezproxy.haverford.edu/login?url=$@",
+"United States"
+],
+[
+"HEC Montreal",
+"https://login.proxy2.hec.ca/login?url=$@",
+"Canada"
+],
+[
+"HEC Paris",
+"https://ezproxy.hec.fr/login?url=$@",
+"France"
+],
+[
+"Hellenic Open University (EAP)",
+"https://proxy.eap.gr/login?url=$@",
+"Greece"
+],
+[
+"Helsingin yliopisto",
+"https://libproxy.helsinki.fi/login?url=$@",
+"Finland"
+],
+[
+"Henderson State",
+"https://go.openathens.net/redirector/hsu.edu?url=$@",
+"United States"
+],
+[
+"Hofstra University",
+"https://ezproxy.hofstra.edu/login?url=$@",
+"United States"
+],
+[
+"Hokkaido University",
+"https://login.ezoris.lib.hokudai.ac.jp/login?url=$@",
+"Japan"
+],
+[
+"Hong Kong Baptist University",
+"https://go.openathens.net/redirector/hkbu.edu.hk?url=$@",
+"Hong Kong"
+],
+[
+"Hong Kong Public Libraries",
+"https://ezproxy.hkpl.gov.hk/login?url=$@",
+"Hong Kong"
+],
+[
+"Hope College",
+"https://login.ezproxy.hope.edu/login?url=$@",
+"United States"
+],
+[
+"Humboldt State University",
+"https://ezproxy.humboldt.edu/login?url=$@",
+"United States"
+],
+[
+"Høgskolen i Innlandet",
+"https://ezproxy.inn.no/login?url=$@",
+"Norway"
+],
+[
+"Idaho College of Osteopathic Medicine",
+"https://icom.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Idaho State",
+"https://libpublic3.library.isu.edu/login?url=$@",
+"United States"
+],
+[
+"IIT Chicago-Kent College of Law",
+"http://libproxy.kentlaw.edu/login?url=$@",
+"United States"
+],
+[
+"IIT Italian Institute of Technology",
+"https://login.biblio.iit.it/login?url=$@",
+"Italy"
+],
+[
+"Illinois Institute of Technology",
+"https://ezproxy.gl.iit.edu/login?url=$@",
+"United States"
+],
+[
+"Imperial College London",
+"https://login.iclibezp1.cc.ic.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"Indiana University",
+"https://proxyiub.uits.iu.edu/login?url=$@",
+"United States"
+],
+[
+"Indiana University Indianapolis",
+"https://library.indianapolis.iu.edu/cgi-bin/proxy.pl?url=$@",
+"United States"
+],
+[
+"Indiana University of Pennsylvania",
+"https://proxy-iup.klnpa.org/login?url=$@",
+"United States"
+],
+[
+"Institut national de la recherche scientifique",
+"https://erable.inrs.ca:2048/login?url=$@",
+"Canada"
+],
+[
+"Institute of Cancer Research",
+"https://ezproxy.icr.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"Institute of Technology (Unitec)",
+"https://libproxy.unitec.ac.nz/login?url=$@",
+"New Zealand"
+],
+[
+"Instituto Tecnológico y de Estudios Superiores de Monterrey (ITESM)",
+"https://go.openathens.net/redirector/tec.mx?url=$@",
+"Mexico"
+],
+[
+"Instituto Tecnológico y de Estudios Superiores de Occidente (ITESO)",
+"https://ezproxy.iteso.mx/login?url=$@",
+"Mexico"
+],
+[
+"International Institute for Management Development (IMD)",
+"https://login.ezproxy.imd.org/login?url=$@",
+"Switzerland"
+],
+[
+"Ita-Suomen yliopisto",
+"http://ezproxy.uef.fi:2048/login?url=$@",
+"Finland"
+],
+[
+"Ithaca",
+"https://login.ezproxy.ithaca.edu/login?qurl=$@",
+"United States"
+],
+[
+"Ivy Tech",
+"https://allstate.libproxy.ivytech.edu/login?url=$@",
+"United States"
+],
+[
+"John Jay College of Criminal Justice",
+"https://login.ez.lib.jjay.cuny.edu/login?url=$@",
+"United States"
+],
+[
+"Johns Hopkins",
+"https://proxy.library.jhu.edu/login?url=$@",
+"United States"
+],
+[
+"Jyvaskylan yliopisto",
+"https://ezproxy.jyu.fi/login?url=$@",
+"Finland"
+],
+[
+"Kansas State",
+"https://er.lib.k-state.edu/login?url=$@",
+"United States"
+],
+[
+"Kansas State University",
+"https://er.lib.ksu.edu/login?url=$@",
+"United States"
+],
+[
+"Karolinska Institutet University Library",
+"https://proxy.kib.ki.se/login?url=$@",
+"Sweden"
+],
+[
+"Kennesaw State",
+"https://proxy.kennesaw.edu/login?url=$@",
+"United States"
+],
+[
+"Kent State University",
+"https://proxy.library.kent.edu/login?url=$@",
+"United States"
+],
+[
+"Kettering College",
+"https://proxy.kc.edu/login?url=$@",
+"United States"
+],
+[
+"King Fahd University of Petroleum & Minerals (KFUPM)",
+"https://login.kfupm.idm.oclc.org/login?url=$@",
+"Saudi Arabia"
+],
+[
+"Knowledge Network (NHS Education for Scotland)",
+"https://knowledge.idm.oclc.org/login?url=$@",
+"United Kingdom"
+],
+[
+"Koc School Libraries",
+"https://offcampus.koc.k12.tr/login?url=$@",
+"Türkiye"
+],
+[
+"Korea",
+"https://library.korea.ac.kr/login?url=$@",
+"South Korea"
+],
+[
+"Korea University",
+"https://oca.korea.ac.kr/link.n2s?url=$@",
+"South Korea"
+],
+[
+"Kristiania University College",
+"https://egms.idm.oclc.org/login?url=$@",
+"Norway"
+],
+[
+"KULeuven",
+"https://kuleuven.e-bronnen.be/login?url=$@",
+"Belgium"
+],
+[
+"Kungliga Tekniska Hogskolan",
+"https://focus.lib.kth.se/login?url=$@",
+"Sweden"
+],
+[
+"Kutztown University",
+"https://proxy-kutztown.klnpa.org/login?url=$@",
+"United States"
+],
+[
+"La Sierra",
+"http://ezproxy.lasierra.edu:2048/login?url=$@",
+"United States"
+],
+[
+"La Trobe University",
+"https://ez.library.latrobe.edu.au/login?url=$@",
+"Australia"
+],
+[
+"Lakehead University",
+"https://ezproxy.lakeheadu.ca/login?url=$@",
+"Canada"
+],
+[
+"Lamar State College at Orange",
+"http://ezproxy.lsco.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Lamar University",
+"https://libproxy.lamar.edu/login?url=$@",
+"United States"
+],
+[
+"Lancaster",
+"https://ezproxy.lancs.ac.uk/login?url=$@",
+"United States"
+],
+[
+"Lane Community College",
+"https://lanecc.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Lansing",
+"https://lcc.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Las Positas College",
+"https://lpclibrary.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Laurentian",
+"https://librweb.laurentian.ca/login?url=$@",
+"Canada"
+],
+[
+"Laurentian University",
+"https://login.librweb.laurentian.ca/login?url=$@",
+"Canada"
+],
+[
+"Le Mans Université",
+"https://login.doc-elec.univ-lemans.fr/login?url=$@",
+"France"
+],
+[
+"Leeds Beckett",
+"http://ezproxy.leedsbeckett.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"Legacy Health",
+"https://lhs.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Lehigh",
+"https://ezproxy.lib.lehigh.edu/login?url=$@",
+"United States"
+],
+[
+"Lehigh University",
+"https://login.ezproxy.lib.lehigh.edu/login?url=$@",
+"United States"
+],
+[
+"LeTourneau University",
+"https://research-db.letu.edu/login?url=$@",
+"United States"
+],
+[
+"Lewis & Clark College",
+"https://library.lcproxy.org/login?url=$@",
+"United States"
+],
+[
+"Lietuvos sveikatos mokslų universitetas",
+"http://ezproxy.dbazes.lsmuni.lt:2048/login?url=$@",
+"Lithuania"
+],
+[
+"Lincoln University",
+"https://proxy-lincoln.klnpa.org/login?url=$@",
+"United States"
+],
+[
+"Linfield",
+"https://ezproxy.linfield.edu/login?url=$@",
+"United States"
+],
+[
+"Linköping University",
+"https://login.e.bibl.liu.se/login?url=$@",
+"Sweden"
+],
+[
+"Linnaeus University",
+"https://proxy.lnu.se/login?url=$@",
+"Sweden"
+],
+[
+"Lock Haven University",
+"https://proxy-lhup.klnpa.org/login?url=$@",
+"United States"
+],
+[
+"Lone Star",
+"https://ezproxy.lonestar.edu/login?url=$@",
+"United States"
+],
+[
+"Lone Star College",
+"https://lscsproxy.lonestar.edu/login?url=$@",
+"United States"
+],
+[
+"Longwood",
+"https://login.proxy.longwood.edu/login?url=$@",
+"United States"
+],
+[
+"Louisiana State University",
+"https://libezp.lib.lsu.edu/login?url=$@",
+"United States"
+],
+[
+"Loyola University Chicago",
+"https://flagship.luc.edu/login?url=$@",
+"United States"
+],
+[
+"LSU Health Sciences Center New Orleans",
+"https://lsuhscno.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Ludwig-Maximilians-Universität München",
+"https://emedien.ub.uni-muenchen.de/login?url=$@",
+"Germany"
+],
+[
+"Lulea Tekniska Universitet",
+"https://proxy.lib.ltu.se/login?url=$@",
+"Sweden"
+],
+[
+"Lund University",
+"https://ludwig.lub.lu.se/login?url=$@",
+"Sweden"
+],
+[
+"Luther College",
+"https://proxy.luther.edu/login?url=$@",
+"United States"
+],
+[
+"Luther Seminary",
+"https://luthersem.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Macau University of Science and Technology",
+"https://libezproxy.must.edu.mo/login?url=$@",
+"Macao"
+],
+[
+"MacEwan University",
+"https://ezproxy.macewan.ca/login?url=$@",
+"Canada"
+],
+[
+"Macquarie University",
+"https://simsrad.net.ocs.mq.edu.au/login?qurl=$@",
+"Australia"
+],
+[
+"Mahec Digital Library",
+"http://ezproxy.maheclibrary.org/login?url=$@",
+"United States"
+],
+[
+"Manhattanville",
+"http://librda.mville.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Mansfield University",
+"http://proxy-mansfield.klnpa.org/login?url=$@",
+"United States"
+],
+[
+"Marshall University",
+"https://marshall.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Maryville",
+"https://proxy.library.maryville.edu/login?url=$@",
+"United States"
+],
+[
+"Masaryk University",
+"https://ezproxy.muni.cz/login?url=$@",
+"Czechia"
+],
+[
+"Massachusetts Institute of Technology",
+"https://libproxy.mit.edu/login?url=$@",
+"United States"
+],
+[
+"Maynooth University",
+"https://may.idm.oclc.org/login?url=$@",
+"Ireland"
+],
+[
+"Mayo Clinic",
+"https://mclibrary.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"McGill University",
+"https://proxy.library.mcgill.ca/login?url=$@",
+"Canada"
+],
+[
+"McMaster University",
+"https://libaccess.lib.mcmaster.ca/login?url=$@",
+"Canada"
+],
+[
+"MCPHS (Massachusetts College of Pharmacy and Health Science)",
+"https://ezproxymcp.flo.org/login?qurl=$@",
+"United States"
+],
+[
+"Medical University of South Carolina",
+"https://ezproxy.musc.edu/login?url=$@",
+"United States"
+],
+[
+"Medical University Vienna",
+"https://ez.srv.meduniwien.ac.at/login?url=$@",
+"Austria"
+],
+[
+"MEF University",
+"https://ezproxy.mef.edu.tr/login?url=$@",
+"Türkiye"
+],
+[
+"Memorial University of Newfoundland",
+"https://qe2a-proxy.mun.ca/Login?url=$@",
+"Canada"
+],
+[
+"Metropolitan College of New York",
+"https://ezproxy.mcny.edu/login?qurl=$@",
+"United States"
+],
+[
+"Miami University Oxford Ohio",
+"https://proxy.lib.miamioh.edu/login?url=$@",
+"United States"
+],
+[
+"Michigan State",
+"https://proxy1.cl.msu.edu/login?url=$@",
+"United States"
+],
+[
+"Michigan State University",
+"https://ezproxy.msu.edu/login?url=$@",
+"United States"
+],
+[
+"Michigan Technological",
+"https://services.lib.mtu.edu/login?url=$@",
+"United States"
+],
+[
+"Middlebury",
+"https://ezproxy.middlebury.edu/login?url=$@",
+"United States"
+],
+[
+"Middlesex University London",
+"https://ezproxy.mdx.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"Miles Community College",
+"https://library.milescc.edu:8443/login?url=$@",
+"United States"
+],
+[
+"Millersville University",
+"https://proxy-millersville.klnpa.org/login?url=$@",
+"United States"
+],
+[
+"Minnesota State",
+"https://login.ezproxy.mnsu.edu/login?url=$@",
+"United States"
+],
+[
+"Minot State",
+"http://ezproxy.minotstateu.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Missouri State University",
+"https://proxy.missouristate.edu/login?url=$@",
+"United States"
+],
+[
+"Mohawk College",
+"http://ezproxy.mohawkcollege.ca:2048/login?url=$@",
+"Canada"
+],
+[
+"Molloy",
+"https://molloy.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Monash University",
+"https://go.openathens.net/redirector/www.monash.edu?url=$@",
+"Australia"
+],
+[
+"Montana State",
+"https://proxybz.lib.montana.edu/login?url=$@",
+"United States"
+],
+[
+"Montgomery County",
+"https://ezproxy.mc3.edu/login?url=$@",
+"United States"
+],
+[
+"Monticello",
+"https://tjportal.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Morningside",
+"http://ezproxy.morningside.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Mount Allison University",
+"https://login.libproxy.mta.ca/login?url=$@",
+"Canada"
+],
+[
+"Mount Saint Marys",
+"https://msm.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"MPI for Human Development Berlin",
+"https://ezproxy.mpib-berlin.mpg.de/login?url=$@",
+"Germany"
+],
+[
+"Muhlenberg",
+"https://muhlenberg.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Murray State University",
+"https://ezproxy.waterfield.murraystate.edu/login?url=$@",
+"United States"
+],
+[
+"Mälardalens universitet",
+"https://ep.bib.mdh.se/login?url=$@",
+"Sweden"
+],
+[
+"NASATI",
+"https://dbvista.idm.oclc.org/login?qurl=$@",
+"Vietnam"
+],
+[
+"National College of Natural Medicine",
+"https://ncnm.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"National Institutes of Health",
+"https://ezproxy.nihlibrary.nih.gov/login?url=$@",
+"United States"
+],
+[
+"National Tsing Hua University",
+"https://nthulib-oc.nthu.edu.tw/login?url=$@",
+"Taiwan"
+],
+[
+"National University of Ireland, Galway",
+"https://nuigalway.idm.oclc.org/login?url=$@",
+"Ireland"
+],
+[
+"National University of Kaohsiung",
+"https://libsw.nuk.edu.tw/login?url=$@",
+"Taiwan"
+],
+[
+"National University of Singapore",
+"http://libproxy1.nus.edu.sg/login?url=$@",
+"Singapore"
+],
+[
+"Nazarbayev University",
+"http://ezproxy.nu.edu.kz:2048/login?url=$@",
+"Kazakhstan"
+],
+[
+"Neosho County",
+"https://ezproxy.neosho.edu:2048/login?url=$@",
+"United States"
+],
+[
+"New Mexico Junior",
+"http://ezproxy.nmjc.edu:2048/login?url=$@",
+"United States"
+],
+[
+"New York College of Podiatric Medicine",
+"https://nycpm.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"New York Public Library",
+"https://login.i.ezproxy.nypl.org/login?qurl=$@",
+"United States"
+],
+[
+"New York University (NYU)",
+"https://go.openathens.net/redirector/nyu.edu?url=$@",
+"United States"
+],
+[
+"Newcastle University",
+"https://libproxy.ncl.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"Niagara",
+"http://ezproxy.niagara.edu:2048/login?url=$@",
+"United States"
+],
+[
+"North Carolina A&T State University",
+"https://ncat.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"North Carolina State University",
+"https://proxying.lib.ncsu.edu/index.php?url=$@",
+"United States"
+],
+[
+"North Dakota State University",
+"https://ezproxy.lib.ndsu.nodak.edu/login?url=$@",
+"United States"
+],
+[
+"North Idaho",
+"http://ezproxy1.nic.edu:2048/login?url=$@",
+"United States"
+],
+[
+"North Iowa Area",
+"https://ezproxy.niacc.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Northeastern University",
+"https://ezproxy.neu.edu/login?URL=$@",
+"United States"
+],
+[
+"Northern Arizona",
+"https://libproxy.nau.edu/login?url=$@",
+"United States"
+],
+[
+"Northern Territory Health Library",
+"https://login.www.ezpdhcs.nt.gov.au/login?url=$@",
+"Australia"
+],
+[
+"Northwest Mississippi",
+"http://ezproxy.northwestms.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Northwestern",
+"https://ezproxy.galter.northwestern.edu/login?url=$@",
+"United States"
+],
+[
+"Northwestern University",
+"https://turing.library.northwestern.edu/login?url=$@",
+"United States"
+],
+[
+"Norwegian School of Economics",
+"https://nhh.idm.oclc.org/login?url=$@",
+"Norway"
+],
+[
+"Norwich",
+"https://library.norwich.edu/login?url=$@",
+"United Kingdom"
+],
+[
+"Notre Dame",
+"https://proxy.library.nd.edu/login?url=$@",
+"France"
+],
+[
+"Nottingham Trent University",
+"https://ntu.idm.oclc.org/login?url=$@",
+"United Kingdom"
+],
+[
+"Nova Southeastern",
+"https://ezproxylocal.library.nova.edu/login?url=$@",
+"United States"
+],
+[
+"Nunez Community College",
+"https://nunez.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"NYU Medical",
+"https://ezproxy.med.nyu.edu/login?url=$@",
+"United States"
+],
+[
+"Národní technická knihovna",
+"https://ezproxy.techlib.cz/login/?url=$@",
+"Czechia"
+],
+[
+"Oakland Public Library",
+"https://opl.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Oakland University William Beaumont SOM",
+"https://huaryu.kl.oakland.edu/login?url=$@",
+"United States"
+],
+[
+"Oberlin",
+"https://ezproxy.oberlin.edu/login?url=$@",
+"United States"
+],
+[
+"Observatoire de Paris",
+"https://ezproxy.obspm.fr/login?url=$@",
+"France"
+],
+[
+"OCAD",
+"https://ocadu.idm.oclc.org/login?url=$@",
+"Canada"
+],
+[
+"Ohio State University",
+"https://proxy.lib.ohio-state.edu/login?url=$@",
+"United States"
+],
+[
+"Ohio University",
+"https://proxy2.library.ohio.edu/login?url=$@",
+"United States"
+],
+[
+"Oklahoma Baptist",
+"http://ezproxy.okbu.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Oklahoma Christian",
+"http://proxy.oc.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Oklahoma State",
+"https://login.argo.library.okstate.edu/login?url=$@",
+"United States"
+],
+[
+"Oklahoma State University Tulsa",
+"http://ezproxy.osu-tulsa.okstate.edu/login?url=$@",
+"United States"
+],
+[
+"Old Dominion University",
+"https://proxy.lib.odu.edu/login?url=$@",
+"United States"
+],
+[
+"Open University",
+"https://libezproxy.open.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"Ottawa Public Library",
+"https://ezproxy.biblioottawalibrary.ca/login?url=$@",
+"Canada"
+],
+[
+"Oxford Brookes University",
+"https://oxfordbrookes.idm.oclc.org/login?url=$@",
+"United Kingdom"
+],
+[
+"Pace University",
+"https://rlib.pace.edu/login?url=$@",
+"United States"
+],
+[
+"Pacific Lutheran",
+"https://ezproxy.plu.edu/login?url=$@",
+"United States"
+],
+[
+"Pacifica Graduate Institute",
+"https://pgi.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Paracelsus Medizinischen PrivatUni",
+"https://ez.srv.pmu.ac.at/login?url=$@",
+"Austria"
+],
+[
+"Peninsula Library System",
+"https://login.ezproxy.plsinfo.org/login?url=$@",
+"United States"
+],
+[
+"Pennsylvania State University",
+"https://ezaccess.libraries.psu.edu/login?url=$@",
+"United States"
+],
+[
+"Pepperdine",
+"https://lib.pepperdine.edu/login?url=$@",
+"United States"
+],
+[
+"Piedmont Virginia Community College",
+"https://ezpvcc.vccs.edu:2443/login?url=$@",
+"United States"
+],
+[
+"Plymouth",
+"https://plymouth.idm.oclc.org/login?url=$@",
+"United Kingdom"
+],
+[
+"Politecnico di Torino",
+"https://www.ezproxy.biblio.polito.it/login?url=$@",
+"Italy"
+],
+[
+"Pontificia Universidad Católica de Chile",
+"http://ezproxy.puc.cl/login?url=$@",
+"Chile"
+],
+[
+"Portland State",
+"http://proxy.lib.pdx.edu/login?url=$@",
+"United States"
+],
+[
+"Prairie View A M",
+"https://pvamu.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Princeton University",
+"http://ezproxy.princeton.edu/login?url=$@",
+"United States"
+],
+[
+"Purchase",
+"http://ezproxy.purchase.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Queen Mary University of London",
+"https://login.ezproxy.library.qmul.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"Queen Mary, University of London",
+"https://ezproxy.library.qmul.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"Queen's University",
+"https://proxy.queensu.ca/login?qurl=$@",
+"Canada"
+],
+[
+"Queens",
+"https://proxy.queensu.ca/login?url=$@",
+"United States"
+],
+[
+"Queensland University of Teachnology",
+"https://go.openathens.net/redirector/qut.edu.au?url=$@",
+"Australia"
+],
+[
+"Quinnipiac University",
+"https://libraryproxy.quinnipiac.edu/login?url=$@",
+"United States"
+],
+[
+"Quinsigamond Community College",
+"https://ezproxyqcc.helmlib.org/login?url=$@",
+"United States"
+],
+[
+"Reed College",
+"https://reed.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Regis",
+"https://dml.regis.edu/login?url=$@",
+"United States"
+],
+[
+"Rensselaer Polytechnic Institute",
+"https://libproxy.rpi.edu/login?url=$@",
+"United States"
+],
+[
+"Rice University",
+"https://login.ezproxy.rice.edu/login?url=$@",
+"United States"
+],
+[
+"Ripon",
+"https://login.ripon.idm.oclc.org/login?qurl=$@",
+"United Kingdom"
+],
+[
+"RIT",
+"https://ezproxy.rit.edu/login?url=$@",
+"United States"
+],
+[
+"Robert Morris University",
+"https://reddog.rmu.edu/login?url=$@",
+"United States"
+],
+[
+"Rollins",
+"http://ezproxy.rollins.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Rosalind Franklin University",
+"https://rosalindfranklin.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Rosemont",
+"https://rosemont.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Roskilde University (Royal Danish Library)",
+"https://login.kb-ruc.idm.oclc.org/login?qurl=$@",
+"Denmark"
+],
+[
+"Rowan",
+"https://ezproxy.rowan.edu/login?url=$@",
+"United States"
+],
+[
+"Royal College of Nursing",
+"https://rcn.idm.oclc.org/login?url=$@",
+"United Kingdom"
+],
+[
+"Royal College of Surgeons in Ireland - Medical University of Bahrain",
+"https://login.ezproxy.rcsi.com/login?url=$@",
+"Bahrain"
+],
+[
+"Royal Perth Hospital",
+"https://login.rplibresources.health.wa.gov.au/login?url=$@",
+"Australia"
+],
+[
+"Rutgers University",
+"https://proxy.libraries.rutgers.edu/login?url=$@",
+"United Kingdom"
+],
+[
+"Saint Louis",
+"https://ezp.slu.edu/login?url=$@",
+"United States"
+],
+[
+"Saint Marys College CA",
+"https://stmarys-ca.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Saint Michaels",
+"https://library.smcvt.edu/login?url=$@",
+"United States"
+],
+[
+"Salem State",
+"http://corvette.salemstate.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Salford University",
+"https://salford.idm.oclc.org/login?url=$@",
+"United Kingdom"
+],
+[
+"Salus University",
+"http://salus.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Sam Houston State University",
+"https://shsu.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"San Diego State",
+"https://libproxy.sdsu.edu/login?url=$@",
+"United States"
+],
+[
+"San Francisco Public Library",
+"https://ezproxy.sfpl.org/login?url=$@",
+"United States"
+],
+[
+"San Francisco State",
+"https://jpllnet.sfsu.edu/login?url=$@",
+"United States"
+],
+[
+"San Jose City College",
+"https://login.sjccezproxy.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"San Jose State University",
+"https://libaccess.sjlibrary.org/login?url=$@",
+"United States"
+],
+[
+"San José Public Library",
+"https://login.sjezpt01.sjlibrary.org/login?url=$@",
+"United States"
+],
+[
+"Santa Clara County Library",
+"https://rpa.sccl.org/login?url=$@",
+"United States"
+],
+[
+"Sapienza Università di Roma",
+"https://login.ezproxy.uniroma1.it/login?url=$@",
+"Italy"
+],
+[
+"Sarah Lawrence",
+"https://remote.slc.edu/login?url=$@",
+"United States"
+],
+[
+"Saskatchewan Health Information Resource Partnership",
+"https://ezproxy.shirp.ca/login?url=$@",
+"Canada"
+],
+[
+"Seattle Pacific University",
+"https://ezproxy.spu.edu/login?url=$@",
+"United States"
+],
+[
+"Seattle Public Library",
+"https://ezproxy.spl.org/login?url=$@",
+"United States"
+],
+[
+"Seoul National University",
+"https://lib.snu.ac.kr/user/login?proxyurl=$@",
+"South Korea"
+],
+[
+"Sheffield Hallam University",
+"https://hallam.idm.oclc.org/login?url=$@",
+"United Kingdom"
+],
+[
+"Shippensburg University",
+"https://proxy-ship.klnpa.org/login?url=$@",
+"United States"
+],
+[
+"Siberian Federal University",
+"https://libproxy.bik.sfu-kras.ru/login?url=$@",
+"Russia"
+],
+[
+"Siena",
+"http://ezproxy.siena.edu:2048/login?url=$@",
+"Italy"
+],
+[
+"Simon Fraser University",
+"https://proxy.lib.sfu.ca/login?url=$@",
+"Canada"
+],
+[
+"Singapore Management University (SMU)",
+"https://libproxy.smu.edu.sg/login?url=$@",
+"Singapore"
+],
+[
+"Slippery Rock University",
+"https://proxy-sru.klnpa.org/login?url=$@",
+"United States"
+],
+[
+"Smith",
+"http://libproxy.smith.edu:2048/login?url=$@",
+"United States"
+],
+[
+"SNDL Systeme National de Documentation en Ligne",
+"https://www.sndl1.arn.dz/login?url=$@",
+"Algeria"
+],
+[
+"Sofia",
+"http://ezproxy.sofia.edu:2048/login?url=$@",
+"Bulgaria"
+],
+[
+"Solano",
+"https://ezproxy.solano.edu/login?url=$@",
+"United States"
+],
+[
+"Sonoma State",
+"https://sonoma.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Sorbonne Université",
+"https://accesdistant.sorbonne-universite.fr/login?url=$@",
+"France"
+],
+[
+"South and East Metropolitan Health Service",
+"https://login.smhslibresources.health.wa.gov.au/login?url=$@",
+"Australia"
+],
+[
+"South Asian University (SAU)",
+"https://sau.idm.oclc.org/login?url=$@",
+"India"
+],
+[
+"South Dakota State University",
+"https://excelsior.sdstate.edu/login?url=$@",
+"United States"
+],
+[
+"South Texas",
+"http://ezproxy.southtexascollege.edu:2048/login?url=$@",
+"United States"
+],
+[
+"South-Eastern Finland University of Applied Sciences",
+"https://ezproxy.xamk.fi/login?url=$@",
+"Finland"
+],
+[
+"Southern College of Optometry",
+"https://sco.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Southern Connecticut State University",
+"https://scsu.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Southern Illinois University Carbondale",
+"https://proxy.lib.siu.edu/login?url=$@",
+"United States"
+],
+[
+"Southern Methodist",
+"https://proxy.libraries.smu.edu/login?url=$@",
+"United States"
+],
+[
+"Southwestern Oklahoma State University",
+"https://libnet.swosu.edu/login?url=$@",
+"United States"
+],
+[
+"St Edwards University in Austin",
+"https://ezproxy.stedwards.edu/login?url=$@",
+"United States"
+],
+[
+"St Louis",
+"https://ezproxy.stlcc.edu/login?url=$@",
+"United States"
+],
+[
+"St Olaf",
+"https://ezproxy.stolaf.edu/login?url=$@",
+"United States"
+],
+[
+"St Vincents Health Australia",
+"https://svhm.idm.oclc.org/login?url=$@",
+"Australia"
+],
+[
+"St. Francis Xavier University",
+"https://libproxy.stfx.ca/login?url=$@",
+"Canada"
+],
+[
+"St. John's University",
+"https://jerome.stjohns.edu/login?url=$@",
+"United States"
+],
+[
+"St. Lawrence University",
+"https://stlawu.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Stanford",
+"https://laneproxy.stanford.edu/login?url=$@",
+"United States"
+],
+[
+"Stanford University",
+"https://stanford.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"State Library of New South Wales",
+"https://ezproxy.sl.nsw.gov.au/login?url=$@",
+"Australia"
+],
+[
+"State Library of Pennsylvania",
+"https://proxy-stlib.klnpa.org/login?url=$@",
+"United States"
+],
+[
+"Stockholm University",
+"https://ezp.sub.su.se/login?url=$@",
+"Sweden"
+],
+[
+"Stony Brook University",
+"http://ezproxy.hsclib.sunysb.edu/login?url=$@",
+"United States"
+],
+[
+"Stony Brook University West Campus",
+"https://proxy.library.stonybrook.edu/login?url=$@",
+"United States"
+],
+[
+"Strathmore",
+"https://ezproxy.library.strathmore.edu/login?url=$@",
+"United States"
+],
+[
+"SUNY at Geneseo",
+"http://proxy.geneseo.edu:2048/login?url=$@",
+"United States"
+],
+[
+"SUNY Buffalo State",
+"http://proxy.buffalostate.edu:2048/login?url=$@",
+"United States"
+],
+[
+"SUNY Cortland",
+"https://libproxy.cortland.edu/login?url=$@",
+"United States"
+],
+[
+"SUNY Downstate",
+"https://newproxy.downstate.edu/login?url=$@",
+"United States"
+],
+[
+"SUNY Environmental Science and Forestry",
+"https://esf.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"SUNY Farmingdale State",
+"http://hs1.farmingdale.edu:2048/login?url=$@",
+"United States"
+],
+[
+"SUNY Jefferson",
+"http://jccweb.sunyjefferson.edu:2048/login?url=$@",
+"United States"
+],
+[
+"SUNY New Paltz",
+"https://libdatabase.newpaltz.edu/login?url=$@",
+"United States"
+],
+[
+"SUNY Onondaga",
+"http://ezproxy.sunyocc.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Swarthmore",
+"https://proxy.swarthmore.edu/login?url=$@",
+"United States"
+],
+[
+"Swedish Defence University",
+"https://login.proxy.annalindhbiblioteket.se/login?url=$@",
+"Sweden"
+],
+[
+"Swinburne University",
+"https://go.openathens.net/redirector/swin.edu.au?url=$@",
+"Australia"
+],
+[
+"Syracuse",
+"https://libezproxy.syr.edu/login?url=$@",
+"United States"
+],
+[
+"Syracuse University",
+"https://login.libezproxy2.syr.edu/login?url=$@",
+"United States"
+],
+[
+"Tallinna Ulikool",
+"https://ezproxy.tlu.ee/login?url=$@",
+"Estonia"
+],
+[
+"Tampere University",
+"https://libproxy.tuni.fi/login?url=$@",
+"Finland"
+],
+[
+"Tartu Ulikooli",
+"https://ezproxy.utlib.ut.ee/login?url=$@",
+"Estonia"
+],
+[
+"Taylor's University",
+"https://ezproxy.taylors.edu.my/login?url=$@",
+"Malaysia"
+],
+[
+"Technical University of Denmark",
+"https://proxy.findit.cvt.dk/login?url=$@",
+"Denmark"
+],
+[
+"Technische Hochschule Ingolstadt",
+"https://thi.idm.oclc.org/login?url=$@",
+"Germany"
+],
+[
+"Temple University",
+"https://libproxy.temple.edu/login?url=$@",
+"United States"
+],
+[
+"Tennessee Tech",
+"https://login.ezproxy.tntech.edu/login?qurl=$@",
+"United States"
+],
+[
+"Texas A M",
+"http://lib-ezproxy.tamu.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Texas A&M University-Commerce",
+"https://login.proxy.tamuc.edu/login?url=$@",
+"United States"
+],
+[
+"Texas A&M University-Texarkana",
+"https://login.tamut.idm.oclc.org/login?qurl=$@",
+"United States"
+],
+[
+"Texas A&M Universtiy",
+"https://ezproxy.library.tamu.edu/login?url=$@",
+"United States"
+],
+[
+"Texas State University",
+"https://login.libproxy.txstate.edu/login?qurl=$@",
+"United States"
+],
+[
+"Texas Tech",
+"http://ezp.lib.ttu.edu/login?url=$@",
+"United States"
+],
+[
+"Texas Tech University Health Sciences Center",
+"http://ezproxy.ttuhsc.edu/login?url=$@",
+"United States"
+],
+[
+"Texas Wesleyan",
+"https://ejwl.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"The American College of Greece",
+"https://acg.idm.oclc.org/login?url=$@",
+"Greece"
+],
+[
+"The Chinese University of Hong Kong",
+"http://easyaccess.lib.cuhk.edu.hk/login?url=$@",
+"Hong Kong"
+],
+[
+"The Education University of Hong Kong",
+"https://ezproxy.eduhk.hk/login?qurl=$@",
+"Hong Kong"
+],
+[
+"The Hong Kong Polytechnic University",
+"https://ezproxy.lb.polyu.edu.hk/login?url=$@",
+"Hong Kong"
+],
+[
+"The University at Buffalo",
+"https://gate.lib.buffalo.edu/login?url=$@",
+"United States"
+],
+[
+"The University of Manchester",
+"https://manchester.idm.oclc.org/login?url=$@",
+"United Kingdom"
+],
+[
+"Trent University",
+"https://proxy1.lib.trentu.ca/login?url=$@",
+"Canada"
+],
+[
+"Tufts University",
+"http://ezproxy.library.tufts.edu/login?url=$@",
+"United States"
+],
+[
+"Turun yliopisto",
+"http://ezproxy.utu.fi:2048/login?url=$@",
+"Finland"
+],
+[
+"UC Berkeley",
+"https://libproxy.berkeley.edu/login?url=$@",
+"United States"
+],
+[
+"UIC Peoria Library",
+"https://proxy.cc.uic.edu/login?url=$@",
+"United States"
+],
+[
+"Uni Heidelberg Medizinischen Fakultat Mannheim",
+"https://ezproxy.medma.uni-heidelberg.de/login?url=$@",
+"Germany"
+],
+[
+"Univeristy of New Mexico",
+"https://libproxy.unm.edu/login?url=$@",
+"United States"
+],
+[
+"Universal College of Learning",
+"https://ezproxy.ucol.ac.nz/login?url=$@",
+"New Zealand"
+],
+[
+"Universidad Complutense de Madrid",
+"https://bucm.idm.oclc.org/login?url=$@",
+"Spain"
+],
+[
+"Universidad Cooperativa de Colombia",
+"https://bbibliograficas.ucc.edu.co/login?url=$@",
+"Colombia"
+],
+[
+"Universidad de Chile",
+"https://uchile.idm.oclc.org/login?url=$@",
+"Chile"
+],
+[
+"Universidad de Guadalajara",
+"https://login.wdg.biblio.udg.mx:8443/login?url=$@",
+"Mexico"
+],
+[
+"Universidad de los Andes",
+"https://login.ezproxy.uniandes.edu.co:8443/login?url=$@",
+"Colombia"
+],
+[
+"Universidad de Navarra",
+"http://ezproxy.unav.es:2048/login?url=$@",
+"Colombia"
+],
+[
+"Universidad de Oviedo",
+"https://uniovi.idm.oclc.org/login?url=$@",
+"Spain"
+],
+[
+"Universidad del Valle",
+"https://bd.univalle.edu.co/login?url=$@",
+"Colombia"
+],
+[
+"Universidad Nacional Autónoma de México",
+"http://pbidi.unam.mx:8080/login?url=$@",
+"Mexico"
+],
+[
+"Universidade da Coruña (UdC)",
+"https://accedys.udc.es/login?url=$@",
+"Spain"
+],
+[
+"Universidade de Santiago de Compostela (BUSC)",
+"https://ezbusc.usc.gal/login?url=$@",
+"Spain"
+],
+[
+"Universita degli studi di Milano",
+"https://ezproxy.pros.lib.unimi.it/login?url=$@",
+"Italy"
+],
+[
+"Universita degli Studi di Salerno",
+"https://unisa.idm.oclc.org/login?url=$@",
+"Italy"
+],
+[
+"Universita degli Studi di Trento",
+"https://ezp.biblio.unitn.it/login?url=$@",
+"Italy"
+],
+[
+"Universitas Indonesia",
+"https://remote-lib.ui.ac.id/login?url=$@",
+"Indonesia"
+],
+[
+"Universitat Politècnica de Catalunya",
+"https://recursos.biblioteca.upc.edu/login?url=$@",
+"Spain"
+],
+[
+"Universite dAngers",
+"https://buadistant.univ-angers.fr/login?url=$@",
+"France"
+],
+[
+"Universite de Bourgogne",
+"https://proxy-scd.u-bourgogne.fr/login?url=$@",
+"France"
+],
+[
+"Universite de la Reunion",
+"https://elgebar.univ-reunion.fr/login?url=$@",
+"Réunion"
+],
+[
+"Universite de Lorraine",
+"https://bases-doc.univ-lorraine.fr/login?url=$@",
+"France"
+],
+[
+"Universite de Nice Sophia Antipolis",
+"https://proxy.unice.fr/login?url=$@",
+"France"
+],
+[
+"Universite du Quebec a Chicoutimi",
+"https://sbiproxy.uqac.ca/login?url=$@",
+"Canada"
+],
+[
+"Universite Ouest Nanterre La Defense",
+"http://faraway.u-paris10.fr/login?url=$@",
+"France"
+],
+[
+"Universite Rennes 2",
+"https://distant.bu.univ-rennes2.fr/login?url=$@",
+"France"
+],
+[
+"Universiteit Hasselt",
+"https://login.bib-proxy.uhasselt.be/login?url=$@",
+"Belgium"
+],
+[
+"University at Albany, State University of New York (SUNY)",
+"https://libproxy.albany.edu/login?url=$@",
+"United States"
+],
+[
+"University College Cork",
+"https://ucc.idm.oclc.org/login?url=$@",
+"Ireland"
+],
+[
+"University College London",
+"https://libproxy.ucl.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"University Giessen",
+"https://ezproxy.uni-giessen.de/login?url=$@",
+"Germany"
+],
+[
+"University of Akron",
+"http://ezproxy.uakron.edu:2048/login?url=$@",
+"United States"
+],
+[
+"University of Alabama",
+"https://libdata.lib.ua.edu/login?url=$@",
+"United States"
+],
+[
+"University of Alberta",
+"https://login.ezproxy.library.ualberta.ca/login?url=$@",
+"Canada"
+],
+[
+"University of Applied Sciences Upper Austria",
+"https://fhooe.idm.oclc.org/login?url=$@",
+"Austria"
+],
+[
+"University of Arkansas for Medical Sciences",
+"https://ezproxy.libproxy.uams.edu/login?url=$@",
+"United States"
+],
+[
+"University of Auckland",
+"https://go.openathens.net/redirector/auckland.ac.nz?url=$@",
+"New Zealand"
+],
+[
+"University of Bath",
+"https://libproxy.bath.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"University of Bradford",
+"https://brad.idm.oclc.org/login?url=$@",
+"United Kingdom"
+],
+[
+"University of Brighton",
+"https://ezproxy.brighton.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"University of Bristol",
+"https://bris.idm.oclc.org/login?url=$@",
+"United Kingdom"
+],
+[
+"University of Calgary",
+"https://login.ezproxy.lib.ucalgary.ca/login?url=$@",
+"Canada"
+],
+[
+"University of California San Francisco",
+"https://ucsf.idm.oclc.org/login?qurl=$@",
+"United States"
+],
+[
+"University of Canberra",
+"https://login.ezproxy.canberra.edu.au/login?url=$@",
+"Australia"
+],
+[
+"University of Cape Town",
+"https://ezproxy.uct.ac.za/login?url=$@",
+"South Africa"
+],
+[
+"University of Central Florida",
+"https://go.openathens.net/redirector/ucf.edu?url=$@",
+"United States"
+],
+[
+"University of Chicago",
+"https://proxy.uchicago.edu/login?url=$@",
+"United States"
+],
+[
+"University of Cincinnati",
+"https://uc.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"University of Colorado Boulder",
+"https://colorado.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"University of Connecticut",
+"https://ezproxy.lib.uconn.edu/login?url=$@",
+"United States"
+],
+[
+"University of Connecticut Health",
+"https://online.uchc.edu/login?qurl=$@",
+"United States"
+],
+[
+"University of Dayton",
+"https://libproxy.udayton.edu/login?url=$@",
+"United States"
+],
+[
+"University of Denver",
+"https://du.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"University of Detroit Mercy",
+"https://detroitmercy.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"University of Dubuque",
+"http://ezproxy.dbq.edu:2048/login?url=$@",
+"United States"
+],
+[
+"University of Dundee",
+"http://libproxy.dundee.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"University of Eastern Finland",
+"https://ezproxy.uef.fi:2443/login?url=$@",
+"Finland"
+],
+[
+"University of Edinburgh",
+"https://ezproxy.is.ed.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"University of Georgia",
+"http://proxy-remote.galib.uga.edu/login?url=$@",
+"United States"
+],
+[
+"University of Gothenburg",
+"https://ezproxy.ub.gu.se/login?url=$@",
+"Sweden"
+],
+[
+"University of Groningen",
+"https://login.proxy-ub.rug.nl/login?url=$@",
+"Netherlands"
+],
+[
+"University of Haifa",
+"https://ezproxy.haifa.ac.il/login?url=$@",
+"Israel"
+],
+[
+"University of Hong Kong Libraries",
+"https://eproxy.lib.hku.hk/login?url=$@",
+"Hong Kong"
+],
+[
+"University of Houston",
+"https://ezproxy.lib.uh.edu/login?url=$@",
+"United States"
+],
+[
+"University of Illinois at Urbana-Champaign",
+"https://proxy2.library.illinois.edu/login?url=$@",
+"United States"
+],
+[
+"University of Indianapolis",
+"https://ezproxy.uindy.edu/login?url=$@",
+"United States"
+],
+[
+"University of Iowa",
+"https://login.proxy.lib.uiowa.edu/login?qurl=$@",
+"United States"
+],
+[
+"University of Kansas",
+"http://www2.lib.ku.edu:2048/login?url=$@",
+"United States"
+],
+[
+"University of Kentucky",
+"https://ezproxy.uky.edu/login?url=$@",
+"United States"
+],
+[
+"University of Leeds",
+"https://go.openathens.net/redirector/leeds.ac.uk?url=$@",
+"United Kingdom"
+],
+[
+"University of Leicester",
+"https://ezproxy.lib.le.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"University of Liverpool",
+"https://liverpool.idm.oclc.org/login?url=$@",
+"United Kingdom"
+],
+[
+"University of Louisville",
+"https://echo.louisville.edu/login?url=$@",
+"United States"
+],
+[
+"University of Macau",
+"https://libezproxy.umac.mo/login?url=$@",
+"Macao"
+],
+[
+"University of Maine System",
+"http://www.library.umaine.edu/auth/EZProxy/test/authej.asp?url=$@",
+"United States"
+],
+[
+"University of Malta",
+"https://ejournals.um.edu.mt/login/?url=$@",
+"Malta"
+],
+[
+"University of Manitoba",
+"https://uml.idm.oclc.org/login?url=$@",
+"Canada"
+],
+[
+"University of Maribor (Univerza v Mariboru)",
+"https://eviri.lib1.ukm.um.si/login?qurl=$@",
+"Slovenia"
+],
+[
+"University of Maryland, Baltimore County (UMBC)",
+"https://proxy-bc.researchport.umd.edu/login?url=$@",
+"United States"
+],
+[
+"University of Maryland, College Park",
+"https://proxy-um.researchport.umd.edu/login?url=$@",
+"United States"
+],
+[
+"University of Massachusetts Dartmouth",
+"https://libproxy.umassd.edu/login?url=$@",
+"United States"
+],
+[
+"University of Massachusetts Medical School",
+"https://login.umassmed.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"University of Massachusetts, Amherst",
+"http://silk.library.umass.edu/login?url=$@",
+"United States"
+],
+[
+"University of Miami",
+"https://access.library.miami.edu/login?url=$@",
+"United States"
+],
+[
+"University of Michigan",
+"http://proxy.lib.umich.edu/login?url=$@",
+"United States"
+],
+[
+"University of Michigan-Flint",
+"https://libproxy.umflint.edu/login?url=$@",
+"United States"
+],
+[
+"University of Minnesota",
+"https://login.ezproxy.lib.umn.edu/login?url=$@",
+"United States"
+],
+[
+"University of Minnesota Duluth",
+"https://login.libpdb.d.umn.edu:2443/login?url=$@",
+"United States"
+],
+[
+"University of Minnesota Morris",
+"http://ezproxy.morris.umn.edu/login?url=$@",
+"United States"
+],
+[
+"University of Mississippi",
+"https://umiss.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"University of Missouri",
+"https://proxy.mul.missouri.edu/login?url=$@",
+"United States"
+],
+[
+"University of Missouri - St. Louis",
+"https://ezproxy.umsl.edu/login?url=$@",
+"United States"
+],
+[
+"University of Montevallo",
+"http://ezproxy.montevallo.edu:2048/login?url=$@",
+"United States"
+],
+[
+"University of Nebraska - Lincoln",
+"https://login.libproxy.unl.edu/login?url=$@",
+"United States"
+],
+[
+"University of Nevada Reno",
+"https://unr.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"University of Nevada, Las Vegas",
+"https://login.ezproxy.library.unlv.edu/login?url=$@",
+"United States"
+],
+[
+"University of New Brunswick",
+"https://login.proxy.hil.unb.ca/login?url=$@",
+"Canada"
+],
+[
+"University of New England",
+"https://une.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"University of New South Wales (UNSW)",
+"https://login.wwwproxy1.library.unsw.edu.au/login?qurl=$@",
+"Australia"
+],
+[
+"University of North Alabama",
+"https://ezproxy.una.edu/login?url=$@",
+"United States"
+],
+[
+"University of North Carolina at Chapel Hill",
+"https://login.libproxy.lib.unc.edu/login?url=$@",
+"United States"
+],
+[
+"University of North Carolina Wilmington",
+"https://liblink.uncw.edu/login?url=$@",
+"United States"
+],
+[
+"University of North Dakota",
+"https://login.ezproxy.library.und.edu/login?url=$@",
+"United States"
+],
+[
+"University of North Texas",
+"https://libproxy.library.unt.edu/login?url=$@",
+"United States"
+],
+[
+"University of Northern Iowa",
+"https://login.proxy.lib.uni.edu/login?url=$@",
+"United States"
+],
+[
+"University of Oklahoma",
+"https://ezproxy.lib.ou.edu/login?url=$@",
+"United States"
+],
+[
+"University of Ontario Institute of Technology",
+"https://uproxy.library.dc-uoit.ca/login?url=$@",
+"Canada"
+],
+[
+"University of Oregon",
+"https://uoregon.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"University of Oslo",
+"https://login.ezproxy.uio.no/login?url=$@",
+"Norway"
+],
+[
+"University of Ottawa",
+"https://login.proxy.bib.uottawa.ca/login?url=$@",
+"Canada"
+],
+[
+"University of Oxford",
+"https://ezproxy-prd.bodleian.ox.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"University of Pennsylvania",
+"https://proxy.library.upenn.edu/login?url=$@",
+"United States"
+],
+[
+"University of Pittsburgh",
+"https://pitt.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"University of Portland",
+"https://login.uportland.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"University of Pretoria",
+"https://uplib.idm.oclc.org/login?url=$@",
+"South Africa"
+],
+[
+"University of Prince Edward Island",
+"https://proxy.library.upei.ca/login?url=$@",
+"Canada"
+],
+[
+"University of Rhode Island",
+"https://uri.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"University of Richmond",
+"https://newman.richmond.edu/login?url=$@",
+"United States"
+],
+[
+"University of Rochester",
+"https://ezp.lib.rochester.edu/login?url=$@",
+"United States"
+],
+[
+"University of San Diego",
+"https://sandiego.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"University of Saskatchewan",
+"https://cyber.usask.ca/login?url=$@",
+"Canada"
+],
+[
+"University of Sheffield",
+"https://sheffield.idm.oclc.org/login?url=$@",
+"United Kingdom"
+],
+[
+"University of South Alabama",
+"https://libproxy.usouthal.edu/login?url=$@",
+"United States"
+],
+[
+"University of South Florida",
+"http://ezproxy.lib.usf.edu/login?url=$@",
+"United States"
+],
+[
+"University of Southern California",
+"https://libproxy.usc.edu/login?url=$@",
+"United States"
+],
+[
+"University of Southern Queensland",
+"https://ezproxy.usq.edu.au/login?url=$@",
+"Australia"
+],
+[
+"University of St Andrews",
+"https://ezproxy.st-andrews.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"University of St Francis",
+"https://ezproxy.stfrancis.edu/login?url=$@",
+"United States"
+],
+[
+"University of St. Thomas",
+"https://login.ezproxy.stthomas.edu/login?url=$@",
+"United States"
+],
+[
+"University of Stavanger",
+"https://ezproxy.uis.no/login?url=$@",
+"Norway"
+],
+[
+"University of Stirling",
+"https://ezproxy.stir.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"University of Strathclyde",
+"https://proxy.lib.strath.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"University of Sussex",
+"http://ezproxy.sussex.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"University of Sydney",
+"http://ezproxy.library.usyd.edu.au/login?url=$@",
+"Australia"
+],
+[
+"University of Tasmania",
+"https://ezproxy.utas.edu.au/login?url=$@",
+"Australia"
+],
+[
+"University of Technology, Sydney",
+"https://ezproxy.lib.uts.edu.au/login?url=$@",
+"Australia"
+],
+[
+"University of Tennessee Chattanooga",
+"https://proxy.lib.utc.edu/login?url=$@",
+"United States"
+],
+[
+"University of Tennessee Health Science Center",
+"https://login.ezproxy.uthsc.edu/login?qurl=$@",
+"United States"
+],
+[
+"University of Tennessee Health Science Center ( UTHSC )",
+"https://ezproxy.uthsc.edu/login?url=$@",
+"United States"
+],
+[
+"University of Tennessee, Knoxville",
+"https://utk.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"University of Texas at Austin",
+"https://ezproxy.lib.utexas.edu/login?url=$@",
+"United States"
+],
+[
+"University of Texas at San Antonio",
+"https://login.libweb.lib.utsa.edu/login?url=$@",
+"United States"
+],
+[
+"University of Texas Medical Branch",
+"https://libux.utmb.edu/login?url=$@",
+"United States"
+],
+[
+"University of Texas Rio Grande Valley",
+"http://ezhost.utrgv.edu:2048/login?url=$@",
+"United States"
+],
+[
+"University of Texas Southwestern Medical Center (UTSW)",
+"https://login.foyer.swmed.edu/login?url=$@",
+"United States"
+],
+[
+"University of the Incarnate Word",
+"https://uiwtx.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"University of the Philippines College of Engineering",
+"https://ezproxy.engglib.upd.edu.ph/login?url=$@",
+"Philippines"
+],
+[
+"University of the West Indies at Mona",
+"https://rproxy.uwimona.edu.jm/login?url=$@",
+""
+],
+[
+"University of the Witwatersrand",
+"https://innopac.wits.ac.za/validate?url=$@",
+"South Africa"
+],
+[
+"University of Toronto",
+"https://myaccess.library.utoronto.ca/login?url=$@",
+"Canada"
+],
+[
+"University of Tsukuba",
+"http://ezproxy.tulips.tsukuba.ac.jp/login?url=$@",
+"Japan"
+],
+[
+"University of Utah",
+"https://login.ezproxy.lib.utah.edu/login?url=$@",
+"United States"
+],
+[
+"University of Vermont",
+"https://login.ezproxy.uvm.edu/login?url=$@",
+"United States"
+],
+[
+"University of Victoria",
+"https://login.ezproxy.library.uvic.ca/login?url=$@",
+"Canada"
+],
+[
+"University of Washington",
+"https://offcampus.lib.washington.edu/login?url=$@",
+"United States"
+],
+[
+"University of Waterloo",
+"https://proxy.lib.uwaterloo.ca/login?url=$@",
+"Canada"
+],
+[
+"University of West London",
+"https://ezproxy.uwl.ac.uk/login?url=$@",
+"United Kingdom"
+],
+[
+"University of Western Cape",
+"https://ezproxy.uwc.ac.za/login?url=$@",
+"South Africa"
+],
+[
+"University of Western Ontario",
+"https://www.lib.uwo.ca/cgi-bin/ezpauthn.cgi?url=$@",
+"Canada"
+],
+[
+"University of Windsor",
+"http://ezproxy.uwindsor.ca/login?url=$@",
+"Canada"
+],
+[
+"University of Wisconsin - Milwaukee",
+"https://ezproxy.lib.uwm.edu/login?url=$@",
+"United States"
+],
+[
+"University of Wisconsin Madison",
+"https://ezproxy.library.wisc.edu/login?url=$@",
+"United States"
+],
+[
+"University of Wisconsin Oshkosh",
+"https://www.remote.uwosh.edu/login?url=$@",
+"United States"
+],
+[
+"University of Wisconsin Whitewater",
+"https://libproxy.uww.edu:9443/login?url=$@",
+"United States"
+],
+[
+"University of Wisconsin-Eau Claire",
+"https://login.proxy.uwec.edu/login?qurl=$@",
+"United States"
+],
+[
+"University of Wisconsin-Green Bay",
+"https://ezproxy.uwgb.edu:2443/login?url=$@",
+"United States"
+],
+[
+"University of Wisconsin-La Crosse",
+"https://libweb.uwlax.edu/login?url=$@",
+"United States"
+],
+[
+"University of Wisconsin-Parkside",
+"http://libraryproxy.uwp.edu:2048/login?url=$@",
+"United States"
+],
+[
+"University of Wisconsin-Platteville",
+"https://login.ezproxy.uwplatt.edu/login?url=$@",
+"United States"
+],
+[
+"University of Wisconsin-River Falls",
+"http://ezproxy.uwrf.edu:2048/login?url=$@",
+"United States"
+],
+[
+"University Rennes 1",
+"https://passerelle.univ-rennes1.fr/login?url=$@",
+"France"
+],
+[
+"University West",
+"https://ezproxy.server.hv.se/login?url=$@",
+"Sweden"
+],
+[
+"Università degli Studi dell'Aquila",
+"https://login.univaq.idm.oclc.org/login?url=$@",
+"Italy"
+],
+[
+"Università degli Studi dell'Insubria",
+"https://login.insubria.idm.oclc.org/login?qurl=$@",
+"Italy"
+],
+[
+"Università degli Studi di Bari Aldo Moro",
+"https://login.ezproxy.uniba.it/login?url=$@",
+"Italy"
+],
+[
+"Università della Calabria",
+"https://proxy.biblioteche.unical.it/login?url=$@",
+"Italy"
+],
+[
+"Università di Bologna - Alma Mater Studiorum",
+"https://www.ezproxy.unibo.it/login?url=$@",
+"Italy"
+],
+[
+"Università di Trento",
+"https://www.ezp.biblio.unitn.it/login?url=$@",
+"Italy"
+],
+[
+"Université Clermont Auvergne",
+"https://www.ezproxy.uca.fr/login?url=$@",
+"France"
+],
+[
+"Université de Bordeaux",
+"https://docelec.u-bordeaux.fr/login?url=$@",
+"France"
+],
+[
+"Université de Bretagne Occidentale (UBO)",
+"https://cas.univ-brest.fr/cas/login?url=$@",
+"France"
+],
+[
+"Université de Lille",
+"https://ressources-electroniques.univ-lille.fr/login?url=$@",
+"France"
+],
+[
+"Université de Québec à Montréal",
+"https://proxy.bibliotheques.uqam.ca/login?url=$@",
+"Canada"
+],
+[
+"Université de Sherbrooke",
+"https://ezproxy.usherbrooke.ca/login?URL=$@",
+"Canada"
+],
+[
+"Université de Strasbourg",
+"https://scd-rproxy.u-strasbg.fr/login?url=$@",
+"France"
+],
+[
+"Université Gustave Eiffel (GHU-Paris)",
+"https://univ-eiffel.idm.oclc.org/login?url=$@",
+"France"
+],
+[
+"Université Laval",
+"https://acces.bibl.ulaval.ca/login?url=$@",
+"Canada"
+],
+[
+"Université Libre de Bruxelles",
+"https://ezproxy.ulb.ac.be/login?url=$@",
+"Belgium"
+],
+[
+"Université Libre de Bruxelles (ULB)",
+"https://www.ezproxy.ulb.ac.be/login?url=$@",
+"Belgium"
+],
+[
+"Université Paris 6 et 7 - Mathématiques Informatique Recherche",
+"https://ezproxy.math-info-paris.cnrs.fr/login?url=$@",
+"France"
+],
+[
+"Université Paris Cité",
+"https://ezproxy.u-paris.fr/login?url=$@",
+"France"
+],
+[
+"Université Polytechnique Hauts-de-France",
+"https://login.ezproxy.uphf.fr/login?url=$@",
+"France"
+],
+[
+"Université Saint Jospeh Beirut",
+"https://ezproxy.usj.edu.lb/login?url=$@",
+"Lebanon"
+],
+[
+"Univerzita Karlova v Praze",
+"https://login.ezproxy.is.cuni.cz/login?url=$@",
+"Czechia"
+],
+[
+"Univerzita Tomase Bati ve Zline",
+"https://proxy.k.utb.cz/login?url=$@",
+"Czechia"
+],
+[
+"Uppsala University",
+"https://ezproxy.its.uu.se/login?url=$@",
+"Sweden"
+],
+[
+"Ustav organicke chemie a biochemie AV CR (UOCHB)",
+"https://ezproxy.uochb.cas.cz:2443/login?url=$@",
+"Czechia"
+],
+[
+"UT Health Center San Antonio",
+"https://libproxy.uthscsa.edu/login?url=$@",
+"United States"
+],
+[
+"Utah State University",
+"https://dist.lib.usu.edu/login?url=$@",
+"United States"
+],
+[
+"Utica",
+"https://ezproxy.utica.edu/login?url=$@",
+"United States"
+],
+[
+"Valparaiso",
+"https://ezproxy.valpo.edu/login?url=$@",
+"Chile"
+],
+[
+"Vanderbilt University",
+"https://proxy.library.vanderbilt.edu/login?url=$@",
+"United States"
+],
+[
+"Vanguard University",
+"https://vanguard.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Vassar",
+"https://libproxy.vassar.edu/login?url=$@",
+"United States"
+],
+[
+"Victoria University of Wellington",
+"https://login.helicon.vuw.ac.nz/login?url=$@",
+"New Zealand"
+],
+[
+"Villanova",
+"http://ezp1.villanova.edu:80/login?url=$@",
+"United States"
+],
+[
+"Virginia Commonwealth University",
+"https://proxy.library.vcu.edu/login?url=$@",
+"United States"
+],
+[
+"Virginia Tech",
+"https://login.ezproxy.lib.vt.edu/login?qurl=$@",
+"United States"
+],
+[
+"Vrije Universiteit Amsterdam",
+"https://vu-nl.idm.oclc.org/login?url=$@",
+"Netherlands"
+],
+[
+"Vrije Universiteit Brussel (VUB)",
+"https://myezproxy.vub.ac.be/login?url=$@",
+"Belgium"
+],
+[
+"Vysoka skola chemicko-technologicka v Praze (VSCHT Praha)",
+"https://ezproxy.vscht.cz/login?url=$@",
+"Czechia"
+],
+[
+"Wageningen UR",
+"https://ezproxy.library.wur.nl/login?url=$@",
+"Netherlands"
+],
+[
+"Washington University in St. Louis",
+"https://libproxy.wustl.edu/login?url=$@",
+"United States"
+],
+[
+"Washington University School of Medicine",
+"https://beckerproxy.wustl.edu/login?url=$@",
+"United States"
+],
+[
+"Washtenaw",
+"https://login.ezproxy.wccnet.edu/login?url=$@",
+"United States"
+],
+[
+"Waubonsee",
+"https://dewey.waubonsee.edu/login?url=$@",
+"United States"
+],
+[
+"Wayne State University",
+"https://proxy.lib.wayne.edu/login?url=$@",
+"United States"
+],
+[
+"Webster University",
+"https://library3.webster.edu/login?url=$@",
+"United States"
+],
+[
+"Weill Cornell Medicine",
+"https://ezproxy.med.cornell.edu/login?url=$@",
+"United States"
+],
+[
+"Weizmann Institute of Science",
+"https://ezproxy.weizmann.ac.il/login?url=$@",
+"Israel"
+],
+[
+"Wellesley College",
+"https://ezproxy.wellesley.edu/login?url=$@",
+"United States"
+],
+[
+"Wentworth Institute of Technology",
+"https://ezproxywit.flo.org/login?url=$@",
+"United States"
+],
+[
+"West Chester University",
+"https://proxy-wcupa.klnpa.org/login?url=$@",
+"United States"
+],
+[
+"West Texas A&M University",
+"https://login.databases.wtamu.edu/login?url=$@",
+"United States"
+],
+[
+"West Virginia",
+"https://wvu.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Western Iowa Tech",
+"https://witcc.idm.oclc.org/login?url=$@",
+"United States"
+],
+[
+"Western Michigan",
+"https://libproxy.library.wmich.edu/login?url=$@",
+"United States"
+],
+[
+"Western University of Health Sciences",
+"https://proxy.westernu.edu/login?url=$@",
+"United States"
+],
+[
+"Western Washington University",
+"https://ezproxy.library.wwu.edu/login?url=$@",
+"United States"
+],
+[
+"Westminster",
+"http://ezproxy.westminstercollege.edu/login?url=$@",
+"United Kingdom"
+],
+[
+"Westminster Seminary California",
+"http://ezproxy.wscal.edu/login?url=$@",
+"United States"
+],
+[
+"Whittier",
+"https://ezproxy.whittier.edu/login?url=$@",
+"United States"
+],
+[
+"Wilfrid Laurier University",
+"https://libproxy.wlu.ca/login?url=$@",
+"Canada"
+],
+[
+"William Jessup",
+"https://ezproxy.jessup.edu/login?url=$@",
+"United States"
+],
+[
+"William Paterson",
+"http://ezproxy.wpunj.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Williams College",
+"https://ezproxy2.williams.edu/login?url=$@",
+"United States"
+],
+[
+"Winona State",
+"https://wsuproxy.mnpals.net/login?url=$@",
+"United States"
+],
+[
+"Woodbury University",
+"https://ezproxy.woodbury.edu:2443/login?url=$@",
+"United States"
+],
+[
+"Worcester Polytechnic Institute",
+"https://ezproxy.wpi.edu/login?url=$@",
+"United States"
+],
+[
+"York College",
+"https://login.york.ezproxy.cuny.edu/login?qurl=$@",
+"United States"
+],
+[
+"York University",
+"https://ezproxy.library.yorku.ca/login?url=$@",
+"Canada"
+],
+[
+"Youngstown State",
+"http://eps.maag.ysu.edu:2048/login?url=$@",
+"United States"
+],
+[
+"Åbo Akademi University",
+"https://ezproxy.vasa.abo.fi/login?url=$@",
+"Finland"
+]
+]
+}

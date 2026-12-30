@@ -45,6 +45,48 @@ struct ReadingBar: ViewModifier {
     }
 }
 
+/// Under a paper that isn't free: opens it through the reader's college
+/// library, or offers to set one up.
+struct LibraryButton: View {
+    let paper: Paper
+    @ObservedObject private var preferences: Preferences = .shared
+    @State private var isOpen = false
+    @State private var isPicking = false
+
+    var body: some View {
+        if paper.needsLibrary {
+            let link = preferences.library?.link(to: paper)
+            Button { if link == nil { isPicking = true } else { isOpen = true } } label: {
+                Label(link == nil ? "In college? Read it through your library" : "Read through my library",
+                      systemImage: "building.columns")
+                    .metaText(15, weight: .medium)
+                    .multilineTextAlignment(.leading)
+                    .foregroundStyle(Theme.link)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(RowPressStyle())
+            .accessibilityIdentifier(link == nil ? "paper.pickLibrary" : "paper.library")
+            .sheet(isPresented: $isOpen) {
+                if let link {
+                    WebPage(url: link)
+                        .ignoresSafeArea()
+                        .presentationCornerRadius(30)
+                }
+            }
+            .sheet(isPresented: $isPicking) {
+                NavigationStack {
+                    CollegeLibraryView { isPicking = false }
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { CloseButton { isPicking = false } }
+                        }
+                }
+                .presentationCornerRadius(30)
+            }
+        }
+    }
+}
+
 private struct WebPage: UIViewControllerRepresentable {
     let url: URL
 

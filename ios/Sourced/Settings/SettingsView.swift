@@ -3,18 +3,22 @@ import SwiftUI
 /// Presented as a sheet from the home screen and from the tab overview.
 struct SettingsView: View {
     @ObservedObject private var account: AIAccount = .shared
+    @ObservedObject private var preferences: Preferences = .shared
     @Environment(\.dismiss) private var dismiss
 
     @State private var usage: Library.Usage?
     @State private var showIntroduction = false
+    @State private var path: [Page] = []
 
-    private enum Page: Hashable { case ai, storage, method, privacy, credits }
+    private enum Page: Hashable { case ai, library, storage, method, privacy, credits }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             SettingsPage(title: "Settings") {
                 VStack(spacing: 0) {
                     row("AI", value: account.provider.settingsName, page: .ai, id: "ai")
+                    Rule()
+                    row("College library", value: preferences.library?.name ?? "None", page: .library, id: "library")
                     Rule()
                     row("Saved on this phone", value: saved, page: .storage, id: "storage")
                 }
@@ -63,6 +67,7 @@ struct SettingsView: View {
     private func destination(_ page: Page) -> some View {
         switch page {
         case .ai: SettingsPage(title: "AI") { AIConnectView() }
+        case .library: CollegeLibraryView { path = [] }
         case .storage: StorageView()
         case .method: MethodView()
         case .privacy: PrivacyView()

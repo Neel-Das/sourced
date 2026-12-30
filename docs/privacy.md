@@ -67,6 +67,13 @@ is sent to Sourced's server to be checked against the papers.
 Your sign-in or key is stored in your phone's Keychain and is never sent to
 Sourced's server. Finding papers still uses the server's own AI service.
 
+## If you use a college library
+
+If you pick a college library, that choice is stored on your phone and is not
+sent to Sourced's server. Reading a paper through it opens the library's own
+page, where you sign in. Sourced never sees your password. The library and the
+publisher can see which papers you open that way.
+
 ## Links
 
 Opening a paper or a suggested site takes you to a website with its own privacy

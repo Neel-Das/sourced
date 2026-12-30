@@ -44,6 +44,9 @@ struct PaperDetailView: View {
                             .foregroundStyle(Theme.muted)
                     }
                 }
+                LibraryButton(paper: paper)
+                    .padding(.top, 8)
+                    .padding(.bottom, -10)
                 Rule().padding(.vertical, 20)
 
                 CollapsibleSection(title: "Verdict",

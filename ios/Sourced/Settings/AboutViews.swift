@@ -80,6 +80,10 @@ struct PrivacyView: View {
                 "After you disconnect ChatGPT, your email address is remembered so you can sign in again. Continue with ChatGPT has a choice to forget it.",
                 "Finding papers still uses Sourced's own AI service.",
             ])
+            AboutSection("If you use a college library", [
+                "Your choice of library stays on this phone. Reading a paper through it opens your library's own page, where you sign in. Sourced never sees your password.",
+                "Your library, and the publisher, can see which papers you open that way.",
+            ])
             AboutSection("Links", [
                 "Opening a paper or a suggested site takes you to someone else's website, with its own privacy rules.",
             ])
@@ -121,6 +125,24 @@ struct CreditsView: View {
                         .buttonStyle(RowPressStyle())
                         .accessibilityIdentifier("credits.\(name)")
                     }
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 12) {
+                AboutHeading("College libraries")
+                Text("From the Library Proxy URL Database by Tom Wambold and contributors, shared under CC BY-SA 4.0. Shortened to the libraries that answered in December 2026, with some links changed to https.")
+                    .bodyText()
+                    .foregroundStyle(Theme.muted)
+                if let url = URL(string: "https://libproxy-db.org") {
+                    Link(destination: url) {
+                        Text("Library Proxy URL Database")
+                            .metaText(17)
+                            .foregroundStyle(Theme.link)
+                            .frame(minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(RowPressStyle())
+                    .accessibilityIdentifier("credits.libraries")
                 }
             }
 
