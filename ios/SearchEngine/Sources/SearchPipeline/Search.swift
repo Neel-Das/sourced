@@ -1,0 +1,195 @@
+import Foundation
+import SearchModels
+
+/// Why a search could not be answered. The message is shown as it is.
+public enum SearchError: LocalizedError, Equatable, Sendable {
+    case databasesUnavailable
+
+    public var errorDescription: String? {
+        "Research databases are unavailable right now. Please retry."
+    }
+}
+
+/// Answers a question with ranked papers: works out what to search for, asks
+/// the databases, joins what they return, fills the gaps and ranks it.
+///
+/// Keep one for the life of the app, since it remembers recent answers.
+public struct SearchEngine: Sendable {
+    private let databases: any PaperDatabases
+    private let termWriter: (any SearchTermWriter)?
+    private let currentYear: @Sendable () -> Int
+    let recent = RecentSearches()
+
+    /// Without a term writer, questions are read with the built-in lexicon.
+    public init(databases: any PaperDatabases, termWriter: (any SearchTermWriter)? = nil) {
+        // Always this calendar: the phone's own may count years differently.
+        self.init(databases: databases, termWriter: termWriter) {
+            Calendar(identifier: .gregorian).component(.year, from: .now)
+        }
+    }
+
+    init(databases: any PaperDatabases, termWriter: (any SearchTermWriter)? = nil,
+         currentYear: @escaping @Sendable () -> Int) {
+        self.databases = databases
+        self.termWriter = termWriter
+        self.currentYear = currentYear
+    }
+
+    /// Throws a `QuestionError`, a `SearchError`, or `CancellationError`.
+    public func search(_ question: String) async throws -> SearchResult {
+        let question = try cleanedQuestion(question)
+        if var known = await recent.answer(to: question) {
+            // Kept regardless of capitals; the reader's own wording comes back.
+            known.query = question
+            return known
+        }
+
+        let terms = try await terms(for: question)
+        var (papers, everyoneAnswered) = try await retrieve(terms.queries)
+        // Semantic Scholar only helps out when the main two found little.
+        if papers.count < Limits.fewestResults * 2 {
+            let more = try await extra { try await databases.semanticScholar(terms.queries[0], limit: 20) }
+            papers = (papers + (more ?? [])).withoutDuplicates
+        }
+        papers = try await enriched(Array(papers.prefix(Limits.pool)), from: databases)
+
+        let result = answer(question, terms: terms, papers: papers)
+        // "Nothing found" while a database was down may be wrong, so forget it.
+        if everyoneAnswered || result.status == .ok { await recent.keep(result, for: question) }
+        return result
+    }
+
+    /// A paper from a recent answer, for an hour after it was found.
+    public func recentPaper(id: String) async -> PaperRecord? {
+        await recent.paper(id: id)
+    }
+
+    private func terms(for question: String) async throws -> SearchTerms {
+        // Search still works without a model; worse queries beat no results.
+        guard let termWriter,
+              let answer = try await extra({ try await termWriter.terms(for: question) }),
+              let terms = tidied(answer, for: question)
+        else { return lexiconTerms(for: question) }
+        return terms
+    }
+
+    /// Asks PubMed and OpenAlex every query at once. Also says whether every
+    /// one of them answered.
+    private func retrieve(_ queries: [String]) async throws -> ([PaperRecord], Bool) {
+        let limit = max(5, Limits.pool / (2 * max(1, queries.count)))
+        let answers = await withTaskGroup(of: (Int, [PaperRecord]?).self) { group in
+            for (index, query) in queries.enumerated() {
+                group.addTask { (index * 2, try? await databases.pubMed(query, limit: limit)) }
+                group.addTask { (index * 2 + 1, try? await databases.openAlex(query, limit: limit)) }
+            }
+            // Back in the order asked, whoever answered first.
+            var answers = [[PaperRecord]?](repeating: nil, count: queries.count * 2)
+            for await (index, papers) in group { answers[index] = papers }
+            return answers
+        }
+        try Task.checkCancellation()
+
+        let papers = answers.compactMap { $0?.withRetrievalRanks }.flatMap { $0 }
+        let everyoneAnswered = !answers.contains { $0 == nil }
+        // One database down and the other empty doesn't mean no research exists,
+        // which is what the app would say.
+        if papers.isEmpty, !everyoneAnswered { throw SearchError.databasesUnavailable }
+        return (papers.withoutDuplicates, everyoneAnswered)
+    }
+
+    private func answer(_ question: String, terms: SearchTerms, papers: [PaperRecord]) -> SearchResult {
+        let texts = papers.map(\.foldedText)
+        let asked = conceptsToScore(question, terms.concepts).map(Concept.init)
+        let concepts = usableConcepts(asked, in: texts)
+        let overlaps = texts.map { topicalOverlap($0, concepts) }
+
+        let rankable = papers.indices.map { index in
+            rankablePaper(papers[index], at: index, of: papers.count,
+                          overlap: concepts.isEmpty ? nil : overlaps[index])
+        }
+        var (top, retracted) = rank(rankable, limit: Limits.results, currentYear: currentYear())
+        // Papers can share an id, and then the last one speaks for all of them.
+        let lastWithID = Dictionary(papers.indices.map { (papers[$0].id, $0) }) { _, last in last }
+        func place(_ scored: ScoredPaper) -> Int {
+            lastWithID[papers[scored.paper.index].id] ?? scored.paper.index
+        }
+        top = worthShowing(top) { overlaps[place($0)] }
+        if concepts.isEmpty, searchedForSomethingElse(asked, terms.queries) { top = [] }
+        if top.count < Limits.fewestResults {
+            return .nothingFound(question, terms: terms, retracted: retracted)
+        }
+
+        var papers = papers
+        for scored in top {
+            let index = place(scored)
+            papers[index].score = scored.score
+            papers[index].scoreComponents = scored.components
+            papers[index].rankingExplanations = scored.explanations
+            papers[index].relevanceBlurb = papers[index].tldr.filled ?? firstSentence(papers[index].abstract)
+        }
+        return SearchResult(status: .ok, query: question, reformulatedQueries: terms.queries,
+                            papers: top.map { papers[place($0)] }, excludedRetractedCount: retracted)
+    }
+}
+
+private enum Limits {
+    /// Papers looked at for each question.
+    static let pool = 20
+    /// The most shown. A ceiling, not a target.
+    static let results = 8
+    /// Fewer than this counts as nothing found.
+    static let fewestResults = 2
+    static let lowestScore = 0.35
+    static let lowestOverlap = 0.5
+    /// How near the best result's score the others must be. This is what makes
+    /// a thin question return three papers and not eight.
+    static let shareOfBest = 0.72
+}
+
+private func rankablePaper(_ paper: PaperRecord, at index: Int, of count: Int, overlap: Double?) -> RankablePaper {
+    var (rank, pool) = paper.retrieval ?? (index, count)
+    if let overlap {
+        // Where the database put it, and whether it is about the question.
+        // Out of 101, so that the rank is a percentage.
+        let match = 0.4 * retrievalMatchScore(rank: rank, pool: pool) + 0.6 * overlap
+        (rank, pool) = (Int(((1 - match) * 100).rounded(.toNearestOrEven)), 101)
+    }
+    return RankablePaper(index: index, year: paper.year, studyType: paper.studyType,
+                         citationCount: paper.citationCount, isPreprint: paper.isPreprint,
+                         isRetracted: paper.isRetracted, retrievalRank: rank, retrievalPool: pool)
+}
+
+/// Drops papers that only made the list because there was room. Goes by the
+/// overlap itself, not the blended match, or a well-placed paper about
+/// something else would get through.
+private func worthShowing(_ scored: [ScoredPaper], overlap: (ScoredPaper) -> Double) -> [ScoredPaper] {
+    guard let best = scored.first else { return [] }
+    let cutoff = best.score * Limits.shareOfBest
+    return scored.filter {
+        $0.score >= Limits.lowestScore && $0.score >= cutoff && overlap($0) >= Limits.lowestOverlap
+    }
+}
+
+func firstSentence(_ text: String?) -> String? {
+    guard let text = text.filled else { return nil }
+    let letters = Array(text.unicodeScalars)
+    let end = letters.indices.dropLast().first { letters[$0] == "." && letters[$0 + 1] == " " } ?? letters.count
+    let sentence = String(String.UnicodeScalarView(letters[..<end])).trimmed
+    return sentence.unicodeScalars.count > 220 ? sentence.cut(to: 220) + "…" : sentence + "."
+}
+
+/// Answers and their papers from the last hour.
+actor RecentSearches {
+    private var answers = TimedCache<SearchResult>()
+    private var papers = TimedCache<PaperRecord>()
+
+    var questions: Set<String> { answers.keys }
+
+    func answer(to question: String) -> SearchResult? { answers.value(for: question.normalizedQuery) }
+    func paper(id: String) -> PaperRecord? { papers.value(for: id) }
+
+    func keep(_ result: SearchResult, for question: String) {
+        for paper in result.papers { papers.store(paper, for: paper.id) }
+        answers.store(result, for: question.normalizedQuery)
+    }
+}
