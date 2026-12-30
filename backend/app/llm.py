@@ -19,6 +19,7 @@ insufficient evidence rather than shipped thin.
 
 from __future__ import annotations
 
+import html
 import logging
 import re
 import unicodedata
@@ -39,15 +40,7 @@ _MAX_CAVEATS = 8
 
 _SIGNIFICANCE_VALUES = {"significant", "not_significant", "mixed", "not_reported"}
 
-# Phrases that mark a null / non-significant result even when the surrounding
-# sentence is hopeful. Used only by the offline mock summary; the live path
-# asks the model to judge significance directly.
-_NULL_MARKERS = (
-    "no significant", "not significant", "non-significant", "nonsignificant",
-    "no statistically significant", "did not reach significance",
-    "no difference", "no effect", "failed to", "p > 0.05", "p>0.05",
-    "p = 0.0", "ns)", "not associated",
-)
+# Used only by the offline mock summary; the live path leaves hedges to the model.
 _HEDGE_MARKERS = ("may ", "might ", "could ", "suggests", "potential", "trend")
 
 
@@ -567,6 +560,7 @@ def validate_summary(data: dict, paper_count: int
     """
     claims: list[SummaryClaim] = []
     seen: set[str] = set()
+    contradictory: list[str] = []
 
     for c in _list(data.get("claims")):
         if not isinstance(c, dict):
@@ -592,30 +586,14 @@ def validate_summary(data: dict, paper_count: int
         if sig not in _SIGNIFICANCE_VALUES:
             sig = "not_reported"
         # Deterministic backstop over the model's own tag. Significance is the
-        # field that matters most and the field a small model most often gets
-        # backwards — in testing it marked "does not significantly alter serum
-        # creatinine" as `significant`. If the claim text itself states a null
-        # result, that is authoritative: it cannot be a significant effect.
-        reads_null = _reads_as_null(text)
-        reads_sig = _reads_as_significant(text)
-        if reads_null and reads_sig:
-            # Both readings present — the claim reports an effect on one
-            # thing and none on another. Collapsing that to either pole
-            # misreports half of it, and the direction the old backstop
-            # collapsed it in ("no significant" wins) buried real findings.
-            corrected = "mixed"
-        elif reads_null:
-            corrected = "not_significant"
-        elif reads_sig and sig == "not_reported":
-            # Under-marking a real effect is the same class of error as
-            # over-marking one: it leaves the reader unable to tell a
-            # verified finding from an untested assertion.
-            corrected = "significant"
-        else:
-            corrected = sig
+        # field that matters most and the one a small model most often gets
+        # backwards.
+        corrected = _checked_significance(text, sig)
         if corrected != sig:
             log.info("significance %s -> %s: %.80s", sig, corrected, text)
             sig = corrected
+        if _read(text).contradicts:
+            contradictory.append(text)
 
         seen.add(text.lower())
         claims.append(SummaryClaim(text=text, citation_indexes=idxs,
@@ -626,7 +604,9 @@ def validate_summary(data: dict, paper_count: int
     caveats = [
         _without_pointers(_text(c), paper_count) for c in _list(data.get("caveats"))
         if _text(c)
-    ][:_MAX_CAVEATS]
+    ]
+    # Ours goes first so the cap can only drop the model's.
+    caveats = (_contradiction_caveat(contradictory) + caveats)[:_MAX_CAVEATS]
 
     # Any grounded claim is a synthesis worth showing. Grounding is verified
     # mechanically above, so the model's soft `sufficient_evidence` verdict no
@@ -637,51 +617,274 @@ def validate_summary(data: dict, paper_count: int
     return sufficient, claims, data.get("conflicts_noted") is True, caveats
 
 
-def _reads_as_null(text: str) -> bool:
-    """True if the claim text itself asserts a non-significant / null result.
+# --- reading significance out of a claim's own words -----------------------
+#
+# A claim is split into clauses, one per result, so a p-value is only ever
+# compared with the wording it belongs to. That is what separates "no change in
+# weight, but strength rose (p = 0.01)", which is mixed, from "no significant
+# change in weight (p = 0.01)", which contradicts itself. Intervals are not
+# used: the null is 0 or 1 depending on a measure the text may not name.
 
-    Narrower than `_infer_significance`: this only fires on explicit null
-    phrasing ("no significant", "does not significantly", "no difference"),
-    not on hedge words — because it *overrides* the model, and a hedge alone
-    ("may improve") is the model's call to make, whereas a literal
-    "no significant difference" is not.
+_DASHES = dict.fromkeys(map(ord, "\u2010\u2011\u2012\u2013\u2212\ufe63"), "-")
+
+
+def _plain(text: str) -> str:
+    """Lower case with one spelling of each space, dash, sign and decimal point."""
+    # Before NFKC, which would hide the difference from a hyphen.
+    text = re.sub(r"\s*\u2014\s*|\s\u2013\s(?!\d)", "; ", html.unescape(text))
+    text = unicodedata.normalize("NFKC", text).translate(_DASHES).lower()
+    text = re.sub("[\u200b\u2060\ufeff\u00ad*_]", "", text).replace("\u2019", "'")
+    text = re.sub("<=|[\u2266\u2a7d]", "\u2264", text)
+    text = re.sub(">=|[\u2267\u2a7e]", "\u2265", text)
+    text = re.sub(r"\u00b7(?=\d)", ".", text)  # The Lancet prints 0·05
+    text = re.sub(r"(?<=\b0),(?=\d)", ".", text)
+    return " ".join(text.split())
+
+
+# Tests of something other than the finding.
+_SIDE_TEST = (r"(?:interaction|hetero\w*|inconsistency|non-?linear\w*|non-?inferior\w*|"
+              r"equivalence|egger\w*|begg\w*|cochran\w*|publication bias|funnel|"
+              r"baseline|normality|effect modification)")
+_SIDE_BEFORE = re.compile(rf"\b{_SIDE_TEST}\b|\bi\s?\^?2\b|\bq\s*=")
+_P_VALUE = re.compile(
+    rf"(?<![a-z0-9])p(?:'?s\b)?(?P<value>[\s-]*values?\b)?"
+    rf"(?P<side>[\s-]*(?:for\s+)?(?:the\s+)?{_SIDE_TEST})?(?:[\s-]*(?:for\s+)?trend)?"
+    r"\s*(?:(?:of|was|were|is|are|at|:)\s*)?"
+    r"(?P<op>[<>=\u2264\u2265]|(?:less|lower|greater|higher|more) than|below|above|under|over)?"
+    r"\s*(?P<num>\d*\.\d+|\d+)(?:\s*[x\u00d7]\s*10\s*\^?\s*-\s*(?P<exp>\d{1,3})|e-(?P<e>\d{1,3}))?"
+    # Lists and ranges: which result each number belongs to is a guess.
+    r"(?P<more>\s*(?:,|,?\s*and|or|to|-)\s*0?\.\d+)?"
+    rf"(?P<after>\s*for\s+(?:the\s+)?{_SIDE_TEST})?")
+
+# 0.05 is not the bar here, or the number quoted is the bar itself.
+_OTHER_THRESHOLD = re.compile(
+    r"bonferroni|multiple (?:comparison|testing)|\balpha\b|\u03b1|threshold|"
+    r"significance level|level of significance|\bset at\b|(?:considered|defined as) "
+    r"(?:statistically )?significant|genome-wide|one-(?:sided|tailed)")
+
+# "Significant" used without saying a result met its bar. Removed before reading.
+_NOT_A_VERDICT = re.compile(
+    r"\b(?:not |non-?)?clinically (?:significant(?:ly)?|(?:and|or) statistically significant)|"
+    r"\b(?:borderline|marginally|nearly|almost|approach\w*|toward|towards|near|whether|if|"
+    r"few|little|limited|inconsistent|insufficient|unlikely to|hardly|rarely|"
+    r"may|might|could|can|would)\b(?: [\w-]+){0,2} significan(?:tly|t|ce)\b|"
+    rf"\b(?:no |not |without )?(?:any )?(?:statistically )?significant (?=(?:[\w-]+ ){{0,2}}{_SIDE_TEST})|"
+    r"\bno (?:significant )?differences? (?=(?:[\w-]+ ){0,3}at baseline)|\bno effect modification")
+_NULL_WORDS = re.compile(
+    r"(?:\b(?:no|not|without|neither|nor|fail(?:ed|s)? to|lack of|absence of|lacked)|n't)\b"
+    r"(?: (?!(?:and|but|only|just)\b)[\w-]+){0,6}? significan(?:tly|t|ce)\b|"
+    r"\bnon-?\s?significan(?:tly|t|ce)\b|\binsignificant\b|\bn\.s\.|\bns\)|"
+    r"\bfell short of (?:statistical )?significance|"
+    r"\bno (?:[\w-]+ )?(?:differences?|effects?)\b|\bnot associated\b|\bfail(?:ed|s) to\b")
+_SIGNIFICANT_WORDS = re.compile(
+    r"\bstatistically significant|\bsignificantly\b|"
+    r"\b(?:reach|attain|achiev|met)\w* (?:statistical )?significance|"
+    r"\bsignificant(?: [\w-]+){0,4}? (?:increas|decreas|reduc|differen|improv|chang|effect|gain|"
+    r"associat|correlat|benefit|delay|rise|drop|declin|loss|elevat)|"
+    r"\b(?:was|were) significant\b")
+# Too loose to contradict a p-value: "did not rise as much as placebo (p = 0.01)"
+# is an effect.
+_SOFT_NULL = re.compile(r"\bnot\b|n't\b|\bno\b|\bunchanged\b|\bsimilar\b|\bwithout\b|\bneither\b")
+# Flat enough to contradict one, but not proof on its own that a test was run.
+_FLAT_NULL = re.compile(
+    r"(?:\b(?:did|does|do) not|\b(?:did|does|do)n't) (?:alter|change|affect|influence|differ)\b"
+    r"(?!.*\b(?:as (?:much|well|strongly)|same|unlike)\b)")
+# "significant in women but not in men"
+_BUT_NOT = re.compile(r"but not (?:in|on|for|with|at|after|among|when|during|by)\b")
+_CHANGE_VERBS = (
+    r"(?:increase[ds]|raise[ds]|rose|rises|reduce[ds]|decrease[ds]|lower(?:ed|s)|improve[ds]|"
+    r"enhance[ds]|fell|gained|lost|shortened|delayed|prolonged|elevate[ds]|"
+    r"(?:was|were) (?:higher|lower|greater|better|worse))")
+_CHANGE = re.compile(rf"\b{_CHANGE_VERBS}\b")
+# Looser, for spotting a clause that reports an effect without testing it.
+_ANY_CHANGE = re.compile(
+    rf"\b(?:{_CHANGE_VERBS}|rises?|increas\w+|decreas\w+|reduc\w+|falls?|drops?|gains?|"
+    r"improvements?|declin\w+|higher|lower|greater|better|worse|longer|shorter)\b")
+# "Some trials found no effect" is a count of trials, not one result.
+_ACROSS_STUDIES = re.compile(
+    r"\b(?:inconsistent|conflicting|varie[ds]|vary|mixed|(?:some|several|most|many|few|one|two|"
+    r"three|four|five|six|\d+)(?: of [\w-]+)?(?: [\w-]+)? (?:trials|studies|reviews|rcts)"
+    r" (?:found|showed|reported|had|observed))\b")
+
+_CONTRAST = r"(?:but|while|whilst|whereas|although|though|however|yet|despite|except|without)"
+_CLAUSE_START = re.compile(
+    rf"(?<=[.!?]) (?=\D)|;(?!\s*(?:p\b|ci\b|\d|s?md\b|wmd\b|[ohr]r\s*[=\d]))|"
+    rf"\s(?={_CONTRAST}\b)|\s(?=with (?:no|an? significant|significant)\b)")
+_INNER_BREAK = re.compile(
+    rf",\s*|\s(?=and (?:[\w-]+ )?(?:no|did not|not|significantly|{_CHANGE_VERBS})\b)")
+# Text after a p-value that still describes the same result.
+_SAME_RESULT = re.compile(
+    r"[\s,)\]]*(?:(?:which|that|this|a (?:difference|change|result) that) )?"
+    r"(?:(?:was|were|is|did|does) )(?:not|n't|statistically|significant|non)")
+_STAT_FILLER = re.compile(
+    rf"\b(?:{_CONTRAST}|with|at|an?|the|its|and|reported?|gives?|giving|had|has|of|is|"
+    r"was|p|values?|ci|s?md|wmd|smd|95)\b|[^a-z]")
+
+
+# A claim is one sentence. Anything far longer keeps the model's label, since
+# reading it is slow and half-reading it could mislabel it.
+_MAX_READ = 3000
+
+
+class _Reading(NamedTuple):
+    significant: bool   # some result met its bar
+    null: bool          # some result did not
+    contradicts: bool   # one result's wording and p-value disagree
+    bare_effect: bool   # a clause reports a change and gives no test for it
+    soft_null: bool     # a clause says "did not change" and gives no test for it
+
+
+def _p_verdict(m: re.Match) -> str | None:
+    """Which side of 0.05 a reported p-value falls, or None if it can't say."""
+    if m["more"] or m["side"] or m["after"] or not (m["op"] or m["value"]):
+        return None
+    value = float(m["num"]) * 10 ** -int(m["exp"] or m["e"] or 0)
+    if value > 1:
+        return None
+    op = m["op"] or "="
+    if op in ("<", "\u2264", "below", "under", "less than", "lower than"):
+        return "sig" if value <= 0.05 else None
+    if op != "=":
+        return "null" if value >= 0.05 else None
+    # Exactly 0.05 is usually rounded, so it could be either.
+    return None if value == 0.05 else "sig" if value < 0.05 else "null"
+
+
+def _lean(piece: str) -> str | None:
+    if _NULL_WORDS.search(piece) or _SOFT_NULL.search(piece):
+        return "null"
+    return "sig" if _CHANGE.search(piece) or _SIGNIFICANT_WORDS.search(piece) else None
+
+
+def _clauses(low: str) -> list[tuple[str, bool]]:
+    """(clause, whether it carries on from the one before), a result to each."""
+    # Punctuation inside brackets separates statistics, not clauses.
+    low = re.sub(r"\([^()]*\)|\[[^\[\]]*\]",
+                 lambda m: m[0].replace(";", " , ").replace(". ", " "), low)
+    out: list[tuple[str, bool]] = []
+    for part in filter(None, (p.strip() for p in _CLAUSE_START.split(low))):
+        # "..., although p = 0.001" is still about the previous result.
+        if out and _P_VALUE.search(part) and not _STAT_FILLER.sub("", part):
+            out[-1] = (f"{out[-1][0]} {part}", out[-1][1])
+            continue
+        carries_on = False
+        while part:
+            end = len(part)
+            for m in _P_VALUE.finditer(part):
+                close = re.compile(r"[^()\[\]]*[)\]]").match(part, m.end())
+                end = close.end() if close and part.count("(", 0, m.end()) > \
+                    part.count(")", 0, m.end()) else m.end()
+                if _SAME_RESULT.match(part, end):
+                    end = len(part)
+                break
+            # Break inside the clause only where it turns from no effect to an
+            # effect or back, so plain lists of outcomes stay together.
+            start, last = 0, None
+            head = part[:end]
+            depth_free = re.sub(r"\([^()]*\)", lambda m: "(" + "~" * (len(m[0]) - 2) + ")", head)
+            cuts = [m.end() for m in _INNER_BREAK.finditer(depth_free)] + [len(head)]
+            prev = 0
+            for cut in cuts:
+                lean = _lean(head[prev:cut])
+                if lean and last and lean != last:
+                    out.append((head[start:prev], carries_on))
+                    start, carries_on = prev, False
+                last, prev = lean or last, cut
+            out.append((head[start:], carries_on))
+            part, carries_on = part[end:].strip(" ,"), True
+    return out
+
+
+def _read(text: str) -> _Reading:
+    """What the claim's own words and p-values say, before any model's opinion."""
+    if len(text) > _MAX_READ:
+        return _Reading(False, False, False, False, False)
+    low = _NOT_A_VERDICT.sub(" ", _plain(text))
+    judge_p = not _OTHER_THRESHOLD.search(_plain(text))
+    significant = null = contradicts = bare_effect = soft_null = False
+    negated, before = False, None
+    for clause, carries_on in _clauses(low):
+        says_null = bool(_NULL_WORDS.search(clause))
+        says_sig = bool(_SIGNIFICANT_WORDS.search(_NULL_WORDS.sub(" ", clause)))
+        # "did not significantly alter A (p = 0.4) or B (p = 0.6)": the "not"
+        # covers B too.
+        if carries_on and negated and _lean(clause) is None and _P_VALUE.search(clause):
+            says_null = True
+        negated = says_null and not says_sig
+        verdicts, seen_to = set(), 0
+        for m in _P_VALUE.finditer(clause) if judge_p else ():
+            if not _SIDE_BEFORE.search(clause, seen_to, m.start()):
+                verdicts.add(_p_verdict(m))
+            seen_to = m.end()
+        soft = bool(_SOFT_NULL.search(clause))
+        if _BUT_NOT.match(clause) and before == "sig" and not verdicts:
+            says_null = True
+        if (says_null or _FLAT_NULL.search(clause)) and not says_sig and "sig" in verdicts:
+            contradicts = True
+        if says_sig and not says_null and not soft and "null" in verdicts:
+            contradicts = True
+        before = "sig" if says_sig or "sig" in verdicts else None
+        # "did not rise as much (p = 0.01)" has a direction we can't read.
+        significant |= says_sig or ("sig" in verdicts and (says_null or not soft))
+        null |= says_null or "null" in verdicts
+        if not (says_null or says_sig or verdicts):
+            soft_null |= soft
+            bare_effect |= bool(not soft and _ANY_CHANGE.search(clause) and not re.match(
+                r"(?:after|in|among|when|for|following|compared|during|at|by|despite)\b", clause))
+    return _Reading(significant, null, contradicts, bare_effect, soft_null)
+
+
+def _checked_significance(text: str, sig: str) -> str:
+    """The model's tag, corrected where the claim's own text settles it."""
+    r = _read(text)
+    if r.contradicts:
+        # Either label would be a guess. "mixed" is no refuge: it tells the
+        # reader some outcomes were significant.
+        return "not_reported"
+    if r.significant and r.null:
+        return "mixed"
+    if r.null:
+        if _ACROSS_STUDIES.search(_plain(text)):
+            return "mixed" if sig == "significant" else sig
+        if r.bare_effect:
+            # The model saw a significant effect and the text adds a null one.
+            return "mixed" if sig == "significant" else sig
+        return "not_significant"
+    if r.significant and sig == "not_significant":
+        return "mixed" if r.soft_null else "significant"
+    if r.significant and sig == "not_reported":
+        # Leaving a verified effect unmarked misleads as much as over-marking.
+        return "significant"
+    return sig
+
+
+def _contradiction_caveat(texts: list[str]) -> list[str]:
+    """One caveat however many claims, so it can't crowd out the model's.
+
+    It blames the summary, not the study: the slip may be the model's. It quotes
+    the claim because the app lists caveats apart from claims.
     """
-    low = text.lower()
-    return any(m in low for m in _NULL_MARKERS) or "not significantly" in low \
-        or "does not significant" in low
+    if not texts:
+        return []
+    quoted = " and ".join(
+        "\u201c" + " ".join(t.split()[:7]).rstrip(",.;:") + "\u2026\u201d" for t in texts)
+    which = "finding that begins" if len(texts) == 1 else "findings that begin"
+    return [f"In the {which} {quoted}, the wording and the p-value disagree about whether "
+            f"the result was significant, so it isn't labelled either way. Check the {'paper' if len(texts) == 1 else 'papers'}."]
 
 
-# Explicit positive-result markers. Only consulted when the claim does NOT
-# also read as null, so "no significant difference (p=0.34)" can't match on
-# the substring "significant" or on carrying a p-value at all.
-_SIGNIFICANT_MARKERS = (
-    "statistically significant", "significantly increase",
-    "significantly greater", "significantly higher", "significantly improve",
-    "significantly reduce", "significantly lower", "significantly decrease",
-    "significant improvement", "significant increase", "significant reduction",
-    "significant difference", "significant effect",
-)
+def _reads_as_null(text: str) -> bool:
+    """True if the claim states a null result, in words or by its p-value.
 
-_P_VALUE_SIGNIFICANT = re.compile(r"p\s*[<≤]\s*0?\.0*[1-5]\b")
-
-# Null phrasing is cut out before looking for positive markers, because the
-# negative forms contain the positive ones: "no significant difference" would
-# otherwise match on "significant difference".
-_NULL_PHRASES = _NULL_MARKERS + ("not significantly", "does not significant")
+    Hedges don't count: "may improve" is the model's call to make.
+    """
+    return _read(text).null
 
 
 def _reads_as_significant(text: str) -> bool:
-    """True if the claim asserts a result that DID meet its threshold.
-
-    Mirror of `_reads_as_null`, and independent of it: a claim can read as
-    both, which is what a genuinely mixed finding looks like. The caller
-    decides what the combination means.
-    """
-    low = text.lower()
-    for phrase in _NULL_PHRASES:
-        low = low.replace(phrase, " ")
-    return (any(m in low for m in _SIGNIFICANT_MARKERS)
-            or _P_VALUE_SIGNIFICANT.search(low) is not None)
+    """True if the claim states a result that met its bar. A mixed claim reads
+    as both."""
+    return _read(text).significant
 
 
 def _infer_significance(text: str) -> str:
@@ -691,15 +894,10 @@ def _infer_significance(text: str) -> str:
     exercised in tests reflects the abstract rather than a hardcoded constant,
     and so a null-result fixture actually shows as not_significant.
     """
-    low = text.lower()
-    if any(m in low for m in _NULL_MARKERS):
-        return "not_significant"
-    if any(m in low for m in _HEDGE_MARKERS):
-        # Hopeful wording with no significance claim reads as unproven.
-        return "not_significant"
-    if "significant" in low or "p < 0.05" in low or "p<0.05" in low:
-        return "significant"
-    return "not_reported"
+    # Hopeful wording with no test behind it reads as unproven.
+    hedged = any(m in text.lower() for m in _HEDGE_MARKERS)
+    return _checked_significance(text, "not_significant" if hedged and not
+                                 _reads_as_significant(text) else "not_reported")
 
 
 def _mock_summary(papers: list[Paper]) -> tuple[bool, list[SummaryClaim], bool, list[str]]:
@@ -714,7 +912,9 @@ def _mock_summary(papers: list[Paper]) -> tuple[bool, list[SummaryClaim], bool, 
                 citation_indexes=[i],
                 significance=_infer_significance(seed),
             ))
-    return bool(claims), claims, False, ["Mock-mode summary: generated without an LLM."]
+    caveats = _contradiction_caveat([c.text for c in claims if _read(c.text).contradicts])
+    return bool(claims), claims, False, [
+        *caveats, "Mock-mode summary: generated without an LLM."]
 
 
 async def warm_up() -> None:
