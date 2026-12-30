@@ -1,0 +1,12 @@
+{"results": [
+ {"id": "https://openalex.org/W1", "title": "Creatine <i>and</i> kidneys", "doi": "https://doi.org/10.1/ABC",
+  "ids": {"doi": "https://doi.org/10.1/ABC", "pmid": "https://pubmed.ncbi.nlm.nih.gov/55"},
+  "publication_year": 2020, "type": "article", "cited_by_count": 7, "is_retracted": true,
+  "authorships": [{"author": {"display_name": "Ann One"}}, {"author": null}],
+  "primary_location": {"source": {"display_name": "J", "type": "journal"}},
+  "open_access": {"is_oa": true, "oa_url": "https://j.example/1"},
+  "abstract_inverted_index": {"was": [2], "Creatine": [0, 4], "café": [1], "safe.": [3]}},
+ {"id": "https://openalex.org/W2", "title": null, "display_name": "Fallback", "doi": null, "ids": null,
+  "type": "article", "authorships": null, "primary_location": {"source": {"type": "repository"}},
+  "open_access": null, "abstract_inverted_index": null}
+]}

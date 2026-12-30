@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<article><front><article-meta><title-group>
+<article-title>A trial of something</article-title></title-group></article-meta></front>
+<body>
+  <sec><title>Introduction</title><p>Background about other people's work that
+  should never reach the model, repeated at length so it clears the length
+  floor and would be picked up if the filter were not doing its job.</p></sec>
+  <sec><title>Materials and Methods</title><p>Twenty adults were randomly
+  assigned to drug or placebo for twelve weeks, and grip strength was the
+  primary outcome measured at baseline and at the end.</p></sec>
+  <sec><title>Results</title><p>Grip strength rose by 4.2 kg in the drug group
+  and 0.3 kg on placebo, a significant difference between the groups.</p>
+  <table-wrap><p>7.2 1.1 0.04 9.9 table numbers that mean nothing alone</p></table-wrap></sec>
+  <sec><title>Conclusions</title><p>The drug improved grip strength over twelve
+  weeks relative to placebo in this small sample of healthy adults.</p></sec>
+  <sec><title>References</title><p>Smith et al. and a long list of other
+  citations that are emphatically not this paper's own findings at all.</p></sec>
+  <sec><title>Conflicts of Interest</title><p>The authors declare that they
+  have no competing interests whatsoever relating to this published work.</p></sec>
+</body></article>

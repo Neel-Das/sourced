@@ -1,0 +1,41 @@
+<?xml version="1.0" ?>
+<!DOCTYPE PubmedArticleSet PUBLIC "-//NLM//DTD PubMedArticle, 1st January 2025//EN" "https://dtd.nlm.nih.gov/ncbi/pubmed/out/pubmed_250101.dtd">
+<PubmedArticleSet>
+<PubmedArticle>
+  <MedlineCitation><PMID Version="1">101</PMID><Article>
+    <Journal><JournalIssue><PubDate><Year>2019</Year></PubDate></JournalIssue><Title>Kidney &amp; Muscle</Title></Journal>
+    <ArticleTitle>Effect of H<sub>2</sub>O and <i>oral <b>creatine</b></i> on GFR.</ArticleTitle>
+    <Abstract>
+      <AbstractText Label="AIM">To test <i>creatine</i> (p &lt; 0.05).</AbstractText>
+      <AbstractText Label="RESULTS">No change in 20 adults (n > 10).</AbstractText>
+    </Abstract>
+    <AuthorList>
+      <Author><LastName>One</LastName><ForeName>Ann</ForeName></Author>
+      <Author><LastName>Two</LastName></Author>
+      <Author><CollectiveName>The Trial Group</CollectiveName></Author>
+      <Author><LastName>L4</LastName></Author><Author><LastName>L5</LastName></Author>
+      <Author><LastName>L6</LastName></Author><Author><LastName>L7</LastName></Author>
+      <Author><LastName>L8</LastName></Author><Author><LastName>L9</LastName></Author>
+      <Author><LastName>L10</LastName></Author><Author><LastName>L11</LastName></Author>
+      <Author><LastName>L12</LastName></Author><Author><LastName>L13</LastName></Author>
+    </AuthorList>
+    <PublicationTypeList><PublicationType UI="D016449">Randomized Controlled Trial</PublicationType></PublicationTypeList>
+  </Article></MedlineCitation>
+  <PubmedData>
+    <ArticleIdList><ArticleId IdType="pubmed">101</ArticleId><ArticleId IdType="doi">10.1/OWN</ArticleId></ArticleIdList>
+    <ReferenceList><Reference><ArticleIdList><ArticleId IdType="doi">10.1/cited</ArticleId></ArticleIdList></Reference></ReferenceList>
+  </PubmedData>
+</PubmedArticle>
+<PubmedArticle>
+  <MedlineCitation><PMID Version="1">102</PMID><Article>
+    <Journal><JournalIssue><PubDate><MedlineDate>1998 Dec-1999 Jan</MedlineDate></PubDate></JournalIssue><Title>J</Title></Journal>
+    <ArticleTitle>A withdrawn trial</ArticleTitle>
+    <ArticleDate><Year>1999</Year></ArticleDate>
+    <PublicationTypeList><PublicationType>Journal Article</PublicationType><PublicationType>Retracted Publication</PublicationType></PublicationTypeList>
+  </Article></MedlineCitation>
+  <PubmedData>
+    <ArticleIdList><ArticleId IdType="pubmed">102</ArticleId></ArticleIdList>
+    <ReferenceList><Reference><ArticleIdList><ArticleId IdType="doi">10.1/cited</ArticleId></ArticleIdList></Reference></ReferenceList>
+  </PubmedData>
+</PubmedArticle>
+</PubmedArticleSet>
