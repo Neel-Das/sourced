@@ -17,7 +17,7 @@ class OnboardingUITestCase: XCTestCase {
     var finish: XCUIElement { app.buttons["onboarding.finish"] }
 
     static let titles = ["Ask a health question. Get", "Start with", "peer-reviewed", "Every claim",
-                         "Choose your", "Now ask"]
+                         "Bring your", "Now ask"]
 
     func expect(_ step: Int, file: StaticString = #filePath, line: UInt = #line) {
         let format = step == 2 ? "label CONTAINS %@" : "label BEGINSWITH %@"
