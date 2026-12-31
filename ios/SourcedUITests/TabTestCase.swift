@@ -1,5 +1,8 @@
 import XCTest
 
+/// Every launch needs this, or its searches go to the real databases.
+let mockSearch = ["-SOURCED_SERVER_SEARCH", "YES"]
+
 /// Drives the app against the mock backend (`SOURCED_MOCK=1`).
 class TabTestCase: XCTestCase {
     let app = XCUIApplication()
@@ -19,7 +22,7 @@ class TabTestCase: XCTestCase {
     }
 
     func launch(fresh: Bool = false, _ arguments: [String] = []) {
-        app.launchArguments = ["-hasOnboarded", "YES"] + arguments
+        app.launchArguments = ["-hasOnboarded", "YES"] + mockSearch + arguments
             + (fresh ? ["-SOURCED_FRESH_TABS", "YES"] : [])
         app.launch()
     }

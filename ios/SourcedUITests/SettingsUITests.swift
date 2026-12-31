@@ -11,7 +11,7 @@ final class SettingsUITests: XCTestCase {
 
     private func openSettings(_ extra: [String] = []) {
         // An open tab would be what the app comes back to, not home.
-        app.launchArguments = ["-hasOnboarded", "YES", "-SOURCED_FRESH_TABS", "YES"] + extra
+        app.launchArguments = ["-hasOnboarded", "YES", "-SOURCED_FRESH_TABS", "YES"] + mockSearch + extra
         app.launch()
         let gear = app.buttons["home.settings"]
         XCTAssert(gear.waitForExistence(timeout: 15))
@@ -68,7 +68,7 @@ final class SettingsUITests: XCTestCase {
 
     /// Needs the mock backend, to have something to clear.
     func testClearingSaysWhatGoesAndDoesIt() throws {
-        app.launchArguments = ["-hasOnboarded", "YES", "-SOURCED_FRESH_TABS", "YES"]
+        app.launchArguments = ["-hasOnboarded", "YES", "-SOURCED_FRESH_TABS", "YES"] + mockSearch
         app.launch()
         let field = app.textFields["search.field"]
         XCTAssert(field.waitForExistence(timeout: 15))

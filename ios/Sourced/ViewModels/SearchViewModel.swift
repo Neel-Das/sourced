@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SearchPipeline
 import SwiftData
 
 /// One question and its answer. Each tab has its own.
@@ -30,22 +31,28 @@ final class SearchViewModel {
     private(set) var state: State = .idle
     /// Asking again while the last answer stays on the page.
     private(set) var isRefreshing = false
-    /// The server couldn't be reached last time. A copy read back from the
-    /// phone on purpose is not a sign of that.
-    private(set) var isOffline = false
+    /// What went wrong last time, if anything did. A copy read back from the
+    /// phone on purpose is not a sign of trouble.
+    private(set) var trouble: Trouble?
 
-    /// What the server accepts.
+    enum Trouble {
+        case offline
+        /// The phone is online, but the research databases didn't answer.
+        case databases
+    }
+
+    /// What a search accepts.
     static let shortest = 3
     static let longest = 300
 
-    @ObservationIgnored private let api: APIClient
+    @ObservationIgnored private let search: any PaperSearch
     @ObservationIgnored private let library: Library
     /// Search stays reachable while one is running, so only the latest may
     /// write its answer.
     @ObservationIgnored private var latestRun = 0
 
-    init(api: APIClient = APIClient(), library: Library = .shared) {
-        self.api = api
+    init(search: any PaperSearch = AppSearch.shared, library: Library = .shared) {
+        self.search = search
         self.library = library
     }
 
@@ -54,7 +61,7 @@ final class SearchViewModel {
         return nil
     }
 
-    /// Asks the server, starting the page over.
+    /// Searches, starting the page over.
     func rerun(_ question: String, context: ModelContext?) async {
         guard begin(question) else { return }
         remember(in: context)
@@ -84,14 +91,14 @@ final class SearchViewModel {
         await fetch(context: context)
     }
 
-    /// Shows a question without asking the server: from the copy on this phone
+    /// Shows a question without searching: from the copy on this phone
     /// if there is one. Returns whether there was.
     @discardableResult
     func restore(_ question: String) -> Bool {
         latestRun += 1
         query = question
         guard let saved = library.search(for: question) else { return false }
-        isOffline = false
+        trouble = nil
         state = .results(saved)
         return true
     }
@@ -104,9 +111,9 @@ final class SearchViewModel {
         let run = latestRun
         let question = query
         do {
-            let response = try await api.search(query: question)
+            let response = try await search.search(question)
             guard run == latestRun else { return }
-            settle(offline: false)
+            settle()
             if response.isNoResults {
                 state = .noResults(response)
             } else {
@@ -115,30 +122,33 @@ final class SearchViewModel {
             }
             record(context, query: question, count: response.papers.count,
                    hadResults: !response.isNoResults)
+        } catch is CancellationError {
+            // Stopping isn't failing. With nothing to show, the page asks again
+            // when it is next opened.
+            guard run == latestRun else { return }
+            isRefreshing = false
+            if state == .loading { state = .idle }
         } catch {
-            let failure = error as? APIError
-            let retryable = failure?.isRetryable ?? true
-            let saved = retryable ? await onPhone(question) : nil
+            let isOffline = error as? SearchError == .offline
+            let saved = await onPhone(question)
             guard run == latestRun else { return }
             let current = results
-            settle(offline: true)
+            settle(isOffline ? .offline : .databases)
             if let saved {
                 state = .results(saved)
                 record(context, query: question, count: saved.papers.count, hadResults: true)
             } else if let current {
                 state = .results(current)
-            } else if case .transport = failure {
-                state = .failed(error.localizedDescription
-                                + " Nothing saved on this phone covers that yet.", retryable: true)
             } else {
-                state = .failed(error.localizedDescription, retryable: retryable)
+                state = .failed(error.localizedDescription + (isOffline
+                    ? " Nothing saved on this phone covers that yet." : ""), retryable: true)
             }
         }
     }
 
-    private func settle(offline: Bool) {
+    private func settle(_ trouble: Trouble? = nil) {
         isRefreshing = false
-        isOffline = offline
+        self.trouble = trouble
     }
 
     /// What this phone already holds on a question: its own past answer, or
@@ -150,9 +160,9 @@ final class SearchViewModel {
         }.value
     }
 
-    /// A synthesis needs the model, unless one was already written.
+    /// A synthesis needs a connection, unless one was already written.
     func canSynthesize(_ response: SearchResponse) -> Bool {
-        !isOffline || library.summary(for: response.query, papers: response.papers) != nil
+        trouble != .offline || library.summary(for: response.query, papers: response.papers) != nil
     }
 
     private func inHistory(_ question: String, _ context: ModelContext) -> SearchHistoryItem? {

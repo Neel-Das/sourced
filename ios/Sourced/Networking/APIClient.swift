@@ -1,8 +1,10 @@
 import Foundation
+import SearchModels
+import SearchPipeline
 
-/// Thin client for the Sourced backend, which does all searching and writes
-/// every prompt. The one thing the app does directly is run a prompt on the
-/// reader's own AI account, so that account's credentials never come here.
+/// Thin client for the Sourced backend, which picks search terms and writes
+/// every prompt. The app does the rest itself: `PaperSearch` finds the papers,
+/// and a reader's own AI account is only ever used from the phone.
 enum APIError: LocalizedError {
     case badURL
     case rateLimited(retryAfter: Int, message: String?)
@@ -26,9 +28,8 @@ enum APIError: LocalizedError {
 
     /// The phone itself has no connection, as opposed to the server being away.
     var isOffline: Bool {
-        guard case .transport(let error) = self, let code = (error as? URLError)?.code
-        else { return false }
-        return [.notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff].contains(code)
+        guard case .transport(let error) = self else { return false }
+        return error.meansOffline
     }
 
     /// True for states the UI should offer an explicit retry button for.
@@ -42,6 +43,9 @@ enum APIError: LocalizedError {
 
 struct APIClient {
     var baseURL: URL
+    /// Every search waits for this, and the phone can work out terms by itself,
+    /// so a slow answer isn't worth much.
+    var termsTimeout: TimeInterval = 5
     private let session: URLSession
 
     init(baseURL: URL = Self.configuredURL, session: URLSession = .shared) {
@@ -55,14 +59,6 @@ struct APIClient {
         let set = Bundle.main.object(forInfoDictionaryKey: "SourcedAPIURL") as? String
         return set.flatMap(URL.init(string:)) ?? URL(string: "http://localhost:8077")!
     }()
-
-    func search(query: String) async throws -> SearchResponse {
-        var comps = URLComponents(url: baseURL.appendingPathComponent("search"),
-                                  resolvingAgainstBaseURL: false)!
-        comps.queryItems = [URLQueryItem(name: "q", value: query)]
-        guard let url = comps.url else { throw APIError.badURL }
-        return try await get(url)
-    }
 
     func summarize(query: String, papers: [Paper]) async throws -> SummaryResponse {
         try await post("summarize", summaryFields(query, papers))
@@ -127,16 +123,17 @@ struct APIClient {
         try decode(await send(request(path, fields), knocks: knocks))
     }
 
-    private func get<T: Decodable>(_ url: URL) async throws -> T {
-        try decode(await send(URLRequest(url: url)))
-    }
-
     private func decode<T: Decodable>(_ data: Data) throws -> T {
         do { return try JSONDecoder().decode(T.self, from: data) }
         catch { throw APIError.decoding(error) }
     }
 
-    private func send(_ request: URLRequest, knocks: Bool = true) async throws -> Data {
+    /// URLSession defaults to 60s, which a locally-hosted model can exceed on a
+    /// long synthesis — an 8B model on a laptop takes roughly a minute over
+    /// eight abstracts. Timing out at 60s would surface as a network error for
+    /// work that was going to succeed.
+    private func send(_ request: URLRequest, knocks: Bool = true,
+                      timeout: TimeInterval = 240) async throws -> Data {
         let data: Data
         let response: URLResponse
         do {
@@ -149,11 +146,7 @@ struct APIClient {
                                     timeoutInterval: 4))
             }
             var request = request
-            // URLSession defaults to 60s, which a locally-hosted model can
-            // exceed on a long synthesis — an 8B model on a laptop takes
-            // roughly a minute over eight abstracts. Timing out at 60s would
-            // surface as a network error for work that was going to succeed.
-            request.timeoutInterval = 240
+            request.timeoutInterval = timeout
             (data, response) = try await session.data(for: request)
         } catch {
             throw APIError.transport(error)
@@ -175,6 +168,27 @@ struct APIClient {
         (try? JSONDecoder().decode([String: String].self, from: data))?["detail"]
     }
 }
+
+extension APIClient: SearchTermWriter {
+    /// Fails on a server from before this existed, like on one that is away.
+    /// The search engine then reads the question by itself.
+    func terms(for question: String) async throws -> SearchTerms {
+        try decode(await send(request("terms", ["question": question]),
+                              knocks: false, timeout: termsTimeout))
+    }
+}
+
+#if DEBUG
+extension APIClient: PaperSearch {
+    /// The server's own search, which a mock server answers the same way every
+    /// time. Only for tests: see `AppSearch`.
+    func search(_ question: String) async throws -> SearchResponse {
+        let url = baseURL.appendingPathComponent("search")
+            .appending(queryItems: [URLQueryItem(name: "q", value: question)])
+        return try decode(await send(URLRequest(url: url)))
+    }
+}
+#endif
 
 /// The server's reply to a `/prepare` call.
 struct PreparedPrompt {

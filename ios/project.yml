@@ -5,12 +5,18 @@ options:
   bundleIdPrefix: com.sourced
   deploymentTarget:
     iOS: "17.0"
+packages:
+  # Search, ranking and paper reading.
+  SearchEngine:
+    path: SearchEngine
 targets:
   Sourced:
     type: application
     platform: iOS
     sources:
       - Sourced
+    dependencies:
+      - package: SearchEngine
     info:
       path: Sourced/Info.plist
       properties:

@@ -7,7 +7,7 @@ class OnboardingUITestCase: XCTestCase {
 
     /// `step` starts part way in, the way a relaunch would.
     func launch(at step: String = "welcome", _ extra: [String] = []) {
-        app.launchArguments = ["-hasOnboarded", "NO", "-onboardingStep", step] + extra
+        app.launchArguments = ["-hasOnboarded", "NO", "-onboardingStep", step] + mockSearch + extra
         app.launch()
     }
 
@@ -115,20 +115,20 @@ final class OnboardingDetailUITests: OnboardingUITestCase {
         expect(0)
         for step in 0..<4 { pill.tap(); expect(step + 1) }
         app.terminate()
-        app.launchArguments = ["-hasOnboarded", "NO"]
+        app.launchArguments = ["-hasOnboarded", "NO"] + mockSearch
         app.launch()
         expect(4)
     }
 
     func testFinishingIsRemembered() {
         // The launch arguments only shadow what is stored, so finish once,
-        // then launch without them.
+        // then launch without it.
         launch(at: "ready")
         expect(5)
         finish.tap()
         XCTAssert(app.textFields["search.field"].waitForExistence(timeout: 8))
         app.terminate()
-        app.launchArguments = []
+        app.launchArguments = mockSearch
         app.launch()
         XCTAssert(app.textFields["search.field"].waitForExistence(timeout: 8))
         XCTAssertFalse(pill.exists)

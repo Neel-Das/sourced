@@ -9,7 +9,7 @@ struct MethodView: View {
     var body: some View {
         SettingsPage(title: "How Sourced works") {
             AboutSection("Where papers come from", [
-                "AI turns your question into search terms. Sourced looks those up in PubMed and OpenAlex, and in Semantic Scholar when they find very little.",
+                "AI turns your question into search terms. If the AI can't be reached, the app picks them itself. Your phone looks those up in PubMed and OpenAlex, and in Semantic Scholar when they find very little.",
                 "Semantic Scholar and PubMed also fill in missing abstracts. Unpaywall and Europe PMC help find copies that are free to read.",
                 "Papers marked as retracted in PubMed or OpenAlex are left out. Preprints, which haven't been peer reviewed, can appear. They are labeled and ranked lower.",
             ])
@@ -66,13 +66,14 @@ struct PrivacyView: View {
                 "Saved research is left out of device backups. Your history and tabs may be included in them.",
             ])
             AboutSection("What you ask", [
-                "Your question goes to Sourced's server. The server sends it to an AI service to choose search terms, then sends those terms to the research databases. They see the server, not your phone.",
-                "When you ask for a synthesis or open a paper, the server sends the question or the paper's text to the AI service.",
+                "Your question goes to Sourced's server, which sends it to an AI service to choose search terms.",
+                "This phone then asks PubMed, OpenAlex and sometimes Semantic Scholar for papers, and looks up what it finds there and in Unpaywall. They see your internet address. PubMed, OpenAlex and Semantic Scholar also see the search terms, which can include your question as you typed it.",
+                "When you ask for a synthesis or open a paper, the question and papers, or that paper, go to the server. It sends their text to the AI service, and may look up a paper's full text itself.",
                 "Avoid putting names or personal details in a question.",
             ])
             AboutSection("What the server keeps", [
-                "Questions and answers are held in memory and reused for up to an hour, so repeat questions are quick. They aren't written to a database.",
-                "The server's request log records each question with the internet address it came from. How long that log lasts depends on where the server runs.",
+                "Syntheses and breakdowns, with the question asked, may be held in memory and reused for up to an hour. They aren't written to a database.",
+                "The server's request log records the internet address each request came from, but not your question. Other log lines can contain words from a synthesis. How long logs last depends on where the server runs.",
             ])
             AboutSection("If you connect your own AI", [
                 "For syntheses and paper breakdowns, your question and the papers' text go from this phone to OpenAI or Anthropic, under their terms. What the AI writes goes to Sourced's server to be checked.",

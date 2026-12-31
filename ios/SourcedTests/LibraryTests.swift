@@ -87,20 +87,17 @@ final class LibraryTests: XCTestCase {
         }
     }
 
-    /// A server that isn't there must not leave the reader waiting.
     @MainActor
-    func testSearchFallsBackQuicklyWithNoServer() async throws {
+    func testSearchFallsBackToSavedPapersOffline() async throws {
         _ = saveCaffeine()
-        let api = APIClient(baseURL: try XCTUnwrap(URL(string: "http://127.0.0.1:9")))
-        let vm = SearchViewModel(api: api, library: library)
-        let start = Date.now
+        let vm = SearchViewModel(search: OfflineSearch(), library: library)
         await vm.rerun("how does caffeine affect sleep quality", context: nil)
         guard case .results(let response) = vm.state else { return XCTFail("\(vm.state)") }
         XCTAssertNotEqual(response.origin, .live)
         XCTAssertFalse(vm.canSynthesize(response))
-        XCTAssertLessThan(Date.now.timeIntervalSince(start), 6)
 
         await vm.rerun("does melatonin shift circadian rhythm", context: nil)
-        guard case .failed(_, true) = vm.state else { return XCTFail("\(vm.state)") }
+        guard case .failed(let message, true) = vm.state else { return XCTFail("\(vm.state)") }
+        XCTAssertEqual(message, "You're offline. Nothing saved on this phone covers that yet.")
     }
 }

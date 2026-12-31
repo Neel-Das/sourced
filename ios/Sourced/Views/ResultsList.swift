@@ -6,8 +6,8 @@ struct ResultsList: View {
     let query: String
     /// Nil while the search is running.
     let response: SearchResponse?
-    /// Whether the last try to reach the server failed.
-    let isOffline: Bool
+    /// Why the last search failed, if it did.
+    let trouble: SearchViewModel.Trouble?
     /// Asking again while these stay readable.
     let isRefreshing: Bool
     /// Told which paper is at the top, or nil for the very top.
@@ -21,12 +21,12 @@ struct ResultsList: View {
     /// the reader waited for arrive one after another.
     @State private var arrives: Bool
 
-    init(query: String, response: SearchResponse?, isOffline: Bool, isRefreshing: Bool,
+    init(query: String, response: SearchResponse?, trouble: SearchViewModel.Trouble?, isRefreshing: Bool,
          topPaper: String?, onScroll: @escaping (String?) -> Void,
          onOpen: @escaping (Paper) -> Void, onRefresh: @escaping () async -> Void) {
         self.query = query
         self.response = response
-        self.isOffline = isOffline
+        self.trouble = trouble
         self.isRefreshing = isRefreshing
         self.onScroll = onScroll
         self.onOpen = onOpen
@@ -76,26 +76,30 @@ struct ResultsList: View {
         guard let count = response?.papers.count else { return "Searching the research" }
         if isRefreshing { return "Checking for newer papers" }
         let noun = count == 1 ? "paper" : "papers"
-        return response?.origin == .live || !isOffline ? "\(count) peer-reviewed \(noun)"
+        return response?.origin == .live || trouble == nil ? "\(count) peer-reviewed \(noun)"
                                          : "\(count) saved \(noun)"
     }
 
     /// Says plainly when these aren't fresh results. Nil when they are, or
     /// when a reopened tab shows what it did earlier in the day.
     private var provenance: String? {
-        guard isOffline else {
+        guard let trouble else {
             guard case .saved(let date) = response?.origin,
                   Date.now.timeIntervalSince(date) > 24 * 60 * 60 else { return nil }
             return "Saved " + date.formatted(.dateTime.month(.abbreviated).day().year()) + "."
         }
+        let reason = switch trouble {
+        case .offline: "You're offline."
+        case .databases: "The research databases aren't answering."
+        }
         switch response?.origin {
         case .saved(let date):
-            return "Couldn't connect. Showing what was saved "
+            return "\(reason) Showing what was saved "
                 + date.formatted(.dateTime.month(.abbreviated).day().year()) + "."
         case .matched:
-            return "Couldn't connect. These are papers on your phone about the same topic."
+            return "\(reason) These are papers on your phone about the same topic."
         case .live:
-            return "Couldn't connect. These are the papers found earlier."
+            return "\(reason) These are the papers found earlier."
         case nil:
             return nil
         }
@@ -109,7 +113,7 @@ struct ResultsList: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             Button { Task { await onRefresh() } } label: {
-                Text(isOffline ? "Try again" : "Refresh")
+                Text(trouble != nil ? "Try again" : "Refresh")
                     .metaText(14, weight: .medium)
                     .foregroundStyle(Theme.link)
                     .frame(minWidth: 44, minHeight: 44)

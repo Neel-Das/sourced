@@ -6,8 +6,9 @@
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
-	<!-- The server's request log keeps each question beside the address it came
-	     from, so searches count as collected and as linked. -->
+	<!-- The phone sends search terms to the research databases, which see its
+	     address, and the server may hold a question for up to an hour. So
+	     searches count as collected and as linked. -->
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
 		<dict>

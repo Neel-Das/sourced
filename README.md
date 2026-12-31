@@ -7,20 +7,28 @@ a general web search: if no peer-reviewed research exists on a question, the app
 says so and signposts WHO / NIH / CDC guidance instead of fabricating relevance.
 
 ```
-┌────────────┐        ┌──────────────────────────────┐        ┌──────────────┐
-│  iOS app   │  HTTPS │  FastAPI backend (proxy)     │  HTTPS │ PubMed        │
-│ (SwiftUI)  │ ─────► │  reformulate → retrieve →    │ ─────► │ OpenAlex, S2  │
-│            │        │  rank → (lazy) summarize     │        │ Europe PMC    │
-│            │ ◄───── │  all our own keys here       │ ◄───── │ Unpaywall     │
-└────────────┘        └──────────────────────────────┘        └──────────────┘
-                                    │
-                                    └──► LLM: local (Ollama) by default,
-                                         or any OpenAI-compatible endpoint
+┌──────────────────────┐  question   ┌──────────────────────────┐
+│  iOS app (SwiftUI)   │ ──────────► │  FastAPI backend         │
+│                      │ ◄────────── │  search terms            │
+│  SearchEngine:       │ search terms│  (lazy) summarize        │
+│  retrieve → dedupe → │             │  all our own keys here   │
+│  enrich → rank       │             └────────────┬─────────────┘
+└──────────┬───────────┘                          │
+           │ HTTPS                                ├──► LLM: local (Ollama) by default,
+           ▼                                      │    or any OpenAI-compatible endpoint
+  PubMed, OpenAlex,                               └──► Europe PMC, Unpaywall,
+  Semantic Scholar, Unpaywall                          publishers' PDFs (full text)
 ```
 
-The research databases and Sourced's own AI are only ever reached through the
-backend, so none of our API keys ship in the iOS bundle. The one exception is a
-reader using their own AI account: the phone then calls that provider directly,
+The phone searches and ranks papers itself, with the Swift package in
+`ios/SearchEngine`. It asks the backend for search terms first, and waits at most
+five seconds: if the backend is slow, away or too old to know `/terms`, the
+package's own lexicon reads the question. So search needs no backend, only the
+databases, which are used without keys.
+
+Sourced's own AI is only ever reached through the backend, so none of our API
+keys ship in the iOS bundle. A reader can also use their own AI account: the
+phone then calls that provider directly,
 so that the account's credentials never reach us (see
 [Readers' own AI accounts](#readers-own-ai-accounts)).
 
@@ -43,6 +51,8 @@ sourced/
     tests/            Unit tests + end-to-end mock tests
   ios/
     Sourced/          SwiftUI app (MVVM, SwiftData history cache)
+    SearchEngine/     Swift package: search, ranking and paper reading on the phone,
+                      ported from pipeline.py, ranking.py and sources/
     project.yml       XcodeGen spec → run `xcodegen generate`
 ```
 
@@ -78,7 +88,8 @@ curl "localhost:8077/search?q=does%20creatine%20affect%20kidney%20function"
 | Endpoint | Body | Returns |
 |---|---|---|
 | `GET /health` | | Status and which model is configured |
-| `GET /search?q=` | | Ranked papers, or the no-results state |
+| `POST /terms` | `question` | `queries, broadened, concepts` for the phone to search with |
+| `GET /search?q=` | | Ranked papers, or the no-results state. For older app versions and tests |
 | `POST /summarize` | `query, paper_ids, papers?` | Cited synthesis |
 | `POST /explain` | `paper_id, paper?` | One paper in plain words |
 | `POST /summarize/prepare` | same as `/summarize` | `ready, message, system, user, schema, max_tokens, paper_ids` |
@@ -116,14 +127,14 @@ that list, and a paper that can't be found is a 409 rather than a shifted citati
 
 ```bash
 cd backend
-SOURCED_MOCK=1 ./.venv/bin/python -m pytest -q   # 208 tests, no network required
+SOURCED_MOCK=1 ./.venv/bin/python -m pytest -q   # no network required
 ```
 
 ---
 
 ## API keys — what you need and how to get them
 
-All of these are **server-side only** (in `backend/.env`). None are required to run
+All of these are **server-side only** (in `backend/.env`). The phone uses no keys. None are required to run
 in mock mode; in live mode only the ones your usage touches matter.
 
 | Service | Needed for | Key required? | Where to get it |
@@ -167,8 +178,8 @@ smaller models.
 ### Working offline
 
 The iOS app keeps every search, synthesis and paper breakdown it fetches
-(`ios/Sourced/Storage/Library.swift`). When the backend can't be reached it shows
-the saved answer to the same question, or else saved papers on the same topic,
+(`ios/Sourced/Storage/Library.swift`). When the phone is offline or
+the research databases don't answer, it shows the saved answer to the same question, or else saved papers on the same topic,
 and says so on the page. Deleting a question from History deletes its copy too.
 
 `ios/Sourced/Resources/StarterLibrary.json` ships with the app so a fresh install
@@ -225,6 +236,10 @@ Then start the backend (`backend/./run.sh mock`) and run the app on the
 (`NSAllowsLocalNetworking` is enabled for local dev). For a physical device,
 build with `SOURCED_API_URL=http://<your Mac's LAN IP>:8077`.
 
+Searches go to the real databases even with a mock backend. To search the mock
+backend's fixtures instead, launch a debug build with `-SOURCED_SERVER_SEARCH YES`.
+The UI tests always do. Release builds don't contain that route.
+
 ### Main screens
 
 1. **Introduction**: what the app does, a sample answer with its sources,
@@ -249,7 +264,8 @@ build with `SOURCED_API_URL=http://<your Mac's LAN IP>:8077`.
 
 ### Tests
 
-`SourcedTests` needs no server. `SourcedUITests` drives the app against mock mode:
+`SourcedTests` needs no server, and neither does the package: run `swift test` in
+`ios/SearchEngine`. `SourcedUITests` drives the app against mock mode:
 
 ```bash
 SOURCED_MOCK=1 ./backend/.venv/bin/python -m uvicorn app.main:app --app-dir backend --port 8077

@@ -1,6 +1,6 @@
 # Sourced privacy policy
 
-Last updated: 29 December 2026
+Last updated: 30 December 2026
 
 This describes what the Sourced app and its server do with your information.
 The app says the same in Settings, under Privacy.
@@ -25,18 +25,28 @@ Forget saved accounts.
 
 ## What you ask
 
-Your question is sent to Sourced's server. The server:
+Your question is sent to Sourced's server. The server sends it to an AI service,
+which suggests search terms, and sends those back to your phone. If the server
+can't be reached, the app works out the terms itself.
 
-1. sends the question to an AI service, which suggests search terms;
-2. sends those terms, which can include your question as you typed it, to
-   PubMed, OpenAlex and sometimes Semantic Scholar;
-3. looks up the papers it found in OpenAlex, Semantic Scholar, PubMed and
-   Unpaywall.
+Your phone then searches the research databases directly:
 
-When you ask for a synthesis, the server sends your question and the papers'
-abstracts to the AI service. When you open a paper, it sends that paper's text,
-which it may fetch from Europe PMC or a publisher's site. These services see
-the server's address, not your phone's.
+1. it sends the terms, which can include the question as you typed it, to PubMed
+   and OpenAlex, and sometimes to Semantic Scholar;
+2. it looks up the papers it finds in OpenAlex, Semantic Scholar, PubMed and
+   Unpaywall. These requests name papers, not your question.
+
+So these four services see your phone's internet address, and all but Unpaywall
+see the search terms. They handle both under their own privacy terms. The app
+doesn't tell them who you are, and its requests don't name Sourced, except that
+Unpaywall requires a contact address and gets the project's own.
+
+When you ask for a synthesis, your phone sends the question and the papers to
+the server, which sends the question and the papers' abstracts to the AI service.
+When you open a paper, your phone sends that paper to the server, which sends its
+text to the AI service. For the full text the server may contact Europe PMC,
+Unpaywall or the publisher's site. For these, the other services see the
+server's address, not your phone's.
 
 The AI service is the one the person running the server has chosen. It handles
 what it receives under its own terms. **Before publishing this policy, name
@@ -46,13 +56,16 @@ Please don't put names or personal details in a question.
 
 ## What the server keeps
 
-- Questions, results, syntheses and breakdowns are held in memory and reused
-  for up to an hour. They are cleared as new ones arrive, or when the server
-  restarts. They are not written to a database.
-- The request log records each search, including the question, with the internet
-  address it came from. Other log lines can contain words from a question or a
-  line of a synthesis. How long logs last depends on where the server is
-  hosted. **Before publishing this policy, state that period here.**
+- Syntheses and breakdowns, with the question asked, may be held in memory and
+  reused for up to an hour. They are cleared as new ones arrive, or when the
+  server restarts. They are not written to a database.
+- The request log records the internet address each request came from, but not
+  the question. Other log lines can contain words from a line of a synthesis.
+  How long logs last depends on where the server is hosted. **Before publishing
+  this policy, state that period here.**
+- Versions of the app from before 30 December 2026 have the server do the
+  searching. For those, questions and results are also held for up to an hour,
+  and the request log includes the question.
 
 This is used only to run and fix the service. It is not sold or used for
 advertising.

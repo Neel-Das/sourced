@@ -16,12 +16,11 @@ final class TabStoreTests: XCTestCase {
         try? FileManager.default.removeItem(at: folder)
     }
 
-    /// With no server there, only what the phone holds can appear.
+    /// Offline, only what the phone holds can appear.
     private func store() -> TabStore {
         let library = library!
-        let api = APIClient(baseURL: URL(string: "http://127.0.0.1:9")!)
         return TabStore(folder: folder.appending(path: "Tabs")) {
-            SearchViewModel(api: api, library: library)
+            SearchViewModel(search: OfflineSearch(), library: library)
         }
     }
 
@@ -105,7 +104,7 @@ final class TabStoreTests: XCTestCase {
         after.resume()
         // At once, from the phone: no loading, no server, no word of being offline.
         XCTAssertEqual(after.active?.model?.results?.papers.count, 2)
-        XCTAssertEqual(after.active?.model?.isOffline, false)
+        XCTAssertNil(after.active?.model?.trouble)
         XCTAssertNil(after.tabs[1].model)
     }
 
@@ -198,13 +197,13 @@ final class TabStoreTests: XCTestCase {
         XCTAssertNil(after.active, "the one it was on is gone")
     }
 
-    func testRefreshKeepsPapersWhenTheServerIsAway() async {
+    func testRefreshKeepsPapersWhenOffline() async {
         save(protein)
         let store = store()
         store.ask(protein)
         while store.active?.model?.state == .loading { try? await Task.sleep(for: .milliseconds(5)) }
         let model = store.active?.model
-        XCTAssertEqual(model?.isOffline, true)
+        XCTAssertEqual(model?.trouble, .offline)
         await model?.refresh(context: nil)
         XCTAssertEqual(model?.results?.papers.count, 2)
         XCTAssertEqual(model?.isRefreshing, false)
@@ -214,7 +213,7 @@ final class TabStoreTests: XCTestCase {
         let container = try ModelContainer(for: SearchHistoryItem.self,
                                            configurations: .init(isStoredInMemoryOnly: true))
         save("does caffeine affect sleep in adults")
-        let model = SearchViewModel(api: APIClient(baseURL: URL(string: "http://127.0.0.1:9")!),
+        let model = SearchViewModel(search: OfflineSearch(),
                                     library: library)
         XCTAssertTrue(model.begin(caffeine))
         await model.fetch(context: container.mainContext)

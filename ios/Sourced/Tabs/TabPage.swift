@@ -43,7 +43,7 @@ struct TabPage: View {
                     // One view for all, so results settle into the page that was
                     // already there. A new question is a new page.
                     ResultsList(query: tab.question, response: model.results,
-                                isOffline: model.isOffline, isRefreshing: model.isRefreshing,
+                                trouble: model.trouble, isRefreshing: model.isRefreshing,
                                 topPaper: tab.topPaper,
                                 onScroll: { tab.topPaper = $0 },
                                 onOpen: { if tab.path.isEmpty { tab.path = [$0] } },
