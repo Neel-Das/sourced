@@ -159,3 +159,50 @@ def test_hostile_text_is_read_quickly(piece):
     for size in (2_900, 200_000):
         check("p = 1 x 10-" + piece * ((size - 11) // len(piece)), "mixed")
     assert time.perf_counter() - start < 2
+
+
+# --- a claim that leaves out its p-value ------------------------------------
+
+ABSTRACT = ("We reviewed 15 studies. Creatine supplementation did not significantly alter serum creatinine "
+            "levels (SMD = 0.48, 95% CI 0.24-0.73, p = .001). Plasma urea did not change (p = 0.40). "
+            "Lean mass significantly increased (p = 0.003). Creatine does not significantly alter creatinine.")
+
+
+def against(text, tag, abstract=ABSTRACT):
+    from app.schemas import Paper
+    paper = Paper(id="1", title="T", abstract=abstract)
+    _, claims, _, out = validate_summary(
+        {"claims": [{"text": text, "citation_indexes": [1], "significance": tag}], "caveats": []},
+        1, [paper])
+    return claims[0].significance, out
+
+
+@pytest.mark.parametrize("tag", TAGS)
+@pytest.mark.parametrize("text", [
+    "Creatine supplementation did not significantly alter serum creatinine levels.",
+    "A review of 15 studies found creatine did not significantly alter serum creatinine (SMD 0.48).",
+    "Creatine had no significant effect on creatinine.",
+])
+def test_an_omitted_p_value_is_found_in_the_abstract(text, tag):
+    label, caveats = against(text, tag)
+    assert label == "not_reported"
+    assert len(caveats) == 1 and "abstract" in caveats[0]
+
+
+@pytest.mark.parametrize("text,tag,abstract", [
+    ("Creatine did not significantly change plasma urea.", "not_significant", ABSTRACT),
+    ("Creatine significantly increased lean mass.", "significant", ABSTRACT),
+    # Another outcome's p-value says nothing about this one.
+    ("Creatine did not significantly alter cystatin C.", "not_significant", ABSTRACT),
+    # Changed early but not late: the late p-value backs the claim.
+    ("Creatine did not significantly alter creatinine.", "not_significant",
+     "Creatine raised creatinine at 5 days (p = 0.01) but not at 12 weeks (p = 0.40)."),
+    ("Creatine did not significantly alter creatinine.", "not_significant", ""),
+])
+def test_an_abstract_that_agrees_or_is_silent_changes_nothing(text, tag, abstract):
+    assert against(text, tag, abstract) == (tag, [])
+
+
+def test_a_result_called_significant_against_the_abstract():
+    assert against("Magnesium significantly improved sleep quality.", "significant",
+                   "Magnesium improved sleep quality, but not significantly (p = 0.34).")[0] == "not_reported"

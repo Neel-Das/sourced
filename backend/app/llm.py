@@ -23,6 +23,7 @@ import html
 import logging
 import re
 import unicodedata
+from collections.abc import Sequence
 from typing import NamedTuple
 
 import httpx
@@ -533,7 +534,7 @@ async def summarize(question: str, papers: list[Paper]
     except LLMUnavailable as e:
         raise SummaryUnavailable(str(e)) from e
 
-    return validate_summary(data, len(papers))
+    return validate_summary(data, len(papers), papers)
 
 
 # "(1)", "[2, 3]", "(study 2)": a pointer into the numbered list the model saw.
@@ -550,17 +551,19 @@ def _without_pointers(text: str, paper_count: int) -> str:
     return _PAPER_POINTER.sub(drop, text).strip()
 
 
-def validate_summary(data: dict, paper_count: int
+def validate_summary(data: dict, paper_count: int, papers: Sequence[Paper] = ()
                      ) -> tuple[bool, list[SummaryClaim], bool, list[str]]:
     """Turn a model's proposed summary into one we're willing to show.
 
     Kept separate from the request so it can be tested directly, and because
     this is where the product's central promise is actually enforced: a claim
-    survives only if it points at a paper we really passed in.
+    survives only if it points at a paper we really passed in. Given `papers`,
+    a claim that leaves out its p-value is checked against the abstract's.
     """
     claims: list[SummaryClaim] = []
     seen: set[str] = set()
     contradictory: list[str] = []
+    disputed: list[str] = []
 
     for c in _list(data.get("claims")):
         if not isinstance(c, dict):
@@ -594,6 +597,10 @@ def validate_summary(data: dict, paper_count: int
             sig = corrected
         if _read(text).contradicts:
             contradictory.append(text)
+        elif _source_disagrees(text, [papers[i - 1].abstract or "" for i in idxs if i <= len(papers)]):
+            log.info("significance %s -> not_reported, by the abstract: %.80s", sig, text)
+            sig = "not_reported"
+            disputed.append(text)
 
         seen.add(text.lower())
         claims.append(SummaryClaim(text=text, citation_indexes=idxs,
@@ -606,7 +613,7 @@ def validate_summary(data: dict, paper_count: int
         if _text(c)
     ]
     # Ours goes first so the cap can only drop the model's.
-    caveats = (_contradiction_caveat(contradictory) + caveats)[:_MAX_CAVEATS]
+    caveats = (_contradiction_caveat(contradictory) + _source_caveat(disputed) + caveats)[:_MAX_CAVEATS]
 
     # Any grounded claim is a synthesis worth showing. Grounding is verified
     # mechanically above, so the model's soft `sufficient_evidence` verdict no
@@ -795,15 +802,30 @@ def _clauses(low: str) -> list[tuple[str, bool]]:
     return out
 
 
+class _Result(NamedTuple):
+    clause: str
+    says_null: bool     # in words
+    says_sig: bool      # in words
+    verdicts: set       # by its p-values: "sig", "null", None for can't say
+    reading: _Reading
+
+
 def _read(text: str) -> _Reading:
     """What the claim's own words and p-values say, before any model's opinion."""
+    found = [r.reading for r in _results(text)]
+    return _Reading(*(any(flags) for flags in zip(*found))) if found else _Reading(*[False] * 5)
+
+
+def _results(text: str) -> list[_Result]:
+    """The same, for each result the text gives."""
     if len(text) > _MAX_READ:
-        return _Reading(False, False, False, False, False)
+        return []
+    out: list[_Result] = []
     low = _NOT_A_VERDICT.sub(" ", _plain(text))
     judge_p = not _OTHER_THRESHOLD.search(_plain(text))
-    significant = null = contradicts = bare_effect = soft_null = False
     negated, before = False, None
     for clause, carries_on in _clauses(low):
+        contradicts = bare_effect = soft_null = False
         says_null = bool(_NULL_WORDS.search(clause))
         says_sig = bool(_SIGNIFICANT_WORDS.search(_NULL_WORDS.sub(" ", clause)))
         # "did not significantly alter A (p = 0.4) or B (p = 0.6)": the "not"
@@ -825,13 +847,74 @@ def _read(text: str) -> _Reading:
             contradicts = True
         before = "sig" if says_sig or "sig" in verdicts else None
         # "did not rise as much (p = 0.01)" has a direction we can't read.
-        significant |= says_sig or ("sig" in verdicts and (says_null or not soft))
-        null |= says_null or "null" in verdicts
+        significant = says_sig or ("sig" in verdicts and (says_null or not soft))
+        null = says_null or "null" in verdicts
         if not (says_null or says_sig or verdicts):
-            soft_null |= soft
-            bare_effect |= bool(not soft and _ANY_CHANGE.search(clause) and not re.match(
+            soft_null = soft
+            bare_effect = bool(not soft and _ANY_CHANGE.search(clause) and not re.match(
                 r"(?:after|in|among|when|for|following|compared|during|at|by|despite)\b", clause))
-    return _Reading(significant, null, contradicts, bare_effect, soft_null)
+        out.append(_Result(clause, says_null, says_sig, verdicts, _Reading(
+            significant, null, contradicts, bare_effect, soft_null)))
+    return out
+
+
+# Words that don't say which result a sentence is about.
+_NOT_TOPIC = set(
+    "the and for with that this from was were are has have had did does not than its their "
+    "after among between into over but nor also both all any other found showed shown reported "
+    "study studies trial trials review meta analysis systematic participants patients people adults "
+    "subjects group groups placebo control controls compared comparison versus supplementation "
+    "supplement supplements supplementing intake treatment level levels value values concentration "
+    "concentrations effect effects affect alter altered change changed changes changing difference "
+    "differences increase increased increases decrease decreased decreases reduce reduced reduction "
+    "reductions improve improved improvement improvements raise raised lower lowered higher "
+    "significant significantly statistically nonsignificant non significance mean standardized "
+    "however overall results result there which who may no".split())
+_SENTENCE_END = re.compile(r"(?<=[.!?;])\s+(?=[^\W\d_a-z])")
+
+
+def _topic(text: str) -> set[str]:
+    """What a result is about: its words, less its statistics and verdict."""
+    bare = re.sub(r"\([^()]*\)|\[[^\[\]]*\]", " ", _plain(text).lower())
+    words = set(re.findall(r"[a-z][a-z-]{2,}", bare)) - _NOT_TOPIC
+    return {w[:-1] if w.endswith("s") and not w.endswith("ss") else w for w in words}
+
+
+def _source_disagrees(claim: str, abstracts: list[str]) -> bool:
+    """Whether a claim calls a result significant, or not, without its p-value,
+    when the abstract's own p-value for that result says otherwise.
+
+    Only a plain mismatch counts. A p-value on the claim's side, anywhere it
+    could belong to the same result, settles it in the claim's favour.
+    """
+    results = _results(claim)
+    says = {"null" if r.says_null else "sig" for r in results if r.says_null != r.says_sig}
+    # One verdict only: with two there is no telling which a p-value is for.
+    if len(says) != 1 or any(r.verdicts or r.says_null and r.says_sig for r in results):
+        return False
+    verdict = says.pop()
+    # What the claim calls (non-)significant, not what else it mentions.
+    about = set().union(*(_topic(r.clause) for r in results if r.says_null or r.says_sig))
+    everything = _topic(claim)
+    if not about:
+        return False
+    disagrees = False
+    for abstract in abstracts:
+        for sentence in _SENTENCE_END.split(abstract):
+            found = _results(sentence)
+            if not about <= _topic(sentence):
+                continue
+            if any(verdict in r.verdicts for r in found):
+                return False
+            topic: set[str] = set()
+            for r in found:
+                # "..., but not significantly (p = 0.34)" is about what came before.
+                topic = _topic(r.clause) or topic
+                if r.verdicts == {"null" if verdict == "sig" else "sig"} and \
+                        len(topic & everything) >= max(1, 0.6 * len(topic)) and \
+                        (len(found) == 1 or about & topic):
+                    disagrees = True
+    return disagrees
 
 
 def _checked_significance(text: str, sig: str) -> str:
@@ -871,6 +954,18 @@ def _contradiction_caveat(texts: list[str]) -> list[str]:
     which = "finding that begins" if len(texts) == 1 else "findings that begin"
     return [f"In the {which} {quoted}, the wording and the p-value disagree about whether "
             f"the result was significant, so it isn't labelled either way. Check the {'paper' if len(texts) == 1 else 'papers'}."]
+
+
+def _source_caveat(texts: list[str]) -> list[str]:
+    """As above, for claims that left out a p-value the abstract gives."""
+    if not texts:
+        return []
+    quoted = " and ".join(
+        "\u201c" + " ".join(t.split()[:7]).rstrip(",.;:") + "\u2026\u201d" for t in texts)
+    one = len(texts) == 1
+    return [f"In the {'finding that begins' if one else 'findings that begin'} {quoted}, the wording "
+            f"doesn't match a p-value in the paper's abstract, so it isn't labelled either way. "
+            f"Check the {'paper' if one else 'papers'}."]
 
 
 def _reads_as_null(text: str) -> bool:

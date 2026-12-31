@@ -266,7 +266,7 @@ async def summarize_finish(req: SummaryFinishRequest) -> SummaryResponse:
         raise HTTPException(status_code=409, detail=_NO_PAPERS)
     shown = min(len(papers), settings.summary_max_papers)
     return _summary_response(req.query, papers,
-                             llm.validate_summary(req.output, shown))
+                             llm.validate_summary(req.output, shown, papers[:shown]))
 
 
 def _paper_for(req: ExplainRequest) -> tuple[Paper, bool]:
