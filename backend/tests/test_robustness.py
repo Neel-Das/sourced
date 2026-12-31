@@ -263,3 +263,13 @@ def test_a_preview_leaves_out_the_abstracts_heading():
         ("Background noise harms sleep. More.", "Background noise harms sleep."),
     ]:
         assert _first_sentence(abstract) == preview
+
+
+def test_keys_stay_out_of_the_log():
+    import logging
+    from app.main import _HideSecrets
+    record = logging.LogRecord("x", logging.WARNING, "", 0, "source failed: %s",
+                               ("500 for 'https://a.test/?db=pubmed&api_key=abc123&email=a@b.co'",), None)
+    assert _HideSecrets().filter(record)
+    assert record.getMessage() == \
+        "source failed: 500 for 'https://a.test/?db=pubmed&api_key=hidden&email=hidden'"

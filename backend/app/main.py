@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
@@ -39,6 +40,21 @@ from .schemas import (ExplainFinishRequest, ExplainPrompt, ExplainRequest,
                       TermsRequest)
 
 logging.basicConfig(level=logging.INFO)
+
+
+class _HideSecrets(logging.Filter):
+    """A failed request is logged with its address, which can hold a key."""
+
+    _SECRET = re.compile(r"(?i)\b(api_key|email|mailto)=[^&\s'\"]+")
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.msg = self._SECRET.sub(r"\1=hidden", record.getMessage())
+        record.args = None
+        return True
+
+
+for _handler in logging.getLogger().handlers:
+    _handler.addFilter(_HideSecrets())
 # httpx logs full request URLs at INFO, and PubMed takes its API key in the URL.
 logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger("sourced.main")
