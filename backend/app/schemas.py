@@ -109,6 +109,18 @@ class ClientPaper(Paper):
         return data
 
 
+class TermsRequest(BaseModel):
+    question: Question
+
+
+class SearchTerms(BaseModel):
+    """What the phone should look up for a question. It does the searching."""
+    queries: list[str]
+    broadened: str = ""
+    # Alias groups: each is one thing the question is about, by all its names.
+    concepts: list[list[str]] = []
+
+
 class Suggestion(BaseModel):
     """A signposted alternative shown in the no-results state."""
     label: str

@@ -1,10 +1,12 @@
 """Sourced backend — FastAPI proxy/aggregator.
 
-The iOS client only ever talks to this service; all third-party API keys stay
-here. Endpoints:
+The phone searches the research databases itself and asks this service for
+search terms and AI writing. All our own API keys stay here. Endpoints:
 
     GET  /health
-    GET  /search?q=...          → ranked papers or the no-results state
+    POST /terms                 → what to search for, given a question
+    GET  /search?q=...          → ranked papers or the no-results state, for
+                                  app versions that don't search themselves
     POST /summarize             → citation-grounded AI summary (lazy, on tap)
     POST /explain               → plain-language verdict + design for one paper
 
@@ -32,8 +34,9 @@ from .llm import (Explanation, SummaryRateLimited, SummaryUnavailable,
                   explain_paper, summarize)
 from .schemas import (ExplainFinishRequest, ExplainPrompt, ExplainRequest,
                       ExplainResponse, Paper, Question, SearchResponse,
-                      SummaryClaim, SummaryFinishRequest, SummaryPrompt,
-                      SummaryRequest, SummaryResponse)
+                      SearchTerms, SummaryClaim, SummaryFinishRequest,
+                      SummaryPrompt, SummaryRequest, SummaryResponse,
+                      TermsRequest)
 
 logging.basicConfig(level=logging.INFO)
 # httpx logs full request URLs at INFO, and PubMed takes its API key in the URL.
@@ -165,6 +168,13 @@ async def search(q: Question) -> SearchResponse:
             detail="Research databases are unavailable right now. Please retry.",
             headers={"Retry-After": "10"},
         )
+
+
+@app.post("/terms", response_model=SearchTerms)
+async def terms(req: TermsRequest) -> SearchTerms:
+    """A POST, unlike /search, so the question stays out of the request log."""
+    queries, broadened, concepts = await llm.reformulate_query(req.question)
+    return SearchTerms(queries=queries, broadened=broadened, concepts=concepts)
 
 
 def _summary_response(query: str, papers: list[Paper],
