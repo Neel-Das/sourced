@@ -20,6 +20,8 @@ struct SearchPanel: View {
     /// Offered above the field until it is taken, or the question changes.
     @State private var correction: SpellingCorrection?
     @State private var offeredAt = Date.distantPast
+    /// Runs from pressing search until the question has been read through.
+    @State private var check: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let shape = UnevenRoundedRectangle(
@@ -58,13 +60,18 @@ struct SearchPanel: View {
         .onAppear { isFocused = isActive }
         .onChange(of: isActive) {
             isFocused = isActive
+            stopChecking()
             offer(nil)
         }
         .onChange(of: query) {
             isTooShort = false
+            stopChecking()
             offer(nil)
         }
-        .onDisappear { correction = nil }
+        .onDisappear {
+            stopChecking()
+            correction = nil
+        }
         .preference(key: OffersCorrection.self, value: correction != nil)
         .task {
             // Once the opening has played, and before anyone can finish typing.
@@ -95,13 +102,28 @@ struct SearchPanel: View {
                 isFocused = true
                 return
             }
-        } else if let found = SpellingCheck.shared.correction(for: query), TabStore.canAsk(found.question) {
-            isFocused = true
-            offeredAt = .now
-            offer(found)
+            onSearch(query)
             return
         }
-        onSearch(query)
+        isFocused = true
+        guard check == nil else { return }
+        let asked = query
+        check = Task {
+            let found = await Proofreader.correction(for: asked)
+            guard !Task.isCancelled else { return }
+            check = nil
+            if let found, TabStore.canAsk(found.question) {
+                offeredAt = .now
+                offer(found)
+            } else {
+                onSearch(asked)
+            }
+        }
+    }
+
+    private func stopChecking() {
+        check?.cancel()
+        check = nil
     }
 
     // MARK: Spelling
@@ -148,7 +170,14 @@ struct SearchPanel: View {
                 .onSubmit(submit)
                 .accessibilityLabel("Ask a health question")
                 .accessibilityIdentifier("search.field")
-            if !query.isEmpty {
+            if check != nil {
+                ProgressView()
+                    .frame(width: 44, height: 44)
+                    // Usually done before it would show.
+                    .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.35)),
+                                            removal: .identity))
+                    .accessibilityLabel("Checking your question")
+            } else if !query.isEmpty {
                 Button {
                     query = ""
                     isFocused = true

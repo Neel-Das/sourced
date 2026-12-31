@@ -230,7 +230,7 @@ enum SpellingSamples {
         does excercise reduce anxeity > does exercise reduce anxiety
         how much protien for hypertrofy > how much protein for hypertrophy
         does creatin damage your kidnys > does creatine damage your kidneys
-        dose melatonine help with slepe > does melatonin help with sleep
+        dose melatonine help with slepe > dose melatonin help with sleep
         is ashwaganda safe with ibuprofin > is ashwagandha safe with ibuprofen
         strenght training for women > strength training for women
         does walking help with wieght loss > does walking help with weight loss
