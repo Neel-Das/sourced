@@ -7,28 +7,24 @@ on 29 December 2026.
 
 ## Must be done
 
-- **Host the server.** The app points at `http://localhost:8077` unless built
-  with `SOURCED_API_URL`. It needs a public HTTPS address: iOS blocks plain HTTP
-  except on the local network. The back end must be on during review (2.1). It
-  has no rate limiting or authentication of its own, so add some before the
-  address is public, or anyone can spend the AI budget.
 - **Join the Apple Developer Program** (paid), and set a team and a bundle
   identifier you own.
-- **Ask before sending questions to an AI service.** Guideline 5.1.2(i) requires
-  apps to say clearly where personal data is shared with third parties,
-  "including with third-party AI", and to get explicit permission first. A
-  health question can be personal. The app explains this under Settings,
-  Privacy, but does not ask for permission. This is the likeliest rejection.
 - **Publish the privacy policy** at a public URL and add it in App Store Connect
-  and inside the app (5.1.1). `privacy.md` is a draft with three gaps marked in
-  bold: the AI service, how long logs are kept, and a contact.
+  and inside the app (5.1.1). `privacy.md` still needs a contact.
 - **Fill in the privacy label** to match `PrivacyInfo.xcprivacy`: Search History,
-  linked, used for app functionality, not for tracking. It counts as collected
-  and linked because the server log keeps the question beside the internet
-  address. If the server stops logging both, revisit the label and the manifest.
+  linked, used for app functionality, not for tracking. Sourced itself collects
+  nothing, but the research databases, and the AI a reader connects, receive the
+  question and may keep it.
 - **Screenshots** of the app in use, not just the title screen (2.3.3), for
   iPhone and iPad, plus an app icon, description and age rating answers.
 - **Build with Xcode 26 or later** and an iOS 26 or later SDK.
+
+## Permission to use an AI (5.1.2(i))
+
+Apps must say clearly where personal data is shared with third parties,
+"including with third-party AI", and get explicit permission first. The app does:
+`AIPermissionView` names the company and what it gets, and nothing is sent until
+the reader taps Allow. Point this out in the review notes.
 
 ## Health content (1.4.1)
 
@@ -51,10 +47,13 @@ question once. This is a legal declaration, so make it yourself.
 - **ChatGPT.** OpenAI describes using a ChatGPT plan as being for open-source
   apps. The repository is public but has no licence, so it is not open source
   yet. Choose a licence, and read OpenAI's current terms for an app distributed
-  through the App Store with a hosted server. If they don't fit, ship without
+  through the App Store. If they don't fit, ship without
   this option.
-- **Claude.** Anthropic does not let other apps use Claude.ai sign-in or plan
-  limits. Only the reader's own API key is allowed, which is what the app offers.
+- **API keys.** A key from any AI company works. Anthropic does not let other apps
+  use Claude.ai sign-in or plan limits, so Claude is by key only.
+- **Gemini.** Google's API terms have rules for apps used by under-18s, and for
+  readers in the EEA, Switzerland and the UK. Read them when setting the age
+  rating, or leave Gemini out of the list.
 - Reviewers will need a way to try both (2.1): a test account and key, or clear
   notes that they are optional and the app works without them.
 

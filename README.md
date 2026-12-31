@@ -13,7 +13,7 @@ says so and signposts WHO / NIH / CDC guidance instead of fabricating relevance.
 │  SearchEngine:            │           └─────────────────────────────┘
 │  read question → retrieve │           ┌─────────────────────────────┐
 │  → enrich → rank          │ ────────► │ The reader's own ChatGPT    │
-│  → prompt → check answer  │ ◄──────── │ plan or Claude API key      │
+│  → prompt → check answer  │ ◄──────── │ plan or any company's key   │
 └───────────────────────────┘           └─────────────────────────────┘
 ```
 
@@ -22,8 +22,9 @@ papers itself with the Swift package in `ios/SearchEngine`. It uses the database
 without keys, and no AI.
 
 Syntheses and paper breakdowns are written by an AI the reader connects: their
-ChatGPT plan, or their own Claude API key. The phone writes the prompt, calls the
-provider directly and checks the answer before showing it. Without a connected AI,
+ChatGPT plan, or an API key from any AI company (`KeyCompany.swift` lists them).
+The app asks before it sends a company anything. The phone writes the prompt, calls
+the provider directly and checks the answer before showing it. Without a connected AI,
 everything else still works.
 
 The FastAPI backend in `backend/` is where all of this was first written. It is no

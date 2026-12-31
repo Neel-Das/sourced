@@ -52,20 +52,25 @@ typed, and is left out of device backups. "Clear saved research" deletes it.
 
 ## If you connect your AI
 
-Nothing is sent to an AI unless you connect your ChatGPT plan or your own
-Anthropic API key. Then:
+Nothing is sent to an AI unless you connect one, your ChatGPT plan or an API key
+from any AI company, and then agree to what it is sent. The app asks the first
+time each company would get something, and names the company. Then:
 
-- when you ask for a synthesis, your phone sends your question and the papers'
-  titles, details and abstracts to OpenAI or Anthropic;
-- when you open a paper, your phone sends them that paper's title and abstract,
+- when you ask for a synthesis, your phone sends that company your question and
+  the papers' titles, details and abstracts;
+- when you open a paper, your phone sends it that paper's title and abstract,
   or parts of its full text. To get the full text it may contact Europe PMC,
   Unpaywall and the site that hosts a free copy, which see your phone's internet
   address.
 
-They handle this under your agreement with them:
-[OpenAI](https://openai.com/policies/privacy-policy/),
-[Anthropic](https://www.anthropic.com/legal/privacy). Your phone checks what the
-AI wrote and keeps it on the phone.
+Disconnecting the AI in Settings takes your permission back.
+
+The company handles this under your agreement with it, and can tell the requests
+come from your account. The app links to its privacy policy when it asks. Some
+companies use what is sent on a free plan to improve their products, and people
+there may read it: [Google says so](https://ai.google.dev/gemini-api/terms) about
+the free plan for Gemini. OpenRouter passes requests on to the company that runs
+the model. Your phone checks what the AI wrote and keeps it on the phone.
 
 Your sign-in or key is stored in your phone's Keychain and goes only to the
 company it belongs to.
