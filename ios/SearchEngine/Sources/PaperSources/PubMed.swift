@@ -140,6 +140,8 @@ struct PubMed {
             paper.subjects.append(name.text)
             if heading.children.contains(where: { $0.attributes["MajorTopicYN"] == "Y" }) { paper.mainSubjects.append(name.text) }
         }
+        // An abstract can sound like a study of people when it was on rats.
+        if paper.subjects.contains("Animals"), !paper.subjects.contains("Humans") { paper.studyType = .animal }
         // Newer substances have no heading of their own.
         paper.subjects += article.all("ChemicalList", "Chemical").compactMap { $0.children("NameOfSubstance").first?.text }
         return paper

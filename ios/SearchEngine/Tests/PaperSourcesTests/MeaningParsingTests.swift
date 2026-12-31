@@ -20,8 +20,11 @@ final class MeaningParsingTests: XCTestCase {
         }
         let animals = #"<MeshHeading><DescriptorName MajorTopicYN="N">Animals</DescriptorName></MeshHeading>"#
         let creatine = #"<MeshHeading><DescriptorName MajorTopicYN="N">Creatine</DescriptorName><QualifierName MajorTopicYN="Y">pharmacology</QualifierName></MeshHeading>"#
+        let humans = animals.replacingOccurrences(of: "Animals", with: "Humans")
         let rats = try PubMed.papers(in: Data(paper(animals + creatine).utf8))[0]
+        XCTAssertEqual(rats.studyType, .animal)
         XCTAssertEqual(rats.subjects, ["Animals", "Creatine"])
         XCTAssertEqual(rats.mainSubjects, ["Creatine"])
+        XCTAssertEqual(try PubMed.papers(in: Data(paper(animals + humans).utf8))[0].studyType, .cohort)
     }
 }
