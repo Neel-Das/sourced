@@ -58,6 +58,24 @@ _TEXT_PATTERNS: list[tuple[StudyType, re.Pattern]] = [
     (StudyType.NARRATIVE_REVIEW, re.compile(r"\bnarrative review\b|\ba review\b|\breview of the literature\b", re.I)),
 ]
 
+# Designs a title can name outright. "In a cohort of athletes" doesn't: trials
+# say that too.
+_TITLE_DESIGNS: list[tuple[StudyType, re.Pattern]] = [
+    (StudyType.CASE_CONTROL, re.compile(r"\bcase[- ]control (?:study|analysis)\b", re.I)),
+    (StudyType.COHORT, re.compile(
+        r"\bcohort (?:study|analysis)\b|\bretrospective (?:cohort|study|analysis|review)\b", re.I)),
+    (StudyType.CROSS_SECTIONAL, re.compile(r"\bcross-?sectional (?:study|analysis|survey)\b", re.I)),
+    (StudyType.CASE_REPORT, re.compile(r"\bcase (?:report|series)\b", re.I)),
+]
+_TRIAL_IN_TITLE = re.compile(r"\brandomi[sz]ed\b|\btrials?\b|\bRCTs?\b", re.I)
+
+
+def _not_a_trial(title: str) -> StudyType | None:
+    """The observational design a title names, if it names one and no trial."""
+    if _TRIAL_IN_TITLE.search(title):
+        return None
+    return next((st for st, pattern in _TITLE_DESIGNS if pattern.search(title)), None)
+
 
 def classify(title: str = "", abstract: str = "",
              pubmed_publication_types: list[str] | None = None) -> StudyType:
@@ -83,5 +101,9 @@ def classify(title: str = "", abstract: str = "",
     text = f"{title}\n{abstract}"
     for st, pattern in _TEXT_PATTERNS:
         if pattern.search(text):
+            if st is StudyType.RCT:
+                # An abstract can mention trials that aren't this study, as in
+                # "randomized controlled trials are needed".
+                return _not_a_trial(title) or st
             return st
     return StudyType.UNKNOWN

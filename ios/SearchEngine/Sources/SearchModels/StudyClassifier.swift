@@ -15,7 +15,16 @@ public func classifyStudy(title: String, abstract: String, publicationTypes: [St
     }
 
     let text = title + "\n" + abstract
-    return textPatterns.first { $0.pattern.matches(text) }?.kind ?? .unknown
+    let kind = textPatterns.first { $0.pattern.matches(text) }?.kind ?? .unknown
+    // An abstract can mention trials that aren't this study, as in
+    // "randomized controlled trials are needed".
+    return kind == .rct ? observationalDesign(namedIn: title) ?? .rct : kind
+}
+
+/// The observational design a title names, if it names one and no trial.
+private func observationalDesign(namedIn title: String) -> StudyKind? {
+    if trialInTitle.matches(title) { return nil }
+    return titleDesigns.first { $0.pattern.matches(title) }?.kind
 }
 
 private let pubMedKinds: [String: StudyKind] = [
@@ -53,6 +62,17 @@ private let textPatterns: [(kind: StudyKind, pattern: TextPattern)] = [
     (.inVitro, TextPattern(#"\bin vitro\b|\bcell line|\bcultured (?:cells|myotubes)"#)),
     (.narrativeReview, TextPattern(#"\bnarrative review\b|\ba review\b|\breview of the literature\b"#)),
 ]
+
+/// Designs a title can name outright. "In a cohort of athletes" doesn't: trials
+/// say that too.
+private let titleDesigns: [(kind: StudyKind, pattern: TextPattern)] = [
+    (.caseControl, TextPattern(#"\bcase[- ]control (?:study|analysis)\b"#)),
+    (.cohort, TextPattern(
+        #"\bcohort (?:study|analysis)\b|\bretrospective (?:cohort|study|analysis|review)\b"#)),
+    (.crossSectional, TextPattern(#"\bcross-?sectional (?:study|analysis|survey)\b"#)),
+    (.caseReport, TextPattern(#"\bcase (?:report|series)\b"#)),
+]
+private let trialInTitle = TextPattern(#"\brandomi[sz]ed\b|\btrials?\b|\bRCTs?\b"#)
 
 /// A pattern that sees word edges where the server does.
 /// The system's own `\b` treats characters like "²" and accents differently.

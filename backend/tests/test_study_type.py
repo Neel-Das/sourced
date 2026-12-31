@@ -41,3 +41,23 @@ def test_heuristic_in_vitro():
 
 def test_unknown_when_nothing_matches():
     assert classify("A general commentary", "no design keywords here") == StudyType.UNKNOWN
+
+
+def test_a_title_naming_an_observational_design_beats_trials_in_the_abstract():
+    needed = "Randomized controlled trials are needed to confirm this."
+    for title, expected in [
+        ("Oral minoxidil for hair loss: a retrospective cohort study", StudyType.COHORT),
+        ("Statins and falls: a case-control study", StudyType.CASE_CONTROL),
+        ("Sleep and caffeine: a cross-sectional survey", StudyType.CROSS_SECTIONAL),
+        ("Liver injury after ashwagandha: a case series", StudyType.CASE_REPORT),
+    ]:
+        assert classify(title, needed) == expected
+
+
+def test_a_trial_that_mentions_a_cohort_is_still_a_trial():
+    abstract = "A double-blind, placebo-controlled trial."
+    for title in ["Creatine in a cohort of older adults",
+                  "Vitamin D: a cohort study within a randomized trial"]:
+        assert classify(title, abstract) == StudyType.RCT
+    assert classify("Creatine: a retrospective cohort study", "",
+                    ["Randomized Controlled Trial"]) == StudyType.RCT
