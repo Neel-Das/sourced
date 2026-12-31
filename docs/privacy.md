@@ -50,9 +50,16 @@ that page.
 The last list loaded for each topic is kept on your phone, without what you
 typed, and is left out of device backups. "Clear saved research" deletes it.
 
+## The AI built into your device
+
+On devices with Apple Intelligence, Apple's own model writes each paper's finding
+and method. It runs on the device, so nothing is sent to anyone, and it also reads
+the first few results before you open them. If you connect an AI, that one is used
+instead.
+
 ## If you connect your AI
 
-Nothing is sent to an AI unless you connect one, your ChatGPT plan or an API key
+Nothing is sent to an AI company unless you connect one, your ChatGPT plan or an API key
 from any AI company, and then agree to what it is sent. The app asks the first
 time each company would get something, and names the company. Then:
 

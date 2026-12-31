@@ -36,7 +36,7 @@ struct MethodView: View {
                     .foregroundStyle(Theme.ink)
             }
             AboutSection("AI can be wrong", [
-                "The AI you connect writes the syntheses from abstracts. It writes paper breakdowns from the abstract, or from parts of the full text when a free copy can be read.",
+                "The AI built into this device sums up papers from their abstracts, on devices that have it. The AI you connect writes the syntheses from abstracts. It writes paper breakdowns from the abstract, or from parts of the full text when a free copy can be read.",
                 "Your phone checks what it wrote. A claim that doesn't point to one of the listed papers is dropped. Even so, AI can misread a paper or get a tag wrong. Open the paper before relying on it.",
             ])
             AboutSection("Not medical advice", [
@@ -73,8 +73,11 @@ struct PrivacyView: View {
                 "Opening this page asks PubMed for new papers directly from this phone. PubMed sees your internet address, the topic you pick and any words you type there.",
                 "The last list loaded for each topic is kept on this phone, without what you typed. Clear saved research deletes it.",
             ])
+            AboutSection("The AI in this device", [
+                "On devices with Apple Intelligence, Apple's own AI sums up papers without sending anything. It reads the first few results before you open them. If you connect an AI, that one is used instead.",
+            ])
             AboutSection("If you connect your AI", [
-                "Nothing goes to an AI unless you connect one and then agree to what it is sent. After that, when you ask for a synthesis, your question and the papers' text go from this phone to that company, under its terms.",
+                "Nothing goes to an AI company unless you connect one and then agree to what it is sent. After that, when you ask for a synthesis, your question and the papers' text go from this phone to that company, under its terms.",
                 "Some companies use what you send on a free plan to improve their products, and people there may read it. Google says it does this on Gemini's free plan.",
                 "Disconnecting an AI takes your permission back.",
                 "Opening a paper sends that paper's text to the same company, for its breakdown. To read its full text, this phone may contact Europe PMC, Unpaywall and the site that hosts a free copy.",

@@ -21,7 +21,11 @@ says so and signposts WHO / NIH / CDC guidance instead of fabricating relevance.
 papers itself with the Swift package in `ios/SearchEngine`. It uses the databases
 without keys, and no AI.
 
-Syntheses and paper breakdowns are written by an AI the reader connects: their
+Paper breakdowns are written on the device by Apple's own model where there is one
+(iOS 26, iPhone 15 Pro or later; `OnDeviceReader.swift`). The first five results are
+read before they are opened, and sentences that don't match the paper are not shown.
+
+Syntheses, and breakdowns once connected, are written by an AI the reader connects: their
 ChatGPT plan, or an API key from any AI company (`KeyCompany.swift` lists them).
 The app asks before it sends a company anything. The phone writes the prompt, calls
 the provider directly and checks the answer before showing it. Without a connected AI,
@@ -249,7 +253,7 @@ that route.
 2. **Home**: one field on the sky, with suggested questions.
 3. **Results**: title, authors, journal and year, study design, and a one-line
    summary for each paper.
-4. **Paper**: the finding and method in plain words (with a connected AI), the abstract, citation count,
+4. **Paper**: the finding and method in plain words (by the device's own AI or a connected one), the abstract, citation count,
    a link to a free copy when there is one, and a **Why this ranks here** breakdown.
 5. **Synthesis**: written by the connected AI when you tap **Synthesize**, never automatically. Each
    claim names its studies, links to them and shows whether the result was

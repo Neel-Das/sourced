@@ -26,6 +26,10 @@ Apps must say clearly where personal data is shared with third parties,
 `AIPermissionView` names the company and what it gets, and nothing is sent until
 the reader taps Allow. Point this out in the review notes.
 
+Paper breakdowns written by Apple's on-device model send nothing, so they need no
+permission. Apple's acceptable use rules bar dangerous wrong answers about health,
+which is why each sentence is checked against the paper and dropped if it fails.
+
 ## Health content (1.4.1)
 
 Medical apps that could give inaccurate information may be reviewed more
