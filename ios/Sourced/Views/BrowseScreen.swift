@@ -49,7 +49,7 @@ struct BrowseScreen: View {
     @State private var hold = 0
 
     private enum Sheet: Identifiable {
-        case history, settings
+        case history, settings, latest
         /// Carries its papers, so a refresh behind it changes nothing in it.
         case synthesis(SearchResponse)
 
@@ -57,6 +57,7 @@ struct BrowseScreen: View {
             switch self {
             case .history: return "history"
             case .settings: return "settings"
+            case .latest: return "latest"
             case .synthesis: return "synthesis"
             }
         }
@@ -107,6 +108,8 @@ struct BrowseScreen: View {
                 HistorySheet { openFromHistory($0) }
             case .settings:
                 SettingsView()
+            case .latest:
+                LatestView()
             case .synthesis(let results):
                 NavigationStack {
                     SummaryView(query: results.query, papers: results.papers)
@@ -176,10 +179,19 @@ struct BrowseScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .top) {
             if isHome && !showsTabs {
-                HomeControls(tabCount: store.tabs.count, onTabs: openTabs,
-                             onHistory: { present(.history) },
-                             onSettings: { present(.settings) })
-                    .transition(.opacity)
+                // Closer than the margin the controls keep from the edge.
+                HStack(alignment: .top, spacing: -6) {
+                    HomeControls(tabCount: store.tabs.count, onTabs: openTabs,
+                                 onHistory: { present(.history) },
+                                 onSettings: { present(.settings) })
+                    Button { present(.latest) } label: { BarCircle(symbol: "newspaper") }
+                        .buttonStyle(ChromePressStyle())
+                        .accessibilityLabel("Latest papers")
+                        .accessibilityIdentifier("home.latest")
+                        .padding(.top, 4)
+                        .padding(.trailing, 16)
+                }
+                .transition(.opacity)
             }
         }
         .onChange(of: takeoff) {

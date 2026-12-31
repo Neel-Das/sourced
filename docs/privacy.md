@@ -54,6 +54,15 @@ that service here and link to its privacy terms.**
 
 Please don't put names or personal details in a question.
 
+## Latest papers
+
+Opening the latest papers page contacts PubMed directly from your phone. PubMed
+sees your phone's internet address, the topic you pick and any words you type
+on that page. Sourced's server is not involved unless you open a paper.
+
+The last list loaded for each topic is kept on your phone, without what you
+typed, and is left out of device backups. "Clear saved research" deletes it.
+
 ## What the server keeps
 
 - Syntheses and breakdowns, with the question asked, may be held in memory and

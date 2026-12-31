@@ -7,6 +7,7 @@ struct StorageView: View {
     @Query private var history: [SearchHistoryItem]
 
     @State private var usage: Library.Usage?
+    @State private var hasLatest = false
     @State private var confirmingSaved = false
     @State private var confirmingHistory = false
     @State private var isClearing = false
@@ -33,12 +34,12 @@ struct StorageView: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 clearButton("Clear saved research", id: "clearSaved",
-                            enabled: usage?.isEmpty == false) { confirmingSaved = true }
+                            enabled: usage?.isEmpty == false || hasLatest) { confirmingSaved = true }
                     .alert("Clear saved research?", isPresented: $confirmingSaved) {
                         Button("Clear", role: .destructive, action: clearSaved)
                         Button("Cancel", role: .cancel) {}
                     } message: {
-                        Text("This deletes every search, synthesis and paper breakdown saved on this phone. Your history and the examples that come with the app stay. Open tabs stay too, but may need a connection to load again.")
+                        Text("This deletes every search, synthesis, paper breakdown and list of latest papers saved on this phone. Your history and the examples that come with the app stay. Open tabs stay too, but may need a connection to load again.")
                     }
                 Rule()
                 clearButton("Clear history", id: "clearHistory",
@@ -87,10 +88,14 @@ struct StorageView: View {
 
     private func measure() async {
         usage = await Task.detached { Library.shared.usage() }.value
+        hasLatest = LatestCache.hasSaved
     }
 
     private func clearSaved() {
-        clear { try Library.shared.removeAll() }
+        clear {
+            try Library.shared.removeAll()
+            try await LatestCache.shared.clear()
+        }
     }
 
     private func clearHistory() {
@@ -106,14 +111,14 @@ struct StorageView: View {
         clear { Library.shared.remove(questions: questions) }
     }
 
-    private func clear(_ work: @escaping @Sendable () throws -> Void) {
+    private func clear(_ work: @escaping @Sendable () async throws -> Void) {
         isClearing = true
         Task {
             failed = await Task.detached {
                 // The system may hold its own copy of an answer, and the
                 // question is in its address.
                 URLCache.shared.removeAllCachedResponses()
-                do { try work(); return false } catch { return true }
+                do { try await work(); return false } catch { return true }
             }.value
             await measure()
             isClearing = false

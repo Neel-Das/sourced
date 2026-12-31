@@ -71,6 +71,10 @@ struct PrivacyView: View {
                 "When you ask for a synthesis or open a paper, the question and papers, or that paper, go to the server. It sends their text to the AI service, and may look up a paper's full text itself.",
                 "Avoid putting names or personal details in a question.",
             ])
+            AboutSection("Latest papers", [
+                "Opening this page asks PubMed for new papers directly from this phone. PubMed sees your internet address, the topic you pick and any words you type there.",
+                "The last list loaded for each topic is kept on this phone, without what you typed. Clear saved research deletes it.",
+            ])
             AboutSection("What the server keeps", [
                 "Syntheses and breakdowns, with the question asked, may be held in memory and reused for up to an hour. They aren't written to a database.",
                 "The server's request log records the internet address each request came from, but not your question. Other log lines can contain words from a synthesis. How long logs last depends on where the server runs.",
