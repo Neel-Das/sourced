@@ -192,6 +192,10 @@ some are invented.
 
 ## The ranking module (core IP)
 
+This describes the server's ranking. The phone also asks PubMed what the
+question's words mean, then scores papers on whether they are mainly about it
+(`SearchEngine/Sources/SearchPipeline/Meaning.swift`).
+
 `backend/app/ranking.py` is deliberately dependency-free and isolated so it can
 be unit-tested and swapped wholesale. Each paper is scored in `[0, 1]`:
 

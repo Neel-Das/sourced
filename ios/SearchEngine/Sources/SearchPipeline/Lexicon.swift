@@ -63,6 +63,11 @@ let lexicon: [(typed: [String], paperForms: [String])] = [
      ["cognitive function", "cognition", "cognitive", "memory", "attention"]),
 ]
 
+/// The lexicon's longer phrases, longest first.
+let lexiconPhrases: [(typed: String, names: [String])] = lexicon
+    .flatMap { entry in entry.typed.filter { $0.contains(" ") }.map { ($0, entry.paperForms) } }
+    .sorted { ($1.0.count, $0.0) < ($0.0.count, $1.0) }
+
 /// Words that say how something was asked, not what about. PubMed wants every
 /// term present, so one stray word like "wreck" can empty a good search.
 let filler = words("""

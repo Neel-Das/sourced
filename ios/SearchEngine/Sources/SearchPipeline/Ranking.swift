@@ -25,11 +25,13 @@ struct ScoredPaper: Sendable {
     var explanations: [String]
 }
 
-private enum Weight {
-    static let study = 0.35
-    static let impact = 0.20
-    static let recency = 0.10
-    static let match = 0.35
+struct Weights: Sendable {
+    var study, impact, recency, match: Double
+
+    static let standard = Weights(study: 0.35, impact: 0.20, recency: 0.10, match: 0.35)
+    /// When papers have been read for what they are about, that decides most:
+    /// a strong study of something else is no answer.
+    static let byMeaning = Weights(study: 0.25, impact: 0.10, recency: 0.10, match: 0.55)
 }
 
 /// Preprints are marked and moved down, never left out.
@@ -83,13 +85,13 @@ func retrievalMatchScore(rank: Int, pool: Int) -> Double {
     return 1 - Double(min(rank, pool - 1)) / Double(pool - 1)
 }
 
-func score(_ paper: RankablePaper, currentYear: Int) -> ScoredPaper {
+func score(_ paper: RankablePaper, currentYear: Int, weights: Weights = .standard) -> ScoredPaper {
     let study = studyTypeScore(paper.studyType)
     let impact = citationImpactScore(paper.citationCount, year: paper.year, currentYear: currentYear)
     let recency = recencyScore(paper.year, currentYear: currentYear)
     let match = retrievalMatchScore(rank: paper.retrievalRank, pool: paper.retrievalPool)
-    var score = Weight.study * study + Weight.impact * impact
-        + Weight.recency * recency + Weight.match * match
+    var score = weights.study * study + weights.impact * impact
+        + weights.recency * recency + weights.match * match
 
     let year = known(paper.year)
     var explanations = [explanation(of: paper.studyType)]
@@ -117,9 +119,9 @@ func score(_ paper: RankablePaper, currentYear: Int) -> ScoredPaper {
 }
 
 /// The best papers, best first, and how many retracted ones were left out.
-func rank(_ papers: [RankablePaper], limit: Int, currentYear: Int) -> (top: [ScoredPaper], retracted: Int) {
+func rank(_ papers: [RankablePaper], limit: Int, currentYear: Int, weights: Weights = .standard) -> (top: [ScoredPaper], retracted: Int) {
     let eligible = papers.filter { !$0.isRetracted }
-    let ranked = eligible.map { score($0, currentYear: currentYear) }.enumerated()
+    let ranked = eligible.map { score($0, currentYear: currentYear, weights: weights) }.enumerated()
         // Ties keep the order they came in, which Swift's sort doesn't promise.
         .sorted { ($1.element.score, $0.offset) < ($0.element.score, $1.offset) }
         .map(\.element)

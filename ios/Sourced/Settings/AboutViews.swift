@@ -14,7 +14,7 @@ struct MethodView: View {
                 "Papers marked as retracted in PubMed or OpenAlex are left out. Preprints, which haven't been peer reviewed, can appear. They are labeled and ranked lower.",
             ])
             AboutSection("How papers are ranked", [
-                "Study design and how closely a paper matches your question count most, 35% each. Citations per year count for 20%, and how recent it is for 10%.",
+                "How much a paper is about your question counts most, 55%. Being its main topic beats having a finding on it, and a passing mention isn't enough. Study design counts for 25%, and citations per year and how recent it is for 10% each.",
                 "Reviews that pool many studies, and randomized trials, score highest for design. Animal and lab studies score lowest.",
                 "You see eight papers at most. Weak matches are dropped, so there may be fewer.",
             ])

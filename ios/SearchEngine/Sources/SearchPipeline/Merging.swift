@@ -43,7 +43,7 @@ extension PaperRecord {
         notes[Flag.pool] = 101
 
         // Built anew so the text is cleaned again, as the server does.
-        return PaperRecord(
+        var merged = PaperRecord(
             id: main.id.isEmpty ? spare.id : main.id,
             title: main.title.isEmpty ? spare.title : main.title,
             authors: main.authors.isEmpty ? spare.authors : main.authors,
@@ -65,6 +65,9 @@ extension PaperRecord {
             scoreComponents: notes,
             rankingExplanations: main.rankingExplanations.isEmpty ? spare.rankingExplanations : main.rankingExplanations,
             relevanceBlurb: main.relevanceBlurb.filled ?? spare.relevanceBlurb.filled ?? main.relevanceBlurb)
+        merged.subjects = main.subjects.isEmpty ? spare.subjects : main.subjects
+        merged.mainSubjects = main.mainSubjects.isEmpty ? spare.mainSubjects : main.mainSubjects
+        return merged
     }
 }
 

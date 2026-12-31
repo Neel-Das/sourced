@@ -49,16 +49,35 @@ public struct SearchEngine: Sendable {
             return known
         }
 
+        // Both at once: neither needs the other.
+        let words = topicWords(in: question)
+        async let read = meanings(of: words)
         let terms = try await terms(for: question)
-        var (papers, everyoneAnswered) = try await retrieve(terms.queries)
+        let meanings = try await read
+        // Without PubMed's reading, papers are matched by the words alone.
+        var topics = meanings.isEmpty ? []
+            : topics(of: question, words: words, meanings: meanings, concepts: terms.concepts)
+        let plain = words.joined(separator: " ")
+        var (papers, everyoneAnswered) = topics.isEmpty
+            ? try await retrieve(pubMed: terms.queries, openAlex: terms.queries,
+                                 limit: max(5, Limits.pool / (2 * max(1, terms.queries.count))))
+            // OpenAlex has a daily limit, so it gets one good query.
+            : try await retrieve(pubMed: focusedQueries(topics) + [plain], openAlex: [plain], limit: Limits.pool, together: true)
+        if !topics.isEmpty, let joined = joined(topics, words: words, in: papers) {
+            topics = joined
+            // What was found for the separate words is mostly about other things.
+            let queries = focusedQueries(topics)
+            let better = try await extra { try await databases.pubMed(queries, limit: Limits.pool) } ?? []
+            papers = (better.flatMap(\.withRetrievalRanks) + papers).withoutDuplicates
+        }
         // Semantic Scholar only helps out when the main two found little.
         if papers.count < Limits.fewestResults * 2 {
             let more = try await extra { try await databases.semanticScholar(terms.queries[0], limit: 20) }
             papers = (papers + (more ?? [])).withoutDuplicates
         }
-        papers = try await enriched(Array(papers.prefix(Limits.pool)), from: databases)
+        papers = try await enriched(Array(papers.prefix(topics.isEmpty ? Limits.pool : Limits.widePool)), from: databases)
 
-        let result = answer(question, terms: terms, papers: papers)
+        let result = answer(question, terms: terms, topics: topics, papers: papers)
         // "Nothing found" while a database was down may be wrong, so forget it.
         if everyoneAnswered || result.status == .ok { await recent.keep(result, for: question) }
         return result
@@ -67,6 +86,11 @@ public struct SearchEngine: Sendable {
     /// A paper from a recent answer, for an hour after it was found.
     public func recentPaper(id: String) async -> PaperRecord? {
         await recent.paper(id: id)
+    }
+
+    private func meanings(of words: [String]) async throws -> [WordMeaning] {
+        if words.isEmpty { return [] }
+        return try await extra { try await databases.meanings(of: words.joined(separator: " ")) } ?? []
     }
 
     private func terms(for question: String) async throws -> SearchTerms {
@@ -80,20 +104,32 @@ public struct SearchEngine: Sendable {
 
     /// Asks PubMed and OpenAlex every query at once. Also says whether every
     /// one of them answered.
-    private func retrieve(_ queries: [String]) async throws -> ([PaperRecord], Bool) {
-        let limit = max(5, Limits.pool / (2 * max(1, queries.count)))
+    private func retrieve(pubMed: [String], openAlex: [String], limit: Int,
+                          together: Bool = false) async throws -> ([PaperRecord], Bool) {
         let (answers, isOffline) = await withTaskGroup(of: (Int, Lookup).self) { group in
-            for (index, query) in queries.enumerated() {
-                group.addTask { (index * 2, await lookup { try await databases.pubMed(query, limit: limit) }) }
+            if together {
+                group.addTask {
+                    // In order of the queries, so the narrowest one's papers lead.
+                    (0, await lookup { try await databases.pubMed(pubMed, limit: limit).flatMap(\.withRetrievalRanks).withoutDuplicates })
+                }
+            } else {
+                for (index, query) in pubMed.enumerated() {
+                    group.addTask { (index * 2, await lookup { try await databases.pubMed(query, limit: limit) }) }
+                }
+            }
+            for (index, query) in openAlex.enumerated() {
                 group.addTask { (index * 2 + 1, await lookup { try await databases.openAlex(query, limit: limit) }) }
             }
             // Back in the order asked, whoever answered first.
-            var answers = [[PaperRecord]?](repeating: nil, count: queries.count * 2)
+            // A place nobody was asked to fill isn't a failure.
+            var answers = [[PaperRecord]?](repeating: [], count: max(pubMed.count, openAlex.count) * 2)
             var isOffline = false
             for await (index, answer) in group {
                 switch answer {
                 case .success(let papers): answers[index] = papers
-                case .failure(let error): isOffline = isOffline || error.meansOffline
+                case .failure(let error):
+                    answers[index] = nil
+                    isOffline = isOffline || error.meansOffline
                 }
             }
             return (answers, isOffline)
@@ -108,24 +144,37 @@ public struct SearchEngine: Sendable {
         return (papers.withoutDuplicates, everyoneAnswered)
     }
 
-    private func answer(_ question: String, terms: SearchTerms, papers: [PaperRecord]) -> SearchResult {
-        let texts = papers.map(\.foldedText)
-        let asked = conceptsToScore(question, terms.concepts).map(Concept.init)
+    private func answer(_ question: String, terms: SearchTerms, topics: [Topic],
+                        papers: [PaperRecord]) -> SearchResult {
+        let byMeaning = !topics.isEmpty
+        let about = byMeaning ? papers.map { Relevance(of: PaperReading($0), to: topics) } : []
+        let texts = byMeaning ? [] : papers.map(\.foldedText)
+        let asked = byMeaning ? [] : conceptsToScore(question, terms.concepts).map(Concept.init)
         let concepts = usableConcepts(asked, in: texts)
-        let overlaps = texts.map { topicalOverlap($0, concepts) }
+        let overlaps = byMeaning ? about.map(\.share) : texts.map { topicalOverlap($0, concepts) }
 
         let rankable = papers.indices.map { index in
             rankablePaper(papers[index], at: index, of: papers.count,
-                          overlap: concepts.isEmpty ? nil : overlaps[index])
+                          overlap: concepts.isEmpty && !byMeaning ? nil : overlaps[index],
+                          overlapWeight: byMeaning ? 0.85 : 0.6)
         }
-        var (top, retracted) = rank(rankable, limit: Limits.results, currentYear: currentYear())
+        var (top, retracted) = rank(rankable, limit: byMeaning ? papers.count : Limits.results, currentYear: currentYear(),
+                                    weights: byMeaning ? .byMeaning : .standard)
         // Papers can share an id, and then the last one speaks for all of them.
         let lastWithID = Dictionary(papers.indices.map { (papers[$0].id, $0) }) { _, last in last }
         func place(_ scored: ScoredPaper) -> Int {
             lastWithID[papers[scored.paper.index].id] ?? scored.paper.index
         }
-        top = worthShowing(top) { overlaps[place($0)] }
-        if concepts.isEmpty, searchedForSomethingElse(asked, terms.queries) { top = [] }
+        if byMeaning {
+            let onTopic = top.filter { about[place($0)].isAbout }
+            // Papers that come close only fill in when few are right on topic.
+            top = onTopic.count >= Limits.enough ? onTopic
+                : top.filter { about[place($0)].isAbout || about[place($0)].isNear }
+            top = Array(top.filter { $0.score >= Limits.lowestScore }.prefix(Limits.results))
+        } else {
+            top = worthShowing(top) { overlaps[place($0)] }
+        }
+        if !byMeaning, concepts.isEmpty, searchedForSomethingElse(asked, terms.queries) { top = [] }
         if top.count < Limits.fewestResults {
             return .nothingFound(question, terms: terms, retracted: retracted)
         }
@@ -152,6 +201,9 @@ private func lookup(_ papers: () async throws -> [PaperRecord]) async -> Lookup 
 private enum Limits {
     /// Papers looked at for each question.
     static let pool = 20
+    static let widePool = 50
+    /// On-topic papers it takes to leave out the ones that only come close.
+    static let enough = 4
     /// The most shown. A ceiling, not a target.
     static let results = 8
     /// Fewer than this counts as nothing found.
@@ -163,12 +215,13 @@ private enum Limits {
     static let shareOfBest = 0.72
 }
 
-private func rankablePaper(_ paper: PaperRecord, at index: Int, of count: Int, overlap: Double?) -> RankablePaper {
+private func rankablePaper(_ paper: PaperRecord, at index: Int, of count: Int, overlap: Double?,
+                           overlapWeight: Double) -> RankablePaper {
     var (rank, pool) = paper.retrieval ?? (index, count)
     if let overlap {
         // Where the database put it, and whether it is about the question.
         // Out of 101, so that the rank is a percentage.
-        let match = 0.4 * retrievalMatchScore(rank: rank, pool: pool) + 0.6 * overlap
+        let match = (1 - overlapWeight) * retrievalMatchScore(rank: rank, pool: pool) + overlapWeight * overlap
         (rank, pool) = (Int(((1 - match) * 100).rounded(.toNearestOrEven)), 101)
     }
     return RankablePaper(index: index, year: paper.year, studyType: paper.studyType,
