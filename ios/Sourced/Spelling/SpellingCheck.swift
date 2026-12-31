@@ -1,7 +1,7 @@
 import NaturalLanguage
 import UIKit
 
-/// Finds likely typos in a health question. Everything happens on the phone,
+/// Finds likely typos and slips of grammar in a health question. Everything happens on the phone,
 /// and nothing about the question is kept.
 ///
 /// Missing a typo costs a slightly worse search. Doubting a correct drug name,
@@ -50,7 +50,7 @@ final class SpellingCheck {
         isWarm = true
     }
 
-    /// The question with its typos put right, or nil if nothing is clearly wrong.
+    /// The question with its typos and grammar put right, or nil if nothing is clearly wrong.
     func correction(for question: String) -> SpellingCorrection? {
         // Without an English dictionary a rare word can't be told from a typo.
         guard !english.isEmpty else { return nil }
@@ -70,6 +70,14 @@ final class SpellingCheck {
         }
         // "Colesterol" alone is Spanish; in "how to lower colesterol" it's a slip.
         if foreign * 2 >= count { changes.removeAll(where: \.isForeign) }
+        // Grammar is judged on the words as corrected: "side efects if zinc".
+        let grammar = QuestionGrammar(question, spelling: changes.map { ($0.range, $0.right) },
+                                      substances: words.substances)
+        for fix in grammar.fixes() {
+            changes.removeAll { $0.range.overlaps(fix.range) }
+            changes.append((fix.range, fix.right, false))
+        }
+        changes.sort { $0.range.lowerBound < $1.range.lowerBound }
         guard !changes.isEmpty else { return nil }
 
         var pieces: [SpellingCorrection.Piece] = []

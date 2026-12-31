@@ -25,6 +25,17 @@ final class SpellingUITests: TabTestCase {
         XCTAssertFalse(bubble.exists)
     }
 
+    func testGrammarIsCorrectedToo() {
+        offer("side effects if argan oil")
+        XCTAssertEqual(bubble.label, "Did you mean side effects of argan oil? Correct and search")
+        picture("grammar")
+        launch(fresh: true)
+        offer("does creatine effect kidney function")
+        bubble.tap()
+        waitUntilHittable(button("paper.1"))
+        assertTitle(creatine)
+    }
+
     func testSearchingAgainKeepsWhatWasTyped() {
         offer(typed)
         Thread.sleep(forTimeInterval: 1)
