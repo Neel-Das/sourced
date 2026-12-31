@@ -213,6 +213,7 @@ private let everydayNames = [
     "cold plunge": "cold water immersion", "cold plunges": "cold water immersion", "ice bath": "cold water immersion",
     "ice baths": "cold water immersion", "gyno": "gynecomastia", "test": "testosterone", "roids": "anabolic steroids",
     "ssris": "ssri", "shrooms": "psilocybin", "vaping": "electronic cigarettes",
+    "pregnant": "pregnancy", "pcos": "polycystic ovary syndrome", "toddler": "preschool child",
     "lion mane": "hericium erinaceus", "lions mane": "hericium erinaceus", "best time": "timing", "right time": "timing",
 ]
 
@@ -223,8 +224,8 @@ private let families = [
 
 /// Says how something was asked, or could be asked of anything.
 private let generic = filler.union(stopwords).union("""
-    use uses used using usage intake consumption consume consuming taking side during while people person guys
-    long term short amount dose dosage daily thing things stuff evidence research science proven actually safety
+    ok okay alright use uses used using usage intake consumption consume consuming taking side during while people
+    person guys long term short amount dose dosage daily thing things stuff evidence research science proven actually safety
     dangerous danger dangers effective effectiveness worth difference between vs versus also still after before
     """.split(whereSeparator: \.isWhitespace).map(String.init))
 

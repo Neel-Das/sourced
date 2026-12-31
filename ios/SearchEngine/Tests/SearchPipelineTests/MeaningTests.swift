@@ -86,6 +86,7 @@ final class MeaningTests: XCTestCase {
         XCTAssertEqual(topicWords(in: "Lion's mane benefits"), ["hericium", "erinaceus"])
         XCTAssertEqual(topicWords(in: "does vitamin a help skin"), ["vitamin", "a", "skin"])
         XCTAssertEqual(topicWords(in: "creatine usage on teenagers"), ["creatine", "teenagers"])
+        XCTAssertEqual(topicWords(in: "is it ok to take ibuprofen while pregnant"), ["ibuprofen", "pregnancy"])
     }
 
     func testCloseOnesFillInOnlyWhenFewAreOnTopic() async throws {
