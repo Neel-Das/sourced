@@ -10,6 +10,7 @@ struct TabPage: View {
     let onPathChange: () -> Void
 
     @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         NavigationStack(path: $tab.path) {
@@ -31,6 +32,14 @@ struct TabPage: View {
         }
         .background(Theme.paper.ignoresSafeArea())
         .onChange(of: tab.path) { onPathChange() }
+        // The likeliest papers are read while the results are, so opening one
+        // needn't wait.
+        .task(id: toReadAhead.map(\.id)) { await OnDeviceReader.shared.readAhead(toReadAhead) }
+    }
+
+    private var toReadAhead: [Paper] {
+        guard isLive, phase == .active, AIAccount.shared.provider == nil else { return [] }
+        return Array(tab.model?.results?.papers.prefix(OnDeviceReader.headStart) ?? [])
     }
 
     private var page: some View {
