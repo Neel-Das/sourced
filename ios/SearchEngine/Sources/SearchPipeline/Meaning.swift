@@ -181,6 +181,13 @@ func topicWords(in question: String) -> [String] {
     }.map(\.element)
 }
 
+/// The same words with one left out each time, for when all of them together
+/// find very little. What comes back is still judged on every word.
+func looserQueries(_ words: [String]) -> [String] {
+    guard (3...6).contains(words.count) else { return [] }
+    return words.indices.map { left in words.indices.filter { $0 != left }.map { words[$0] }.joined(separator: " ") }
+}
+
 /// PubMed searches, narrowest first: papers with every topic in the title,
 /// then ones mainly about the subject that also cover the rest.
 func focusedQueries(_ topics: [Topic]) -> [String] {
@@ -214,17 +221,20 @@ private let everydayNames = [
     "ice baths": "cold water immersion", "gyno": "gynecomastia", "test": "testosterone", "roids": "anabolic steroids",
     "ssris": "ssri", "shrooms": "psilocybin", "vaping": "electronic cigarettes",
     "pregnant": "pregnancy", "pcos": "polycystic ovary syndrome", "toddler": "preschool child",
+    "steady cardio": "continuous training", "steady state cardio": "continuous training",
     "lion mane": "hericium erinaceus", "lions mane": "hericium erinaceus", "best time": "timing", "right time": "timing",
 ]
 
-/// Drugs studied mostly under the name of their family.
+/// Drugs studied mostly under the name of their family, and the words papers
+/// use for the people in them.
 private let families = [
+    "men": ["male", "males"], "women": ["female", "females"],
     "trenbolone": ["anabolic steroid", "anabolic-androgenic steroid", "anabolic androgenic steroid"],
 ]
 
 /// Says how something was asked, or could be asked of anything.
 private let generic = filler.union(stopwords).union("""
-    ok okay alright use uses used using usage intake consumption consume consuming taking side during while people
+    ok okay alright better use uses used using usage intake consumption consume consuming taking side during while people
     person guys long term short amount dose dosage daily thing things stuff evidence research science proven actually safety
     dangerous danger dangers effective effectiveness worth difference between vs versus also still after before
     """.split(whereSeparator: \.isWhitespace).map(String.init))

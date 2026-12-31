@@ -89,6 +89,25 @@ final class MeaningTests: XCTestCase {
         XCTAssertEqual(topicWords(in: "is it ok to take ibuprofen while pregnant"), ["ibuprofen", "pregnancy"])
     }
 
+    /// The trial on this says "males", and PubMed has nothing with all four words.
+    func testMenAreMales() {
+        let men = WordMeaning(words: "men", names: ["men"], headings: ["men"])
+        let topics = read("creatine in men", [creatine, men])
+        let trial = paper("1", "Does creatine cause hair loss?", "Resistance-trained males took creatine.")
+        XCTAssertTrue(Relevance(of: PaperReading(trial), to: topics).isNear)
+    }
+
+    func testAWordIsLeftOutWhenLittleIsFound() async throws {
+        XCTAssertEqual(looserQueries(["a", "b", "c"]), ["b c", "a c", "a b"])
+        XCTAssertEqual(looserQueries(["a", "b"]), [], "one word would find anything")
+        let recovery = WordMeaning(words: "recovery", names: ["recovery"], headings: [])
+        let found = [paper("1", "Safety of creatine in adolescent athletes"), paper("2", "Creatine in adolescents")]
+        var databases = MeaningfulDatabases(meanings: [creatine, teenagers, recovery], papers: found)
+        databases.answersOnly = "creatine teenagers"
+        let result = try await SearchEngine(databases: databases).search("creatine recovery teenagers")
+        XCTAssertEqual(result.papers.count, 2)
+    }
+
     func testCloseOnesFillInOnlyWhenFewAreOnTopic() async throws {
         let near = paper("near", "Creatine and sprinting", "Some players were teenagers.")
         func ids(_ count: Int) async throws -> [String] {
@@ -105,9 +124,11 @@ final class MeaningTests: XCTestCase {
 private struct MeaningfulDatabases: PaperDatabases {
     let meanings: [WordMeaning]
     let papers: [PaperRecord]
+    /// The one query that finds anything, or nil for all of them.
+    var answersOnly: String?
 
     func meanings(of words: String) -> [WordMeaning] { meanings }
-    func pubMed(_ query: String, limit: Int) -> [PaperRecord] { papers }
+    func pubMed(_ query: String, limit: Int) -> [PaperRecord] { answersOnly.map { $0 == query } ?? true ? papers : [] }
     func pubMed(pmids: [String]) -> [PaperRecord] { [] }
     func openAlex(_ query: String, limit: Int) -> [PaperRecord] { [] }
     func openAlexCitations(dois: [String]) -> [String: CitationInfo] { [:] }

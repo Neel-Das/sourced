@@ -62,7 +62,8 @@ public struct SearchEngine: Sendable {
             ? try await retrieve(pubMed: terms.queries, openAlex: terms.queries,
                                  limit: max(5, Limits.pool / (2 * max(1, terms.queries.count))))
             // OpenAlex has a daily limit, so it gets one good query.
-            : try await retrieve(pubMed: focusedQueries(topics) + [plain], openAlex: [plain], limit: Limits.pool, together: true)
+            : try await retrieve(pubMed: focusedQueries(topics) + [plain], openAlex: [plain], limit: Limits.pool,
+                                 orElse: looserQueries(words))
         if !topics.isEmpty, let joined = joined(topics, words: words, in: papers) {
             topics = joined
             // What was found for the separate words is mostly about other things.
@@ -103,14 +104,21 @@ public struct SearchEngine: Sendable {
     }
 
     /// Asks PubMed and OpenAlex every query at once. Also says whether every
-    /// one of them answered.
+    /// one of them answered. With `orElse`, PubMed gets its queries together,
+    /// then those too if little came of it.
     private func retrieve(pubMed: [String], openAlex: [String], limit: Int,
-                          together: Bool = false) async throws -> ([PaperRecord], Bool) {
+                          orElse looser: [String]? = nil) async throws -> ([PaperRecord], Bool) {
         let (answers, isOffline) = await withTaskGroup(of: (Int, Lookup).self) { group in
-            if together {
+            if let looser {
                 group.addTask {
-                    // In order of the queries, so the narrowest one's papers lead.
-                    (0, await lookup { try await databases.pubMed(pubMed, limit: limit).flatMap(\.withRetrievalRanks).withoutDuplicates })
+                    (0, await lookup {
+                        // In order of the queries, so the narrowest one's papers lead.
+                        let found = try await databases.pubMed(pubMed, limit: limit)
+                            .flatMap(\.withRetrievalRanks).withoutDuplicates
+                        guard found.count < Limits.enough, !looser.isEmpty else { return found }
+                        let more = try await databases.pubMed(looser, limit: limit)
+                        return (found + more.flatMap(\.withRetrievalRanks)).withoutDuplicates
+                    })
                 }
             } else {
                 for (index, query) in pubMed.enumerated() {
