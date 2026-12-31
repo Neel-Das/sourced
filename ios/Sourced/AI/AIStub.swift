@@ -34,7 +34,8 @@ enum AIStub {
         let openAI = StubOpenAI()
         openAI.isAtLimit = arguments.string(forKey: "aiStubAnswer") == "limit"
         StubProtocol.handler = { openAI.answer($0) }
-        return AIAccount(store: store, defaults: defaults, http: ProviderHTTP(session: StubProtocol.session)) {
+        return AIAccount(store: store, defaults: defaults, http: ProviderHTTP(session: StubProtocol.session),
+                         findFullText: { _ in nil }) {
             StubBrowser(openAI: openAI)
         }
     }

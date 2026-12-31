@@ -23,16 +23,16 @@ struct AIFailure: LocalizedError, Equatable {
     let provider: AIProvider
     let reason: Reason
 
-    private var name: String { provider == .chatGPT ? "ChatGPT" : "Claude" }
+    private var name: String { provider.name }
 
     var errorDescription: String? {
         switch (reason, provider) {
         case (.limitReached, .chatGPT):
             return "You've reached the usage limit on your ChatGPT plan or for this app."
         case (.limitReached, _): return "Your Claude API account has reached its spending limit."
-        case (.disconnected, .chatGPT): return "ChatGPT has signed you out. Until you connect it again in Settings, Sourced uses its own AI."
-        case (.disconnected, _): return "Claude no longer accepts your API key. Until you add a new one in Settings, Sourced uses its own AI."
-        case (.notAccepted, _): return "\(name) didn't accept your sign-in. Try connecting it again in Settings."
+        case (.disconnected, .chatGPT): return "ChatGPT has signed you out. Connect it again to carry on."
+        case (.disconnected, _): return "Claude no longer accepts your API key. Add a new one to carry on."
+        case (.notAccepted, _): return "\(name) didn't accept your sign-in. Try connecting it again."
         case (.notAllowed, .chatGPT): return "Your ChatGPT account can't be used in this app right now."
         case (.notAllowed, _): return "Your Claude API key isn't allowed to do this."
         case (.needsCredit, _): return "Your \(name) account is out of credit."
@@ -48,6 +48,14 @@ struct AIFailure: LocalizedError, Equatable {
     var isRetryable: Bool {
         switch reason {
         case .busy, .offline, .unfinished, .unexpected: return true
+        default: return false
+        }
+    }
+
+    /// Whether connecting an AI, this one again or another, is the way on.
+    var needsConnecting: Bool {
+        switch reason {
+        case .disconnected, .notAccepted, .notAllowed, .needsCredit: return true
         default: return false
         }
     }

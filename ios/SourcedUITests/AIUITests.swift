@@ -23,14 +23,18 @@ final class AIUITests: XCTestCase {
         let row = app.buttons["settings.ai"]
         XCTAssert(row.waitForExistence(timeout: 5))
         row.tap()
-        XCTAssert(app.buttons["ai.included"].waitForExistence(timeout: 5))
+        XCTAssert(app.buttons["ai.chatGPT"].waitForExistence(timeout: 5))
+    }
+
+    private func assertNoneInUse(line: UInt = #line) {
+        XCTAssertFalse(app.buttons["ai.chatGPT"].isSelected || app.buttons["ai.claude"].isSelected, line: line)
     }
 
     private func assertInUse(_ id: String, line: UInt = #line) {
         let row = app.buttons["ai.\(id)"]
         let selected = expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: row)
         wait(for: [selected], timeout: 10)
-        XCTAssertEqual(["included", "chatGPT", "claude"].filter { app.buttons["ai.\($0)"].isSelected }, [id], line: line)
+        XCTAssertEqual(["chatGPT", "claude"].filter { app.buttons["ai.\($0)"].isSelected }, [id], line: line)
     }
 
     private func snap(_ name: String) {
@@ -42,7 +46,7 @@ final class AIUITests: XCTestCase {
     func testConnectingAndLeavingChatGPT() {
         launch("none")
         openAI()
-        assertInUse("included")
+        assertNoneInUse()
         snap("none")
         app.buttons["ai.chatGPT"].tap()
 
@@ -55,13 +59,12 @@ final class AIUITests: XCTestCase {
         XCTAssert(app.buttons["ai.manageUsage"].exists)
         snap("chatgpt")
 
-        app.buttons["ai.included"].tap()
-        assertInUse("included")
 
         app.buttons["ai.chatGPT.options"].tap()
         app.buttons["Disconnect"].tap()
         app.alerts.buttons["Disconnect"].tap()
         XCTAssert(app.buttons["ai.chatGPT.options"].waitForNonExistence(timeout: 10))
+        assertNoneInUse()
 
         // The registration is remembered, so the account is offered again.
         app.buttons["ai.chatGPT"].tap()
@@ -136,34 +139,68 @@ final class AIUITests: XCTestCase {
         snap("written")
     }
 
-    /// The same two ways out on a paper's own page.
-    func testPaperPageOffersSourcedsAI() {
-        launch("chatGPT", ["-aiStubAnswer", "limit"])
+    /// With no AI connected, asking for a synthesis is where to connect one.
+    func testConnectingOnTheWayToASynthesis() {
+        launch("none")
+        synthesize()
+        let connect = app.buttons["ai.chatGPT"]
+        XCTAssert(connect.waitForExistence(timeout: 10))
+        snap("synthesis-connect")
+        connect.tap()
+        let notice = app.alerts["You're using your ChatGPT plan"]
+        XCTAssert(notice.waitForExistence(timeout: 15))
+        notice.buttons["Got it"].tap()
+        XCTAssert(app.staticTexts["summary.writer"].waitForExistence(timeout: 20))
+    }
+
+    private func openPaper() {
         search("best rep range for hypertrophy")
         let paper = app.buttons["paper.1"]
         XCTAssert(paper.waitForExistence(timeout: 20))
         paper.tap()
-        let instead = app.buttons["ai.failure.included"]
+    }
+
+    func testConnectingFromAPaper() {
+        launch("none")
+        openPaper()
+        let connect = app.buttons["explain.connect"]
+        XCTAssert(connect.waitForExistence(timeout: 20))
+        snap("paper-connect")
+        connect.tap()
+        let chatGPT = app.buttons["ai.chatGPT"]
+        XCTAssert(chatGPT.waitForExistence(timeout: 10))
+        chatGPT.tap()
+        let notice = app.alerts["You're using your ChatGPT plan"]
+        XCTAssert(notice.waitForExistence(timeout: 15))
+        notice.buttons["Got it"].tap()
+        app.buttons["ai.connect.close"].tap()
+        XCTAssert(app.staticTexts["From the abstract."].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertFalse(connect.exists)
+    }
+
+    func testPaperPageOffersTheOtherAI() {
+        launch("chatGPT,claude", ["-aiStubAnswer", "limit"])
+        openPaper()
+        let instead = app.buttons["ai.failure.other"]
         XCTAssert(instead.waitForExistence(timeout: 20))
         XCTAssert(app.buttons["ai.failure.usage"].isHittable)
         XCTAssertFalse(app.buttons["ai.failure.retry"].exists)
         snap("paper-limit")
         instead.tap()
         XCTAssert(instead.waitForNonExistence(timeout: 20))
-        XCTAssert(app.staticTexts["From the abstract."].waitForExistence(timeout: 10))
-        snap("paper-included")
+        XCTAssert(app.staticTexts["From the abstract."].firstMatch.waitForExistence(timeout: 10))
     }
 
-    func testUsageLimitOffersSourcedsAI() {
-        launch("chatGPT", ["-aiStubAnswer", "limit"])
+    func testUsageLimitOffersTheOtherAI() {
+        launch("chatGPT,claude", ["-aiStubAnswer", "limit"])
         synthesize()
-        let instead = app.buttons["ai.failure.included"]
+        let instead = app.buttons["ai.failure.other"]
         XCTAssert(instead.waitForExistence(timeout: 20))
         XCTAssert(app.buttons["ai.failure.usage"].exists)
         snap("limit")
         instead.tap()
         let writer = app.staticTexts["summary.writer"]
         XCTAssert(writer.waitForExistence(timeout: 20))
-        XCTAssertEqual(writer.label, "Written with Sourced's AI.")
+        XCTAssertEqual(writer.label, "Written with your Claude API key.")
     }
 }

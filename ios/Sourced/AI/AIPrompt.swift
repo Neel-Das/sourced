@@ -1,10 +1,11 @@
 import Foundation
+import PaperWriting
 
-/// One question for a model, written by Sourced's server.
+/// One question for a model.
 struct AIPrompt: Sendable, Equatable {
     let system: String
     let user: String
-    /// The answer's JSON schema, byte for byte as the server sent it. Models
+    /// The answer's JSON schema, byte for byte as it was written. Models
     /// fill fields in schema order, and Swift's JSON types would shuffle it.
     let schema: Data
     let maxTokens: Int
@@ -30,35 +31,8 @@ struct AIPrompt: Sendable, Equatable {
     }
 }
 
-/// Finds the exact bytes of one top-level value in a JSON object.
-enum RawJSON {
-    static func value(of key: String, in json: Data) -> Data? {
-        let bytes = [UInt8](json)
-        let quote = UInt8(ascii: "\""), backslash = UInt8(ascii: "\\")
-        var depth = 0, i = 0
-        var name: String?          // the last top-level string read
-        var start: Int?            // where the wanted value begins
-        while i < bytes.count {
-            let byte = bytes[i]
-            if byte == quote {
-                let open = i
-                i += 1
-                while i < bytes.count, bytes[i] != quote { i += bytes[i] == backslash ? 2 : 1 }
-                if depth == 1, start == nil, i < bytes.count {
-                    name = String(decoding: bytes[(open + 1)..<i], as: UTF8.self)
-                }
-            } else if byte == UInt8(ascii: "{") || byte == UInt8(ascii: "[") {
-                depth += 1
-            } else if byte == UInt8(ascii: "}") || byte == UInt8(ascii: "]") {
-                depth -= 1
-                if depth == 0, let start { return Data(bytes[start..<i]) }
-            } else if depth == 1, byte == UInt8(ascii: ":"), name == key, start == nil {
-                start = i + 1
-            } else if depth == 1, byte == UInt8(ascii: ","), let start {
-                return Data(bytes[start..<i])
-            }
-            i += 1
-        }
-        return nil
+extension AIPrompt {
+    init(_ prompt: WritingPrompt) {
+        self.init(system: prompt.system, user: prompt.user, schema: Data(prompt.schema.utf8), maxTokens: prompt.maxTokens)
     }
 }

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The pages that explain Sourced. Every sentence here is a claim about what
-/// the code does, on the phone and on the server, and has to stay true:
+/// the code does, and has to stay true:
 /// `docs/privacy.md` says the same things at more length.
 
 /// Where answers come from and how far to trust them.
@@ -9,7 +9,7 @@ struct MethodView: View {
     var body: some View {
         SettingsPage(title: "How Sourced works") {
             AboutSection("Where papers come from", [
-                "AI turns your question into search terms. If the AI can't be reached, the app picks them itself. Your phone looks those up in PubMed and OpenAlex, and in Semantic Scholar when they find very little.",
+                "Your phone turns your question into search terms, with no AI. It asks PubMed what your words mean, then looks them up in PubMed and OpenAlex, and in Semantic Scholar when they find very little.",
                 "Semantic Scholar and PubMed also fill in missing abstracts. Unpaywall and Europe PMC help find copies that are free to read.",
                 "Papers marked as retracted in PubMed or OpenAlex are left out. Preprints, which haven't been peer reviewed, can appear. They are labeled and ranked lower.",
             ])
@@ -36,8 +36,8 @@ struct MethodView: View {
                     .foregroundStyle(Theme.ink)
             }
             AboutSection("AI can be wrong", [
-                "AI writes the syntheses from abstracts. It writes paper breakdowns from the abstract, or from parts of the full text when a free copy can be read.",
-                "A claim that doesn't point to one of the listed papers is dropped. Even so, AI can misread a paper or get a tag wrong. Open the paper before relying on it.",
+                "The AI you connect writes the syntheses from abstracts. It writes paper breakdowns from the abstract, or from parts of the full text when a free copy can be read.",
+                "Your phone checks what it wrote. A claim that doesn't point to one of the listed papers is dropped. Even so, AI can misread a paper or get a tag wrong. Open the paper before relying on it.",
             ])
             AboutSection("Not medical advice", [
                 "Sourced helps you find and read research. It doesn't know you or your health. Talk to a doctor before making medical decisions.",
@@ -62,28 +62,22 @@ struct PrivacyView: View {
     var body: some View {
         SettingsPage(title: "Privacy") {
             AboutSection("On this phone", [
-                "Your history, tabs and saved research are stored on this phone. There is no Sourced account, and no ads or tracking.",
+                "Your history, tabs and saved research are stored on this phone. There is no Sourced account or server, and no ads or tracking.",
                 "Saved research is left out of device backups. Your history and tabs may be included in them.",
             ])
             AboutSection("What you ask", [
-                "Your question goes to Sourced's server, which sends it to an AI service to choose search terms.",
-                "This phone then asks PubMed, OpenAlex and sometimes Semantic Scholar for papers, and looks up what it finds there and in Unpaywall. They see your internet address. PubMed, OpenAlex and Semantic Scholar also see the search terms, which can include your question as you typed it.",
-                "When you ask for a synthesis or open a paper, the question and papers, or that paper, go to the server. It sends their text to the AI service, and may look up a paper's full text itself.",
+                "This phone asks PubMed, OpenAlex and sometimes Semantic Scholar for papers, and looks up what it finds there and in Unpaywall. They see your internet address. PubMed, OpenAlex and Semantic Scholar also see the search terms, which can include your question as you typed it.",
                 "Avoid putting names or personal details in a question.",
             ])
             AboutSection("Latest papers", [
                 "Opening this page asks PubMed for new papers directly from this phone. PubMed sees your internet address, the topic you pick and any words you type there.",
                 "The last list loaded for each topic is kept on this phone, without what you typed. Clear saved research deletes it.",
             ])
-            AboutSection("What the server keeps", [
-                "Syntheses and breakdowns, with the question asked, may be held in memory and reused for up to an hour. They aren't written to a database.",
-                "The server's request log records the internet address each request came from, but not your question. Other log lines can contain words from a synthesis. How long logs last depends on where the server runs.",
-            ])
-            AboutSection("If you connect your own AI", [
-                "For syntheses and paper breakdowns, your question and the papers' text go from this phone to OpenAI or Anthropic, under their terms. What the AI writes goes to Sourced's server to be checked.",
-                "Your sign-in or key stays on this phone, in the Keychain. It is never sent to Sourced's server.",
+            AboutSection("If you connect your AI", [
+                "Nothing goes to an AI unless you connect ChatGPT or Claude. Then, when you ask for a synthesis, your question and the papers' text go from this phone to OpenAI or Anthropic, under their terms.",
+                "Opening a paper sends that paper's text to the same company, for its breakdown. To read its full text, this phone may contact Europe PMC, Unpaywall and the site that hosts a free copy.",
+                "Your sign-in or key stays on this phone, in the Keychain, and goes only to that company.",
                 "After you disconnect ChatGPT, your email address is remembered so you can sign in again. Continue with ChatGPT has a choice to forget it.",
-                "Finding papers still uses Sourced's own AI service.",
             ])
             AboutSection("If you use a college library", [
                 "Your choice of library stays on this phone. Reading a paper through it opens your library's own page, where you sign in. Sourced never sees your password.",

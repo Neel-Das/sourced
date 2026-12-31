@@ -1,8 +1,9 @@
 # Sourced privacy policy
 
-Last updated: 30 December 2026
+Last updated: 31 December 2026
 
-This describes what the Sourced app and its server do with your information.
+This describes what the Sourced app does with your information. Sourced has no
+server: nothing you do in the app is sent to its makers.
 The app says the same in Settings, under Privacy.
 
 ## On your phone
@@ -25,11 +26,8 @@ Forget saved accounts.
 
 ## What you ask
 
-Your question is sent to Sourced's server. The server sends it to an AI service,
-which suggests search terms, and sends those back to your phone. If the server
-can't be reached, the app works out the terms itself.
-
-Your phone then searches the research databases directly:
+Your phone works out search terms itself, without an AI, and searches the
+research databases directly:
 
 1. it sends the terms, which can include the question as you typed it, to PubMed
    and OpenAlex, and sometimes to Semantic Scholar;
@@ -41,58 +39,40 @@ see the search terms. They handle both under their own privacy terms. The app
 doesn't tell them who you are, and its requests don't name Sourced, except that
 Unpaywall requires a contact address and gets the project's own.
 
-When you ask for a synthesis, your phone sends the question and the papers to
-the server, which sends the question and the papers' abstracts to the AI service.
-When you open a paper, your phone sends that paper to the server, which sends its
-text to the AI service. For the full text the server may contact Europe PMC,
-Unpaywall or the publisher's site. For these, the other services see the
-server's address, not your phone's.
-
-The AI service is the one the person running the server has chosen. It handles
-what it receives under its own terms. **Before publishing this policy, name
-that service here and link to its privacy terms.**
-
 Please don't put names or personal details in a question.
 
 ## Latest papers
 
 Opening the latest papers page contacts PubMed directly from your phone. PubMed
-sees your phone's internet address, the topic you pick and any words you type
-on that page. Sourced's server is not involved unless you open a paper.
+sees your phone's internet address, the topic you pick and any words you type on
+that page.
 
 The last list loaded for each topic is kept on your phone, without what you
 typed, and is left out of device backups. "Clear saved research" deletes it.
 
-## What the server keeps
+## If you connect your AI
 
-- Syntheses and breakdowns, with the question asked, may be held in memory and
-  reused for up to an hour. They are cleared as new ones arrive, or when the
-  server restarts. They are not written to a database.
-- The request log records the internet address each request came from, but not
-  the question. Other log lines can contain words from a line of a synthesis.
-  How long logs last depends on where the server is hosted. **Before publishing
-  this policy, state that period here.**
-- Versions of the app from before 30 December 2026 have the server do the
-  searching. For those, questions and results are also held for up to an hour,
-  and the request log includes the question.
+Nothing is sent to an AI unless you connect your ChatGPT plan or your own
+Anthropic API key. Then:
 
-This is used only to run and fix the service. It is not sold or used for
-advertising.
+- when you ask for a synthesis, your phone sends your question and the papers'
+  titles, details and abstracts to OpenAI or Anthropic;
+- when you open a paper, your phone sends them that paper's title and abstract,
+  or parts of its full text. To get the full text it may contact Europe PMC,
+  Unpaywall and the site that hosts a free copy, which see your phone's internet
+  address.
 
-## If you connect your own AI
+They handle this under your agreement with them:
+[OpenAI](https://openai.com/policies/privacy-policy/),
+[Anthropic](https://www.anthropic.com/legal/privacy). Your phone checks what the
+AI wrote and keeps it on the phone.
 
-You can connect your ChatGPT plan or your own Anthropic API key. Then, for
-syntheses and paper breakdowns, your question and the papers' text go from your
-phone to OpenAI or Anthropic under your agreement with them. What the AI writes
-is sent to Sourced's server to be checked against the papers.
-
-Your sign-in or key is stored in your phone's Keychain and is never sent to
-Sourced's server. Finding papers still uses the server's own AI service.
+Your sign-in or key is stored in your phone's Keychain and goes only to the
+company it belongs to.
 
 ## If you use a college library
 
-If you pick a college library, that choice is stored on your phone and is not
-sent to Sourced's server. Reading a paper through it opens the library's own
+If you pick a college library, that choice is stored on your phone. Reading a paper through it opens the library's own
 page, where you sign in. Sourced never sees your password. The library and the
 publisher can see which papers you open that way.
 

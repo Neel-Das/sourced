@@ -1,38 +1,48 @@
 import SwiftUI
 
-/// What to do when the reader's own AI couldn't answer. Never has Sourced's
-/// answer in its place: which AI reads their question is the reader's choice.
+/// What to do when the reader's own AI couldn't answer. Another they have
+/// connected is offered, never used by itself: which AI reads their question,
+/// and what that costs them, is the reader's choice.
 struct AIFailureActions: View {
     let failure: AIFailure
     let onRetry: () -> Void
-    let onUseIncluded: () -> Void
+    let onSwitch: (AIProvider) -> Void
 
+    @ObservedObject private var account: AIAccount = .shared
+    @State private var connects = false
     @Environment(\.openURL) private var openURL
+
+    private var other: AIProvider? {
+        AIProvider.allCases.first { $0 != failure.provider && account.isConnected($0) }
+    }
 
     var body: some View {
         FlowRow(spacing: 10) {
-            // A limit can be raised, so that comes first. Otherwise getting an
-            // answer at all matters most.
             if let page = failure.usagePage {
                 Button("Manage usage") { openURL(page) }
                     .buttonStyle(PillButtonStyle())
                     .accessibilityHint("Opens ChatGPT settings")
                     .accessibilityIdentifier("ai.failure.usage")
-                useIncluded.buttonStyle(GlassPillStyle())
-            } else {
-                useIncluded.buttonStyle(PillButtonStyle())
+            }
+            if failure.needsConnecting {
+                Button("Connect an AI") { connects = true }
+                    .buttonStyle(PillButtonStyle())
+                    .accessibilityIdentifier("ai.failure.connect")
             }
             if failure.isRetryable {
                 Button("Try again", action: onRetry)
-                    .buttonStyle(GlassPillStyle())
+                    .buttonStyle(PillButtonStyle())
                     .accessibilityIdentifier("ai.failure.retry")
             }
+            if let other {
+                Button("Use \(other.name) instead") { onSwitch(other) }
+                    .buttonStyle(GlassPillStyle())
+                    .accessibilityIdentifier("ai.failure.other")
+            }
         }
-    }
-
-    private var useIncluded: some View {
-        Button("Use Sourced's AI instead", action: onUseIncluded)
-            .accessibilityIdentifier("ai.failure.included")
+        .sheet(isPresented: $connects) {
+            AIConnectSheet { if account.provider != nil { onRetry() } }
+        }
     }
 }
 
@@ -40,7 +50,7 @@ struct AIFailureActions: View {
 struct AIFailureView: View {
     let failure: AIFailure
     let onRetry: () -> Void
-    let onUseIncluded: () -> Void
+    let onSwitch: (AIProvider) -> Void
 
     var body: some View {
         // Centred, until large text needs the room; then it starts at the top.
@@ -55,10 +65,31 @@ struct AIFailureView: View {
         VStack(alignment: .leading, spacing: 22) {
             Headline(primary: failure.usagePage == nil ? "That didn't work." : "Usage limit reached.",
                      secondary: failure.localizedDescription)
-            AIFailureActions(failure: failure, onRetry: onRetry, onUseIncluded: onUseIncluded)
+            AIFailureActions(failure: failure, onRetry: onRetry, onSwitch: onSwitch)
         }
         .padding(.horizontal, Theme.margin)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Choosing an AI without leaving the page that needs one.
+struct AIConnectSheet: View {
+    /// Runs once it is closed, whatever was chosen.
+    let onClose: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            SettingsPage(title: "AI") { AIConnectView() }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        CloseButton { dismiss() }
+                            .accessibilityIdentifier("ai.connect.close")
+                    }
+                }
+        }
+        .presentationCornerRadius(30)
+        .onDisappear(perform: onClose)
     }
 }
 

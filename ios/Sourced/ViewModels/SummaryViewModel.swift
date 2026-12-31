@@ -5,13 +5,15 @@ final class SummaryViewModel: ObservableObject {
     enum State: Equatable {
         case idle
         case loading
+        /// Nothing to write it with yet.
+        case needsAI
         case summary(SummaryResponse)
         case insufficient(String)
         case failed(String, retryable: Bool)
 
         static func == (lhs: State, rhs: State) -> Bool {
             switch (lhs, rhs) {
-            case (.idle, .idle), (.loading, .loading): return true
+            case (.idle, .idle), (.loading, .loading), (.needsAI, .needsAI): return true
             case let (.summary(a), .summary(b)): return a.query == b.query && a.claims == b.claims
             case let (.insufficient(a), .insufficient(b)): return a == b
             case let (.failed(a, _), .failed(b, _)): return a == b
@@ -25,11 +27,9 @@ final class SummaryViewModel: ObservableObject {
     /// the page can offer Sourced's instead.
     @Published private(set) var aiFailure: AIFailure?
 
-    private let api: APIClient
     private let library: Library
     private let account: AIAccount
-    init(api: APIClient = APIClient(), library: Library = .shared, account: AIAccount? = nil) {
-        self.api = api
+    init(library: Library = .shared, account: AIAccount? = nil) {
         self.library = library
         self.account = account ?? .shared
     }
@@ -42,19 +42,15 @@ final class SummaryViewModel: ObservableObject {
             state = .summary(saved)
             return
         }
-        state = .loading
         aiFailure = nil
-        let provider = choice ?? account.provider
+        guard let provider = choice ?? account.provider else {
+            state = .needsAI
+            return
+        }
+        state = .loading
         do {
-            var response = try await account.summarize(query: query, papers: papers,
-                                                       with: provider, api: api)
+            let response = try await account.summarize(query: query, papers: papers, with: provider)
             if response.isSufficient {
-                response.writtenBy = provider
-                // The server doesn't know which papers came with a licence.
-                for i in response.citedPapers.indices {
-                    response.citedPapers[i].license =
-                        papers.first { $0.id == response.citedPapers[i].id }?.license
-                }
                 library.save(response, for: query, papers: papers)
                 state = .summary(response)
             } else {
@@ -66,9 +62,6 @@ final class SummaryViewModel: ObservableObject {
             state = .failed(failure.localizedDescription, retryable: failure.isRetryable)
         } catch where Task.isCancelled || error.isCancellation {
             state = .idle
-        } catch let error as APIError {
-            state = .failed(error.errorDescription ?? "Couldn't generate a summary.",
-                            retryable: error.isRetryable)
         } catch {
             state = .failed(error.localizedDescription, retryable: true)
         }

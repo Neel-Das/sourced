@@ -19,11 +19,6 @@ struct AIConnectView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            AIRow(symbol: "books.vertical", title: "Sourced's AI",
-                  detail: "Included. No account needed.",
-                  isActive: account.provider == .included, id: "included",
-                  onTap: { account.use(.included) })
-            Rule()
             AIRow(symbol: "person.crop.circle", title: "Your ChatGPT plan",
                   detail: chatGPTDetail,
                   action: chatGPTAction,
@@ -71,8 +66,8 @@ struct AIConnectView: View {
                 if account.hasClaudeKey { menu(.claude) }
             }
             Rule()
-            Text("With your own AI, your question and the text of the papers go to that company. "
-                 + "Your sign-in and key stay on this phone.")
+            Text("Your AI writes the syntheses and paper breakdowns. Your question and the papers' text "
+                 + "go straight from this phone to that company. Searching works without one.")
                 .metaText()
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -93,7 +88,7 @@ struct AIConnectView: View {
         } message: { provider in
             Text(provider == .claude
                  ? "It will be deleted from this phone. The key itself keeps working until you delete it at Anthropic."
-                 : "Sourced will be signed out and go back to its own AI.")
+                 : "Sourced will be signed out. Searching and everything saved on this phone keep working.")
         }
         .alert("You're using your ChatGPT plan",
                isPresented: Binding(get: { account.showsPlanNotice },

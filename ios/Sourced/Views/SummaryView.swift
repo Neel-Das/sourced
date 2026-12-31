@@ -9,6 +9,7 @@ struct SummaryView: View {
     let query: String
     let papers: [Paper]
     @StateObject private var vm = SummaryViewModel()
+    @ObservedObject private var account: AIAccount = .shared
     @Environment(\.dismiss) private var dismiss
     @State private var selectedPaper: Paper?
     /// Kept so closing the page stops it: it may be spending the reader's plan.
@@ -26,12 +27,14 @@ struct SummaryView: View {
             switch vm.state {
             case .idle, .loading, .summary:
                 page
+            case .needsAI:
+                connect
             case .insufficient(let message):
                 RetryStateView(message: message, retryable: false) {}
             case .failed(let message, let retryable):
                 if let failure = vm.aiFailure {
                     AIFailureView(failure: failure, onRetry: { summarize() },
-                                  onUseIncluded: { summarize(with: .included) })
+                                  onSwitch: { summarize(with: $0) })
                 } else {
                     RetryStateView(message: message, retryable: retryable) { summarize(with: choice) }
                 }
@@ -72,6 +75,23 @@ struct SummaryView: View {
             defer { retry = nil }
             await vm.summarize(query: query, papers: papers, with: provider)
         }
+    }
+
+    /// Whether an AI is ready, and the note about whose usage it is was read.
+    private var canStart: Bool { account.provider != nil && !account.showsPlanNotice }
+
+    private var connect: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 26) {
+                Headline(primary: "Connect your AI.",
+                         secondary: "It reads these papers and writes the synthesis.")
+                AIConnectView()
+            }
+            .padding(.horizontal, Theme.margin)
+            .padding(.vertical, 16)
+        }
+        .onChange(of: canStart) { _, new in if new { summarize() } }
+        .accessibilityIdentifier("summary.connect")
     }
 
     private var page: some View {

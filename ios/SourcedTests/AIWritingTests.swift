@@ -1,7 +1,7 @@
 import XCTest
 @testable import Sourced
 
-/// Using a connected AI: renewing, streaming, failing and falling back.
+/// Using a connected AI: renewing, streaming, failing and stopping.
 final class AIWritingTests: XCTestCase {
     /// Counts and answers requests from any thread.
     private final class Server: @unchecked Sendable {
@@ -64,6 +64,12 @@ final class AIWritingTests: XCTestCase {
         #"{"type":"response.output_text.delta","output_index":1,"delta":"{\"a\":"}"#,
         #"{"type":"response.output_text.delta","output_index":1,"delta":"1}"}"#,
         #"{"type":"response.completed","response":{}}"#)
+
+    /// A whole answer from ChatGPT.
+    private static func written(_ answer: String) -> StubProtocol.Reply {
+        let delta = String(decoding: try! JSONEncoder().encode(answer), as: UTF8.self)
+        return stream(#"{"type":"response.output_text.delta","delta":\#(delta)}"#, #"{"type":"response.completed","response":{}}"#)
+    }
 
     private func assertFails(_ reason: AIFailure.Reason, line: UInt = #line,
                              _ work: () async throws -> some Any) async {
@@ -490,94 +496,107 @@ final class AIWritingTests: XCTestCase {
         connectChatGPT()
         try store.write(Data("k".utf8), to: .claudeKey)
         let account = AIAccount(store: store, defaults: defaults, http: http)
-        XCTAssertEqual(account.provider, .included)
+        XCTAssertNil(account.provider)
         account.use(.claude)
         XCTAssertEqual(AIAccount(store: store, defaults: defaults, http: http).provider, .claude)
         store.delete(.claudeKey)
         let later = AIAccount(store: store, defaults: defaults, http: http)
-        XCTAssertEqual(later.provider, .included)
+        XCTAssertNil(later.provider)
         later.use(.claude)
-        XCTAssertEqual(later.provider, .included)
+        XCTAssertNil(later.provider)
         later.use(.chatGPT)
         StubProtocol.handler = { _ in throw URLError(.notConnectedToInternet) }
         let confirmed = await later.disconnect(.chatGPT)
         XCTAssertFalse(confirmed)
-        XCTAssertEqual(later.provider, .included)
+        XCTAssertNil(later.provider)
         XCTAssertEqual(later.knownChatGPTAccounts.count, 1)
     }
 
-    private let paper = Paper(id: "p1", title: "T", abstract: "A", license: "CC BY")
+    private let paper = Paper(id: "p1", title: "Creatine and strength", abstract: "Strength did not differ (p = 0.40).", license: "CC BY")
+    private let other = Paper(id: "p2", title: "Another")
 
-    /// The server's half of a synthesis, plus whatever the provider does.
     private func serve(_ provider: @escaping @Sendable (URLRequest) throws -> StubProtocol.Reply) {
         let server = server!
         StubProtocol.handler = { request in
             _ = server.note(request)
-            switch request.url!.path {
-            case "/health": return Self.json("{}")
-            case "/summarize/prepare", "/explain/prepare":
-                return Self.json(#"{"ready":true,"system":"s","user":"u","schema":{"b":1,"a":2},"max_tokens":9,"paper_ids":["p1"],"read_full_text":true}"#)
-            case "/summarize", "/summarize/finish":
-                return Self.json(#"{"status":"ok","query":"q","claims":[{"text":"c","citation_indexes":[1]}],"conflicts_noted":false,"caveats":[],"cited_papers":[]}"#)
-            case "/explain/finish":
-                return Self.json(#"{"paper_id":"p1","verdict":"v","design":"","purpose":"","read_full_text":true}"#)
-            default: return try provider(request)
-            }
+            return try request.url == ChatGPT.models ? Self.models : provider(request)
         }
     }
 
-    private var api: APIClient {
-        APIClient(baseURL: URL(string: "http://sourced.test")!, session: StubProtocol.session)
-    }
-
     @MainActor
-    private func makeModel() -> (SummaryViewModel, AIAccount, Library) {
+    private func makeModel(fullText: String? = nil) -> (SummaryViewModel, AIAccount, Library) {
         connectChatGPT()
-        let account = AIAccount(store: store, defaults: defaults, http: http)
+        let account = AIAccount(store: store, defaults: defaults, http: http, findFullText: { _ in fullText })
         account.use(.chatGPT)
         let library = Library(folder: .temporaryDirectory.appending(path: UUID().uuidString), starter: nil)
-        return (SummaryViewModel(api: api, library: library, account: account), account, library)
+        return (SummaryViewModel(library: library, account: account), account, library)
     }
 
+    private static let limited = json(#"{"error":{"code":"subscription_sharing_usage_limit_exceeded"}}"#, 429)
+
+    /// The phone writes the prompt and checks the answer, and only the AI's own
+    /// company hears any of it.
     @MainActor
-    func testSynthesisWithTheReadersOwnAI() async throws {
+    func testSynthesis() async throws {
         let (vm, _, library) = makeModel()
-        serve { $0.url == ChatGPT.models ? Self.models : Self.done }
-        await vm.summarize(query: "q", papers: [paper])
+        serve { _ in Self.written(#"""
+            {"sufficient_evidence":true,"claims":[
+            {"text":"Creatine did not significantly change strength (study 1).","citation_indexes":[1],"significance":"significant"},
+            {"text":"It cures everything.","citation_indexes":[3],"significance":"significant"},
+            {"text":"Nobody said this.","citation_indexes":[],"significance":"significant"}],
+            "conflicts_noted":true,"caveats":["Small."]}
+            """#) }
+        await vm.summarize(query: "does it help?", papers: [paper, other])
         guard case .summary(let response) = vm.state else { return XCTFail("\(vm.state)") }
+        XCTAssertEqual(response.claims, [SummaryClaim(text: "Creatine did not significantly change strength.",
+                                                      citationIndexes: [1], significance: .notSignificant)])
+        XCTAssertTrue(response.conflictsNoted)
+        XCTAssertEqual(response.caveats, ["Small."])
+        XCTAssertEqual(response.citedPapers, [paper, other], "with their licences")
         XCTAssertEqual(response.writtenBy, .chatGPT)
-        XCTAssertEqual(library.summary(for: "q", papers: [paper])?.writtenBy, .chatGPT)
+        XCTAssertEqual(library.summary(for: "does it help?", papers: [paper, other])?.writtenBy, .chatGPT)
 
-        XCTAssertEqual(server.count("/health"), 1)
-        for request in server.requests where request.url!.host() == "sourced.test" {
-            let sent = String(decoding: request.sentBody, as: UTF8.self)
-            XCTAssertFalse(sent.contains("a0") || sent.contains("r0"), "a credential went to our server")
-            XCTAssertFalse(sent.contains("license"))
-            XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
-        }
-        let finish = server.requests.first { $0.url!.path == "/summarize/finish" }!
-        let body = try JSONSerialization.jsonObject(with: finish.sentBody) as? [String: Any]
-        XCTAssertEqual(body?["paper_ids"] as? [String], ["p1"])
-        XCTAssertEqual((body?["output"] as? [String: Int]), ["a": 1])
+        XCTAssertEqual(Set(server.requests.compactMap { $0.url?.host() }), [ChatGPT.models.host()])
+        let sent = String(decoding: try XCTUnwrap(server.requests.last).sentBody, as: UTF8.self)
+        XCTAssertTrue(sent.contains("does it help?") && sent.contains("[2] Another") && sent.contains("citation_indexes"))
+        XCTAssertFalse(sent.contains("CC BY"))
     }
 
-    /// Sourced's AI steps in only when asked, and only for that one request.
     @MainActor
-    func testFailureOffersSourcedsAIForOneRequest() async {
-        let (vm, account, _) = makeModel()
-        serve { request in
-            request.url == ChatGPT.models ? Self.models
-                : Self.json(#"{"error":{"code":"subscription_sharing_usage_limit_exceeded"}}"#, 429)
-        }
+    func testNoClaimLeftIsNotEnoughEvidence() async {
+        let (vm, _, library) = makeModel()
+        serve { _ in Self.done }
         await vm.summarize(query: "q", papers: [paper])
-        guard case .failed(_, retryable: false) = vm.state else { return XCTFail("\(vm.state)") }
-        XCTAssertEqual(vm.aiFailure?.usagePage, ChatGPT.usagePage)
-        XCTAssertEqual(server.count("/summarize"), 0, "switched without asking")
+        guard case .insufficient = vm.state else { return XCTFail("\(vm.state)") }
+        XCTAssertNil(library.summary(for: "q", papers: [paper]))
+    }
 
-        await vm.summarize(query: "q", papers: [paper], with: .included)
-        guard case .summary(let response) = vm.state else { return XCTFail("\(vm.state)") }
-        XCTAssertEqual(response.writtenBy, .included)
-        XCTAssertNil(vm.aiFailure)
+    @MainActor
+    func testNothingIsAskedWithoutAnAI() async {
+        let account = AIAccount(store: store, defaults: defaults, http: http, findFullText: { _ in XCTFail("looked it up"); return nil })
+        let library = Library(folder: .temporaryDirectory.appending(path: UUID().uuidString), starter: nil)
+        serve { _ in Self.done }
+        let vm = SummaryViewModel(library: library, account: account)
+        await vm.summarize(query: "q", papers: [paper])
+        XCTAssertEqual(vm.state, .needsAI)
+        let explainer = ExplanationViewModel(library: library, account: account)
+        await explainer.load(paper: paper)
+        guard case .needsAI = explainer.state else { return XCTFail("\(explainer.state)") }
+        XCTAssertTrue(server.requests.isEmpty)
+    }
+
+    /// Another connected AI steps in only when asked, and only for that one request.
+    @MainActor
+    func testAnotherAIIsUsedOnlyWhenAsked() async throws {
+        try store.write(Data("k".utf8), to: .claudeKey)
+        let (vm, account, _) = makeModel()
+        serve { $0.url!.host()!.contains("anthropic") ? Self.json("{}", 529) : Self.limited }
+        await vm.summarize(query: "q", papers: [paper])
+        XCTAssertEqual(vm.aiFailure?.usagePage, ChatGPT.usagePage)
+        XCTAssertFalse(server.requests.contains { $0.url!.host()!.contains("anthropic") }, "switched without asking")
+
+        await vm.summarize(query: "q", papers: [paper], with: .claude)
+        XCTAssertEqual(vm.aiFailure?.provider, .claude)
         XCTAssertEqual(account.provider, .chatGPT)
     }
 
@@ -588,7 +607,6 @@ final class AIWritingTests: XCTestCase {
         let asked = expectation(description: "asked")
         let paper = paper
         serve { request in
-            if request.url == ChatGPT.models { return Self.models }
             asked.fulfill()
             Thread.sleep(forTimeInterval: 0.5)
             return Self.stream(#"{"type":"response.output_text.delta","delta":"{"}"#)
@@ -599,7 +617,6 @@ final class AIWritingTests: XCTestCase {
         await task.value
         XCTAssertEqual(vm.state, .idle)
         XCTAssertNil(vm.aiFailure)
-        XCTAssertEqual(server.count("/summarize/finish"), 0)
     }
 
     @MainActor
@@ -620,52 +637,45 @@ final class AIWritingTests: XCTestCase {
         await vm.summarize(query: "q", papers: [paper])
         XCTAssertEqual(vm.aiFailure?.reason, .disconnected)
         XCTAssertFalse(account.isConnected(.chatGPT))
-        XCTAssertEqual(account.provider, .included)
+        XCTAssertNil(account.provider)
     }
 
     @MainActor
-    func testBreakdownWithTheReadersOwnAI() async {
-        let (_, account, library) = makeModel()
-        serve { $0.url == ChatGPT.models ? Self.models : Self.done }
-        let vm = ExplanationViewModel(api: api, library: library, account: account)
+    func testBreakdown() async throws {
+        let (_, account, library) = makeModel(fullText: "Results. No difference.")
+        serve { _ in Self.written(#"{"verdict":" It made no difference. ","design":"Two groups.","purpose":"To see."}"#) }
+        let vm = ExplanationViewModel(library: library, account: account)
         await vm.load(paper: paper)
         guard case .loaded(let explanation) = vm.state else { return XCTFail("\(vm.state)") }
+        XCTAssertEqual(explanation.verdict, "It made no difference.")
+        XCTAssertEqual(explanation.design, "Two groups.")
         XCTAssertTrue(explanation.readFullText)
+        XCTAssertNotNil(library.explanation(for: paper.id))
+        let sent = String(decoding: try XCTUnwrap(server.requests.last).sentBody, as: UTF8.self)
+        XCTAssertTrue(sent.contains("Results. No difference.") && sent.contains(paper.title))
     }
 
-    /// Turning to Sourced's AI and finding it down must not be a dead end.
     @MainActor
-    func testBreakdownCanBeTriedAgainWhenOurServerFails() async {
+    func testBreakdownCanBeTriedAgain() async {
         let (_, account, library) = makeModel()
-        serve { request in
-            request.url == ChatGPT.models ? Self.models
-                : Self.json(#"{"error":{"code":"subscription_sharing_usage_limit_exceeded"}}"#, 429)
-        }
-        let limited = StubProtocol.handler!
-        StubProtocol.handler = { request in
-            request.url!.path == "/explain" ? Self.json(#"{"detail":"Down."}"#, 503) : try limited(request)
-        }
-        let vm = ExplanationViewModel(api: api, library: library, account: account)
+        serve { _ in Self.limited }
+        let vm = ExplanationViewModel(library: library, account: account)
         await vm.load(paper: paper)
         XCTAssertEqual(vm.aiFailure?.reason, .limitReached)
-        await vm.retry(paper: paper, with: .included)
-        guard case .failed("Down.") = vm.state else { return XCTFail("\(vm.state)") }
+        serve { _ in Self.written(#"{"verdict":"v","design":"","purpose":""}"#) }
+        await vm.retry(paper: paper)
+        guard case .loaded(let explanation) = vm.state else { return XCTFail("\(vm.state)") }
+        XCTAssertFalse(explanation.readFullText)
         XCTAssertNil(vm.aiFailure)
-        XCTAssertTrue(vm.isRetryable)
     }
 
     // MARK: Formats
 
-    func testSchemaKeepsItsBytes() {
-        let schema = #"{"z": {"a": [1, "}"]}, "b": "\"schema\":1"}"#
-        let json = #"{"user": "\"schema\": {}", "nested": {"schema": 1}, "schema": \#(schema), "n": 1}"#
-        XCTAssertEqual(RawJSON.value(of: "schema", in: Data(json.utf8)).map { String(decoding: $0, as: UTF8.self) }?
-            .trimmingCharacters(in: .whitespaces), schema)
-        XCTAssertNil(RawJSON.value(of: "missing", in: Data(json.utf8)))
-    }
-
     func testSummariesSavedBeforeWritersWereRecordedStillOpen() throws {
         let old = #"{"status":"ok","query":"q","claims":[],"conflicts_noted":false,"caveats":[],"cited_papers":[]}"#
         XCTAssertNil(try JSONDecoder().decode(SummaryResponse.self, from: Data(old.utf8)).writtenBy)
+        // By the AI the app once had of its own.
+        let included = old.replacingOccurrences(of: #""query""#, with: #""written_by":"included","query""#)
+        XCTAssertNil(try JSONDecoder().decode(SummaryResponse.self, from: Data(included.utf8)).writtenBy)
     }
 }

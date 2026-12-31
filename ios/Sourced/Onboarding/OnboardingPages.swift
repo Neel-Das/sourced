@@ -205,8 +205,8 @@ private struct WrittenIn: ViewModifier {
 struct AIPage: View {
     var body: some View {
         OnboardingPage {
-            Headline(primary: "Choose your AI.",
-                     secondary: "Sourced's own is included.")
+            Headline(primary: "Bring your AI.",
+                     secondary: "It writes the syntheses. Searching needs none.")
                 .padding(.horizontal, Theme.margin)
                 .stepTitle(.ai)
                 .staged(.ai)

@@ -16,7 +16,7 @@ struct SettingsView: View {
         NavigationStack(path: $path) {
             SettingsPage(title: "Settings") {
                 VStack(spacing: 0) {
-                    row("AI", value: account.provider.settingsName, page: .ai, id: "ai")
+                    row("AI", value: account.provider?.name ?? "None", page: .ai, id: "ai")
                     Rule()
                     row("College library", value: preferences.library?.name ?? "None", page: .library, id: "library")
                     Rule()
@@ -96,16 +96,6 @@ struct SettingsView: View {
         let build = info?["CFBundleVersion"] as? String ?? ""
         return "Version \(version) (\(build))"
     }()
-}
-
-private extension AIProvider {
-    var settingsName: String {
-        switch self {
-        case .included: return "Sourced's AI"
-        case .chatGPT: return "ChatGPT"
-        case .claude: return "Claude"
-        }
-    }
 }
 
 extension Library.Usage {

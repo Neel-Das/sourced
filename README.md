@@ -7,30 +7,28 @@ a general web search: if no peer-reviewed research exists on a question, the app
 says so and signposts WHO / NIH / CDC guidance instead of fabricating relevance.
 
 ```
-┌──────────────────────┐  question   ┌──────────────────────────┐
-│  iOS app (SwiftUI)   │ ──────────► │  FastAPI backend         │
-│                      │ ◄────────── │  search terms            │
-│  SearchEngine:       │ search terms│  (lazy) summarize        │
-│  retrieve → dedupe → │             │  all our own keys here   │
-│  enrich → rank       │             └────────────┬─────────────┘
-└──────────┬───────────┘                          │
-           │ HTTPS                                ├──► LLM: local (Ollama) by default,
-           ▼                                      │    or any OpenAI-compatible endpoint
-  PubMed, OpenAlex,                               └──► Europe PMC, Unpaywall,
-  Semantic Scholar, Unpaywall                          publishers' PDFs (full text)
+┌───────────────────────────┐   HTTPS   ┌─────────────────────────────┐
+│  iOS app (SwiftUI)        │ ────────► │ PubMed, OpenAlex,           │
+│                           │ ◄──────── │ Semantic Scholar, Unpaywall │
+│  SearchEngine:            │           └─────────────────────────────┘
+│  read question → retrieve │           ┌─────────────────────────────┐
+│  → enrich → rank          │ ────────► │ The reader's own ChatGPT    │
+│  → prompt → check answer  │ ◄──────── │ plan or Claude API key      │
+└───────────────────────────┘           └─────────────────────────────┘
 ```
 
-The phone searches and ranks papers itself, with the Swift package in
-`ios/SearchEngine`. It asks the backend for search terms first, and waits at most
-five seconds: if the backend is slow, away or too old to know `/terms`, the
-package's own lexicon reads the question. So search needs no backend, only the
-databases, which are used without keys.
+**The app has no server.** The phone reads the question, searches and ranks the
+papers itself with the Swift package in `ios/SearchEngine`. It uses the databases
+without keys, and no AI.
 
-Sourced's own AI is only ever reached through the backend, so none of our API
-keys ship in the iOS bundle. A reader can also use their own AI account: the
-phone then calls that provider directly,
-so that the account's credentials never reach us (see
-[Readers' own AI accounts](#readers-own-ai-accounts)).
+Syntheses and paper breakdowns are written by an AI the reader connects: their
+ChatGPT plan, or their own Claude API key. The phone writes the prompt, calls the
+provider directly and checks the answer before showing it. Without a connected AI,
+everything else still works.
+
+The FastAPI backend in `backend/` is where all of this was first written. It is no
+longer part of the app. It stays as the reference the Swift tests are recorded
+from (`make_goldens.py`), and in mock mode it answers the UI tests' searches.
 
 ---
 
@@ -51,8 +49,8 @@ sourced/
     tests/            Unit tests + end-to-end mock tests
   ios/
     Sourced/          SwiftUI app (MVVM, SwiftData history cache)
-    SearchEngine/     Swift package: search, ranking and paper reading on the phone,
-                      ported from pipeline.py, ranking.py and sources/
+    SearchEngine/     Swift package: search, ranking, paper reading, and the prompts
+                      and checks for what an AI writes (PaperWriting)
     project.yml       XcodeGen spec → run `xcodegen generate`
 ```
 
@@ -89,7 +87,7 @@ curl "localhost:8077/search?q=does%20creatine%20affect%20kidney%20function"
 |---|---|---|
 | `GET /health` | | Status and which model is configured |
 | `POST /terms` | `question` | `queries, broadened, concepts` for the phone to search with |
-| `GET /search?q=` | | Ranked papers, or the no-results state. For older app versions and tests |
+| `GET /search?q=` | | Ranked papers, or the no-results state. The UI tests use this |
 | `POST /summarize` | `query, paper_ids, papers?` | Cited synthesis |
 | `POST /explain` | `paper_id, paper?` | One paper in plain words |
 | `POST /summarize/prepare` | same as `/summarize` | `ready, message, system, user, schema, max_tokens, paper_ids` |
@@ -110,7 +108,8 @@ curl "localhost:8077/search?q=does%20creatine%20affect%20kidney%20function"
 
 ### Readers' own AI accounts
 
-The `prepare` and `finish` pairs let a reader's own AI account do the writing:
+The app now does all of this on the phone and calls none of these. The `prepare`
+and `finish` pairs let a reader's own AI account do the writing:
 
 1. The phone asks `prepare` for the prompt and JSON schema.
 2. The phone calls the provider itself, with credentials only it holds.
@@ -235,14 +234,12 @@ xcodegen generate            # creates Sourced.xcodeproj
 open Sourced.xcodeproj
 ```
 
-Then start the backend (`backend/./run.sh mock`) and run the app on the
-**iOS Simulator** — it reaches the backend at `http://localhost:8077`
-(`NSAllowsLocalNetworking` is enabled for local dev). For a physical device,
-build with `SOURCED_API_URL=http://<your Mac's LAN IP>:8077`.
+Then run it on a simulator or a phone. There is nothing else to start.
 
-Searches go to the real databases even with a mock backend. To search the mock
-backend's fixtures instead, launch a debug build with `-SOURCED_SERVER_SEARCH YES`.
-The UI tests always do. Release builds don't contain that route.
+Searches go to the real databases. To search the mock backend's fixtures instead,
+start `backend/./run.sh mock` and launch a debug build with
+`-SOURCED_SERVER_SEARCH YES`. The UI tests always do. Release builds don't contain
+that route.
 
 ### Main screens
 
@@ -251,9 +248,9 @@ The UI tests always do. Release builds don't contain that route.
 2. **Home**: one field on the sky, with suggested questions.
 3. **Results**: title, authors, journal and year, study design, and a one-line
    summary for each paper.
-4. **Paper**: the finding and method in plain words, the abstract, citation count,
+4. **Paper**: the finding and method in plain words (with a connected AI), the abstract, citation count,
    a link to a free copy when there is one, and a **Why this ranks here** breakdown.
-5. **Synthesis**: written when you tap **Synthesize**, never automatically. Each
+5. **Synthesis**: written by the connected AI when you tap **Synthesize**, never automatically. Each
    claim names its studies, links to them and shows whether the result was
    statistically significant. Conflicts are stated.
    Results and syntheses can be **shared** as a single web page that opens in any

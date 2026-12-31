@@ -167,6 +167,7 @@ final class TabFlowTests: TabTestCase {
     }
 
     func testASourceOfASynthesisCanBeRead() {
+        launch(fresh: true, ["-aiStub", "chatGPT"])
         ask(creatine)
         tap("bar.synthesize")
         let source = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Source: '")).firstMatch
@@ -177,6 +178,7 @@ final class TabFlowTests: TabTestCase {
     }
 
     func testSharingResultsAndASynthesis() {
+        launch(fresh: true, ["-aiStub", "chatGPT"])
         ask(creatine)
         waitUntilHittable(button("bar.synthesize"))
         tap("bar.share")

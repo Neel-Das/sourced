@@ -87,13 +87,6 @@ struct Paper: Codable, Identifiable, Hashable {
         case relevanceBlurb = "relevance_blurb"
     }
 
-    /// The paper as the server first sent it, without what the app adds.
-    var asSent: Paper {
-        var paper = self
-        paper.license = nil
-        return paper
-    }
-
     var authorsShort: String {
         guard let first = authors.first else { return "Unknown authors" }
         return authors.count > 1 ? "\(first) et al." : first
@@ -212,6 +205,12 @@ struct SummaryClaim: Codable, Hashable, Identifiable {
         case citationIndexes = "citation_indexes"
     }
 
+    init(text: String, citationIndexes: [Int] = [], significance: Significance = .notReported) {
+        self.text = text
+        self.citationIndexes = citationIndexes
+        self.significance = significance
+    }
+
     // Unknown/missing significance decodes to notReported rather than failing
     // the whole response.
     init(from decoder: Decoder) throws {
@@ -231,12 +230,28 @@ struct SummaryResponse: Codable {
     var caveats: [String] = []
     var citedPapers: [Paper] = []
     var message: String?
-    /// Added on the phone. Missing from anything saved before it was recorded.
-    var writtenBy: AIProvider?
+    /// Kept as text: older ones on the phone were written by an AI of
+    /// Sourced's own, which is gone, or don't say.
+    private var writer: String?
+    var writtenBy: AIProvider? {
+        get { writer.flatMap(AIProvider.init) }
+        set { writer = newValue?.rawValue }
+    }
+
+    init(status: String, query: String, claims: [SummaryClaim] = [], conflictsNoted: Bool = false,
+         caveats: [String] = [], citedPapers: [Paper] = [], message: String? = nil) {
+        self.status = status
+        self.query = query
+        self.claims = claims
+        self.conflictsNoted = conflictsNoted
+        self.caveats = caveats
+        self.citedPapers = citedPapers
+        self.message = message
+    }
 
     enum CodingKeys: String, CodingKey {
         case status, query, claims, caveats, message
-        case writtenBy = "written_by"
+        case writer = "written_by"
         case conflictsNoted = "conflicts_noted"
         case citedPapers = "cited_papers"
     }

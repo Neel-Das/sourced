@@ -19,6 +19,7 @@ struct PaperDetailView: View {
     @State private var showDesign = false
     @State private var showAbstract = false
     @State private var showScoring = false
+    @State private var connects = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -55,12 +56,14 @@ struct PaperDetailView: View {
                     explanationBody(\.verdict, kind: .verdict)
                 }
 
-                Rule().padding(.vertical, 20)
+                if !needsAI {
+                    Rule().padding(.vertical, 20)
 
-                CollapsibleSection(title: "Experimental design",
-                                   trailingNote: explainerNote,
-                                   isExpanded: $showDesign) {
-                    explanationBody(\.design, kind: .design)
+                    CollapsibleSection(title: "Experimental design",
+                                       trailingNote: explainerNote,
+                                       isExpanded: $showDesign) {
+                        explanationBody(\.design, kind: .design)
+                    }
                 }
 
                 if let abstract = paper.abstract {
@@ -99,11 +102,18 @@ struct PaperDetailView: View {
         .task {
             await explainer.load(paper: paper)
             // Nothing digested to read, so open the next best thing.
-            if case .failed = explainer.state {
-                withAnimation(reduceMotion ? nil : Motion.disclosure) { showAbstract = true }
+            switch explainer.state {
+            case .failed, .needsAI: withAnimation(reduceMotion ? nil : Motion.disclosure) { showAbstract = true }
+            default: break
             }
         }
+        .sheet(isPresented: $connects) { AIConnectSheet { retry() } }
         .onDisappear { retrying?.cancel() }
+    }
+
+    private var needsAI: Bool {
+        if case .needsAI = explainer.state { return true }
+        return false
     }
 
     private func retry(with provider: AIProvider? = nil) {
@@ -119,7 +129,7 @@ struct PaperDetailView: View {
     /// collapsed section says whether opening it will show anything yet.
     private var explainerNote: String? {
         switch explainer.state {
-        case .idle, .loading: return nil
+        case .idle, .loading, .needsAI: return nil
         case .unavailable: return "no abstract"
         case .failed: return "unavailable"
         case .loaded: return nil
@@ -144,6 +154,14 @@ struct PaperDetailView: View {
                 .shimmering()
                 .accessibilityElement()
                 .accessibilityLabel("Reading the paper")
+        case .needsAI:
+            VStack(alignment: .leading, spacing: 14) {
+                SectionProse(text: "", fallback: "Connect your ChatGPT plan or a Claude API key to have "
+                             + "this paper's finding and method put in plain words.")
+                Button("Connect an AI") { connects = true }
+                    .buttonStyle(GlassPillStyle())
+                    .accessibilityIdentifier("explain.connect")
+            }
         case .unavailable:
             SectionProse(text: "", fallback:
                 "This record arrived without an abstract and has no open-access "
@@ -156,8 +174,8 @@ struct PaperDetailView: View {
                 if kind == .verdict {
                     if let failure = explainer.aiFailure {
                         AIFailureActions(failure: failure, onRetry: { retry() },
-                                         onUseIncluded: { retry(with: .included) })
-                    } else if explainer.isRetryable {
+                                         onSwitch: { retry(with: $0) })
+                    } else {
                         Button("Try again") { retry(with: choice) }
                             .buttonStyle(GlassPillStyle())
                             .accessibilityIdentifier("explain.retry")
