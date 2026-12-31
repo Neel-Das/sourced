@@ -24,7 +24,6 @@ struct HealthWords: Sendable {
     private var fixes: [String: String] = [:]
     private var byFirstLetter: [UInt8: [Entry]] = [:]
     private(set) var substances: Set<String> = []
-    private var everyday: Set<String> = []
 
     init(_ list: String) {
         var section = ""
@@ -42,7 +41,6 @@ struct HealthWords: Sendable {
                     let letters = Array(word.utf8)
                     let isSubstance = section == "substances"
                     if isSubstance { substances.insert(word) }
-                    if section == "everyday" { everyday.insert(word) }
                     byFirstLetter[letters[0], default: []].append(
                         Entry(word: word, letters: letters, isSubstance: isSubstance))
                 }
@@ -54,16 +52,6 @@ struct HealthWords: Sendable {
         if known.contains(word) { return true }
         // Plurals and possessives of anything listed.
         return ["'s", "es", "s"].contains { word.hasSuffix($0) && known.contains(String(word.dropLast($0.count))) }
-    }
-
-    func isEveryday(_ word: String) -> Bool { isListed(word, in: everyday) }
-    func isSubstance(_ word: String) -> Bool { isListed(word, in: substances) }
-
-    /// A drug, condition or other word that says what a question is about.
-    func isHealthWord(_ word: String) -> Bool { !isEveryday(word) && contains(word) }
-
-    private func isListed(_ word: String, in list: Set<String>) -> Bool {
-        list.contains(word) || word.hasSuffix("s") && list.contains(String(word.dropLast()))
     }
 
     /// A health word in another language that looks like a misspelled English one.

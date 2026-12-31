@@ -48,7 +48,9 @@ final class SpellingTests: XCTestCase {
     func testNoListedDrugIsDoubted() {
         for drug in HealthWords.bundled.substances {
             XCTAssertNil(corrected(drug))
-            XCTAssertNil(corrected("is \(drug) safe"))
+            // Only the grammar around a plural may change: "are statins safe".
+            let found = corrected("is \(drug) safe")
+            XCTAssert(found == nil || drug.hasSuffix("s") && found == "are \(drug) safe", found ?? "")
         }
     }
 

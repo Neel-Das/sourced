@@ -26,8 +26,7 @@ Forget saved accounts.
 ## What you ask
 
 Your question is sent to Sourced's server. The server sends it to an AI service,
-which checks its
-spelling and grammar and suggests search terms, and sends those back to your phone. If the server
+which suggests search terms, and sends those back to your phone. If the server
 can't be reached, the app works out the terms itself.
 
 Your phone then searches the research databases directly:

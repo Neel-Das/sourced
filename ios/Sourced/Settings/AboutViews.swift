@@ -66,7 +66,7 @@ struct PrivacyView: View {
                 "Saved research is left out of device backups. Your history and tabs may be included in them.",
             ])
             AboutSection("What you ask", [
-                "Your question goes to Sourced's server, which sends it to an AI service to check spelling and grammar and choose search terms.",
+                "Your question goes to Sourced's server, which sends it to an AI service to choose search terms.",
                 "This phone then asks PubMed, OpenAlex and sometimes Semantic Scholar for papers, and looks up what it finds there and in Unpaywall. They see your internet address. PubMed, OpenAlex and Semantic Scholar also see the search terms, which can include your question as you typed it.",
                 "When you ask for a synthesis or open a paper, the question and papers, or that paper, go to the server. It sends their text to the AI service, and may look up a paper's full text itself.",
                 "Avoid putting names or personal details in a question.",

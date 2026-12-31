@@ -169,18 +169,6 @@ struct APIClient {
     }
 }
 
-extension APIClient {
-    private struct Proofread: Decodable { let corrected: String? }
-
-    /// The question as Sourced's AI would correct it, or nil if it can't say.
-    /// Someone is waiting to search, so it gets little time.
-    func proofread(_ question: String) async -> String? {
-        guard let request = try? request("proofread", ["question": question]),
-              let data = try? await send(request, knocks: false, timeout: 2.5) else { return nil }
-        return try? JSONDecoder().decode(Proofread.self, from: data).corrected
-    }
-}
-
 extension APIClient: SearchTermWriter {
     /// Fails on a server from before this existed, like on one that is away.
     /// The search engine then reads the question by itself.

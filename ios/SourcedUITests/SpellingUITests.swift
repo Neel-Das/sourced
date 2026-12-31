@@ -25,13 +25,12 @@ final class SpellingUITests: TabTestCase {
         XCTAssertFalse(bubble.exists)
     }
 
-    /// Every word is spelled right, so only reading the sentence finds it.
-    func testAWrongWordIsCorrectedToo() {
-        offer("foes magnesium help sleep")
-        XCTAssertEqual(bubble.label, "Did you mean does magnesium help with sleep? Correct and search")
+    func testGrammarIsCorrectedToo() {
+        offer("side effects if argan oil")
+        XCTAssertEqual(bubble.label, "Did you mean side effects of argan oil? Correct and search")
         picture("grammar")
         launch(fresh: true)
-        offer("foes creatine affect kidney function")
+        offer("does creatine effect kidney function")
         bubble.tap()
         waitUntilHittable(button("paper.1"))
         assertTitle(creatine)
