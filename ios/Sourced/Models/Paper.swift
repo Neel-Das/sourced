@@ -280,10 +280,13 @@ struct PaperExplanation: Codable {
     var purpose: String = ""
     /// True when an open-access full text was read rather than the abstract.
     var readFullText: Bool = false
+    /// Written by the device's own AI. Missing on older ones.
+    var isOnDevice: Bool?
 
     enum CodingKeys: String, CodingKey {
         case paperID = "paper_id"
         case readFullText = "read_full_text"
+        case isOnDevice = "is_on_device"
         case verdict, design, purpose
     }
 
@@ -293,7 +296,8 @@ struct PaperExplanation: Codable {
 
     /// Where the restatement came from, for the provenance line.
     var sourceNote: String {
-        readFullText ? "From the paper's full text." : "From the abstract."
+        if isOnDevice == true { return "Written on this device from the abstract. AI can make mistakes." }
+        return readFullText ? "From the paper's full text." : "From the abstract."
     }
 }
 

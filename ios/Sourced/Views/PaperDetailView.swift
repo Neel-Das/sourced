@@ -123,6 +123,18 @@ struct PaperDetailView: View {
         .onDisappear { retrying?.cancel() }
     }
 
+    private var needsAIText: String {
+        let device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
+        let rest = "onnect your ChatGPT plan or your own API key to have this paper's finding and method put in plain words."
+        switch OnDeviceReader.shared.status {
+        case .turnedOff:
+            return "Turn on Apple Intelligence in the Settings app and this \(device) can put papers in plain words, free and in private. Or c" + rest
+        case .preparing:
+            return "This \(device) is still getting its own AI ready. It will put papers in plain words once it has. Until then, you can c" + rest
+        case .ready, .unsupported: return "C" + rest
+        }
+    }
+
     private var needsAI: Bool {
         switch explainer.state {
         case .needsAI, .needsPermission: return true
@@ -170,8 +182,7 @@ struct PaperDetailView: View {
                 .accessibilityLabel("Reading the paper")
         case .needsAI:
             VStack(alignment: .leading, spacing: 14) {
-                SectionProse(text: "", fallback: "Connect your ChatGPT plan or your own API key to have "
-                             + "this paper's finding and method put in plain words.")
+                SectionProse(text: "", fallback: needsAIText)
                 Button("Connect an AI") { connects = true }
                     .buttonStyle(GlassPillStyle())
                     .accessibilityIdentifier("explain.connect")
@@ -197,6 +208,11 @@ struct PaperDetailView: View {
                     if let failure = explainer.aiFailure {
                         AIFailureActions(failure: failure, onRetry: { retry() },
                                          onSwitch: { retry(with: $0) })
+                    } else if explainer.deviceFailed {
+                        // Asking the same AI again gives the same answer.
+                        Button("Connect an AI") { connects = true }
+                            .buttonStyle(GlassPillStyle())
+                            .accessibilityIdentifier("explain.connect")
                     } else {
                         Button("Try again") { retry(with: choice) }
                             .buttonStyle(GlassPillStyle())
@@ -206,6 +222,13 @@ struct PaperDetailView: View {
             }
         case .loaded(let explanation):
             let body = explanation[keyPath: field]
+            if kind == .design, explainer.isWritingDesign {
+                PlaceholderLines(widths: [1, 0.7])
+                    .padding(.vertical, 4)
+                    .shimmering()
+                    .accessibilityElement()
+                    .accessibilityLabel("Reading how it was done")
+            } else {
             VStack(alignment: .leading, spacing: 8) {
                 if !body.isBlank {
                     SectionProse(text: body, fallback: "")
@@ -228,6 +251,7 @@ struct PaperDetailView: View {
                     SectionProse(text: "", fallback: emptyMessage(for: kind,
                                                                   explanation: explanation))
                 }
+            }
             }
         }
     }

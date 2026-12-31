@@ -271,7 +271,7 @@ extension SourceContact {
     static let sourced = SourceContact(email: "sourcedhelper@gmail.com")
 }
 
-private extension PaperRecord {
+extension PaperRecord {
     /// Both have the same JSON.
     init(_ paper: Paper) throws {
         self = try JSONDecoder().decode(PaperRecord.self, from: JSONEncoder().encode(paper))

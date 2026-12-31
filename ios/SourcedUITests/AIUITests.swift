@@ -256,6 +256,15 @@ final class AIUITests: XCTestCase {
         XCTAssertFalse(connect.exists)
     }
 
+    func testTheDevicesOwnAIReadsAPaper() {
+        launch("none", ["-aiStubDevice", "YES"])
+        openPaper()
+        let note = app.staticTexts["Written on this device from the abstract. AI can make mistakes."].firstMatch
+        XCTAssert(note.waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["explain.connect"].exists || app.buttons["explain.permission"].exists)
+        snap("paper-device")
+    }
+
     func testPaperPageOffersTheOtherAI() {
         launch("chatGPT,claude", ["-aiStubAnswer", "limit"])
         openPaper()

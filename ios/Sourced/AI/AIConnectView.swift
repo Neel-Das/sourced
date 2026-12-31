@@ -65,8 +65,11 @@ struct AIConnectView: View {
                 if account.savedKey != nil { menu(.key) }
             }
             Rule()
-            Text("Your AI writes the syntheses and paper breakdowns. Your question and the papers' text "
-                 + "go straight from this phone to that company. Searching works without one.")
+            Text(OnDeviceReader.shared.isReady
+                 ? "The AI built into this device sums up papers, free and without sending anything. Connect one here for syntheses. "
+                    + "It takes over papers too. Your question and the papers' text go straight from this device to that company."
+                 : "Your AI writes the syntheses and paper breakdowns. Your question and the papers' text "
+                    + "go straight from this phone to that company. Searching works without one.")
                 .metaText()
                 .foregroundStyle(Theme.muted)
                 .fixedSize(horizontal: false, vertical: true)

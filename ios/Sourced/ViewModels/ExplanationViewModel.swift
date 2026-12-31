@@ -3,7 +3,10 @@ import Foundation
 /// Fetches the plain-language verdict and experimental design for one paper.
 ///
 /// Loads once per detail view, on appear, and holds the result for the life of
-/// that view. It is saved on the phone, so the reader's AI is asked only once.
+/// that view. It is saved on the phone, so an AI is asked only once.
+///
+/// The reader's connected AI reads it, from the full text where it can. Without
+/// one, the device's own AI does.
 @MainActor
 final class ExplanationViewModel: ObservableObject {
     enum State {
@@ -31,10 +34,16 @@ final class ExplanationViewModel: ObservableObject {
     @Published private(set) var state: State = .idle
     /// Set alongside `.failed`, so the page can offer a way on.
     @Published private(set) var aiFailure: AIFailure?
+    /// The verdict is up and the design is still being written.
+    @Published private(set) var isWritingDesign = false
+    /// The device's AI couldn't do this one, so the page offers another.
+    @Published private(set) var deviceFailed = false
 
     private let library: Library
     private let account: AIAccount
-    init(library: Library = .shared, account: AIAccount? = nil) {
+    private let device: OnDeviceReader
+    init(library: Library = .shared, account: AIAccount? = nil, device: OnDeviceReader? = nil) {
+        self.device = device ?? .shared
         self.library = library
         self.account = account ?? .shared
     }
@@ -54,6 +63,7 @@ final class ExplanationViewModel: ObservableObject {
         // detail view is re-identified during a push animation.
         if case .idle = state {} else { return }
         aiFailure = nil
+        deviceFailed = false
 
         if let saved = library.explanation(for: paper.id) {
             state = .loaded(saved)
@@ -63,6 +73,11 @@ final class ExplanationViewModel: ObservableObject {
         guard let abstract = paper.abstract,
               !abstract.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             state = .unavailable
+            return
+        }
+
+        if choice == nil, account.provider == nil, device.isReady {
+            await readOnDevice(paper)
             return
         }
 
@@ -90,5 +105,27 @@ final class ExplanationViewModel: ObservableObject {
         } catch {
             state = .failed(error.localizedDescription)
         }
+    }
+
+    /// Nothing is sent anywhere, so nothing needs allowing. If it can't, no other
+    /// AI steps in unless asked.
+    private func readOnDevice(_ paper: Paper) async {
+        state = .loading
+        do {
+            guard let verdict = try await device.verdict(for: paper) else { return giveUp() }
+            state = .loaded(PaperExplanation(paperID: paper.id, verdict: verdict, isOnDevice: true))
+            isWritingDesign = true
+            defer { isWritingDesign = false }
+            state = .loaded(try await device.finish(paper, verdict: verdict))
+        } catch {
+            // A verdict that is up stays up, whatever became of the rest.
+            if case .loaded = state { return }
+            if error.isCancellation || Task.isCancelled { state = .idle } else { giveUp() }
+        }
+    }
+
+    private func giveUp() {
+        deviceFailed = true
+        state = .failed("This device's AI couldn't sum this paper up reliably, so nothing is shown. The abstract is below.")
     }
 }

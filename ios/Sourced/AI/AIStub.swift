@@ -7,6 +7,7 @@ import Security
 ///
 /// `-aiStub chatGPT,claude` starts with those connected (`none` for neither).
 /// `-aiStubAsks YES` hasn't agreed to anything being sent yet.
+/// `-aiStubDevice YES` gives the device an AI of its own.
 /// `-aiStubAnswer limit` makes ChatGPT report a usage limit.
 enum AIStub {
     @MainActor
