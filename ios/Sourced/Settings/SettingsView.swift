@@ -16,7 +16,7 @@ struct SettingsView: View {
         NavigationStack(path: $path) {
             SettingsPage(title: "Settings") {
                 VStack(spacing: 0) {
-                    row("AI", value: account.provider?.name ?? "None", page: .ai, id: "ai")
+                    row("AI", value: account.provider.map(account.name) ?? "None", page: .ai, id: "ai")
                     Rule()
                     row("College library", value: preferences.library?.name ?? "None", page: .library, id: "library")
                     Rule()

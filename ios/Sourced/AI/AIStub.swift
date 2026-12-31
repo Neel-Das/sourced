@@ -2,7 +2,7 @@
 import Foundation
 import Security
 
-/// Stand-ins for ChatGPT and Claude, so tests can run every path without an
+/// Stand-ins for ChatGPT, Claude and Groq, so tests can run every path without an
 /// account. Debug builds only.
 ///
 /// `-aiStub chatGPT,claude` starts with those connected (`none` for neither).
@@ -29,7 +29,7 @@ enum AIStub {
             try? store.write(JSONEncoder().encode([record]), to: .chatGPT)
             defaults.set(AIProvider.chatGPT.rawValue, forKey: "ai.provider")
         }
-        if wanted.contains("claude") { try? store.write(Data("sk-ant-stub".utf8), to: .claudeKey) }
+        if wanted.contains("claude") { try? store.write(Data("sk-ant-stub".utf8), to: .apiKey) }
 
         let openAI = StubOpenAI()
         openAI.isAtLimit = arguments.string(forKey: "aiStubAnswer") == "limit"
@@ -150,6 +150,11 @@ final class StubOpenAI: @unchecked Sendable {
                 ["type": "message_delta", "delta": ["stop_reason": "end_turn"]],
                 ["type": "message_stop"],
             ])
+        case "https://api.groq.com/openai/v1/models":
+            let isGood = request.value(forHTTPHeaderField: "Authorization") == "Bearer gsk_stub-key-that-works"
+            return isGood ? json(["data": [["id": "openai/gpt-oss-120b"]]]) : json(["error": ["code": "invalid_api_key"]], status: 401)
+        case "https://api.groq.com/openai/v1/chat/completions":
+            return json(["choices": [["finish_reason": "stop", "message": ["content": Self.answer]]]])
         default: return (404, Data())
         }
     }

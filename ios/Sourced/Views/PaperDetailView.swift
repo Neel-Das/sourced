@@ -156,7 +156,7 @@ struct PaperDetailView: View {
                 .accessibilityLabel("Reading the paper")
         case .needsAI:
             VStack(alignment: .leading, spacing: 14) {
-                SectionProse(text: "", fallback: "Connect your ChatGPT plan or a Claude API key to have "
+                SectionProse(text: "", fallback: "Connect your ChatGPT plan or your own API key to have "
                              + "this paper's finding and method put in plain words.")
                 Button("Connect an AI") { connects = true }
                     .buttonStyle(GlassPillStyle())

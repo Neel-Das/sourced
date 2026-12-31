@@ -175,8 +175,8 @@ struct SummaryView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.faint)
                 .fixedSize(horizontal: false, vertical: true)
-            if let writer = response.writtenBy {
-                Text(writer.credit)
+            if let credit = response.credit {
+                Text(credit)
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.faint)
                     .fixedSize(horizontal: false, vertical: true)

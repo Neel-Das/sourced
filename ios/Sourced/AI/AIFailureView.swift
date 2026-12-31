@@ -35,7 +35,7 @@ struct AIFailureActions: View {
                     .accessibilityIdentifier("ai.failure.retry")
             }
             if let other {
-                Button("Use \(other.name) instead") { onSwitch(other) }
+                Button("Use \(account.name(of: other)) instead") { onSwitch(other) }
                     .buttonStyle(GlassPillStyle())
                     .accessibilityIdentifier("ai.failure.other")
             }

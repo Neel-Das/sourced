@@ -21,20 +21,25 @@ struct AIFailure: LocalizedError, Equatable {
     }
 
     let provider: AIProvider
+    let name: String
     let reason: Reason
 
-    private var name: String { provider.name }
+    init(provider: AIProvider, name: String? = nil, reason: Reason) {
+        self.provider = provider
+        self.name = provider == .chatGPT ? "ChatGPT" : name ?? "Your AI"
+        self.reason = reason
+    }
 
     var errorDescription: String? {
         switch (reason, provider) {
         case (.limitReached, .chatGPT):
             return "You've reached the usage limit on your ChatGPT plan or for this app."
-        case (.limitReached, _): return "Your Claude API account has reached its spending limit."
+        case (.limitReached, _): return "Your \(name) account has reached its limit."
         case (.disconnected, .chatGPT): return "ChatGPT has signed you out. Connect it again to carry on."
-        case (.disconnected, _): return "Claude no longer accepts your API key. Add a new one to carry on."
+        case (.disconnected, _): return "\(name) no longer accepts your API key. Add a new one to carry on."
         case (.notAccepted, _): return "\(name) didn't accept your sign-in. Try connecting it again."
         case (.notAllowed, .chatGPT): return "Your ChatGPT account can't be used in this app right now."
-        case (.notAllowed, _): return "Your Claude API key isn't allowed to do this."
+        case (.notAllowed, _): return "Your \(name) API key isn't allowed to do this."
         case (.needsCredit, _): return "Your \(name) account is out of credit."
         case (.busy, _): return "\(name) is busy right now."
         case (.offline, _): return "Can't reach \(name). Check your connection."

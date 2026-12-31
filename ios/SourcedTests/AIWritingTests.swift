@@ -82,10 +82,10 @@ final class AIWritingTests: XCTestCase {
     func testKeychainRoundTrip() throws {
         let keychain = Keychain(service: "com.sourced.app.ai.tests")
         defer { CredentialItem.allCases.forEach(keychain.delete) }
-        XCTAssertNil(keychain.read(.claudeKey))
-        try keychain.write(Data("one".utf8), to: .claudeKey)
-        try keychain.write(Data("two".utf8), to: .claudeKey)
-        XCTAssertEqual(keychain.read(.claudeKey), Data("two".utf8))
+        XCTAssertNil(keychain.read(.apiKey))
+        try keychain.write(Data("one".utf8), to: .apiKey)
+        try keychain.write(Data("two".utf8), to: .apiKey)
+        XCTAssertEqual(keychain.read(.apiKey), Data("two".utf8))
         XCTAssertNil(keychain.read(.chatGPT))
 
         let query: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecReturnAttributes: true,
@@ -94,19 +94,19 @@ final class AIWritingTests: XCTestCase {
         XCTAssertEqual(SecItemCopyMatching(query as CFDictionary, &found), errSecSuccess)
         XCTAssertEqual((found as? [CFString: Any])?[kSecAttrAccessible] as? String,
                        kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
-        keychain.delete(.claudeKey)
-        XCTAssertNil(keychain.read(.claudeKey))
+        keychain.delete(.apiKey)
+        XCTAssertNil(keychain.read(.apiKey))
     }
 
     @MainActor
     func testFreshInstallForgetsLeftovers() throws {
         connectChatGPT()
-        try store.write(Data("k".utf8), to: .claudeKey)
+        try store.write(Data("k".utf8), to: .apiKey)
         defaults.removePersistentDomain(forName: suite)
-        XCTAssertFalse(AIAccount(store: store, defaults: defaults, http: http).hasClaudeKey)
+        XCTAssertNil(AIAccount(store: store, defaults: defaults, http: http).savedKey)
         XCTAssertNil(saved)
-        try store.write(Data("k".utf8), to: .claudeKey)
-        XCTAssertTrue(AIAccount(store: store, defaults: defaults, http: http).hasClaudeKey)
+        try store.write(Data("k".utf8), to: .apiKey)
+        XCTAssertNotNil(AIAccount(store: store, defaults: defaults, http: http).savedKey)
     }
 
     // MARK: Refresh
@@ -295,7 +295,7 @@ final class AIWritingTests: XCTestCase {
             XCTAssertThrowsError(try read(stop: stop)) { XCTAssertEqual(($0 as? AIFailure)?.reason, reason) }
         }
         XCTAssertThrowsError(try read(stop: nil, extra: #"{"type":"error","error":{"type":"overloaded_error"}}"#)) {
-            XCTAssertEqual(($0 as? HTTPProblem).map(ClaudeWriter.failure)?.reason, .busy)
+            XCTAssertEqual(($0 as? HTTPProblem).map { KeyWriter.failure(for: $0, from: "Claude") }?.reason, .busy)
         }
     }
 
@@ -415,35 +415,36 @@ final class AIWritingTests: XCTestCase {
     // MARK: Claude
 
     func testClaudeKeyChecks() async throws {
-        let writer = ClaudeWriter(store: store, http: http)
+        let writer = KeyWriter(store: store, http: http)
         let server = server!
         StubProtocol.handler = { _ = server.note($0); return Self.json("{}", 401) }
-        func assertRefuses(_ key: String, _ expected: ClaudeWriter.KeyError, line: UInt = #line) async {
-            do { try await writer.add(key); XCTFail("added", line: line) }
-            catch { XCTAssertEqual(error as? ClaudeWriter.KeyError, expected, line: line) }
-            XCTAssertNil(store.read(.claudeKey), line: line)
+        func assertRefuses(_ key: String, _ expected: KeyWriter.KeyError, line: UInt = #line) async {
+            do { try await writer.add(key, company: .anthropic); XCTFail("added", line: line) }
+            catch { XCTAssertEqual(error as? KeyWriter.KeyError, expected, line: line) }
+            XCTAssertNil(store.read(.apiKey), line: line)
         }
-        await assertRefuses("sk-proj-somebody-elses-key-entirely", .notAKey)
+        await assertRefuses("sk-proj-somebody-elses-key-entirely", .belongsTo("OpenAI"))
+        await assertRefuses("nothing-like-a-claude-key", .notAKey)
         await assertRefuses("sk-ant-api03-with spaces in it here", .notAKey)
         await assertRefuses("sk-ant-oat01-aaaaaaaaaaaaaaaaaaaa", .subscription)
         await assertRefuses("sk-ant-admin01-aaaaaaaaaaaaaaaaaa", .admin)
         XCTAssertEqual(server.requests.count, 0, "a wrong paste was sent")
-        await assertRefuses("sk-ant-api03-aaaaaaaaaaaaaaaaaaa", .rejected)
+        await assertRefuses("sk-ant-api03-aaaaaaaaaaaaaaaaaaa", .rejected("Claude"))
         StubProtocol.handler = { _ in Self.json("{}", 529) }
-        await assertRefuses("sk-ant-api03-aaaaaaaaaaaaaaaaaaa", .busy)
+        await assertRefuses("sk-ant-api03-aaaaaaaaaaaaaaaaaaa", .busy("Claude"))
         StubProtocol.handler = { _ in throw URLError(.notConnectedToInternet) }
-        await assertRefuses("sk-ant-api03-aaaaaaaaaaaaaaaaaaa", .offline)
+        await assertRefuses("sk-ant-api03-aaaaaaaaaaaaaaaaaaa", .offline("Claude"))
 
         StubProtocol.handler = { _ = server.note($0); return Self.json(#"{"data":[]}"#) }
-        try await writer.add("  sk-ant-api03-aaaaaaaaaaaaaaaaaaa\n")
-        XCTAssertEqual(store.read(.claudeKey), Data("sk-ant-api03-aaaaaaaaaaaaaaaaaaa".utf8))
+        try await writer.add("  sk-ant-api03-aaaaaaaaaaaaaaaaaaa\n", company: .anthropic)
+        XCTAssertEqual(writer.saved, SavedKey(company: .anthropic, key: "sk-ant-api03-aaaaaaaaaaaaaaaaaaa", model: "claude-haiku-5-5"))
         XCTAssertEqual(server.requests.last?.url?.absoluteString, "https://api.anthropic.com/v1/models?limit=1")
         XCTAssertEqual(server.requests.last?.value(forHTTPHeaderField: "anthropic-version"), "2026-10-21")
     }
 
     func testClaudeRequestAndFailures() async throws {
-        let writer = ClaudeWriter(store: store, http: http)
-        try store.write(Data("k".utf8), to: .claudeKey)
+        let writer = KeyWriter(store: store, http: http)
+        try store.write(Data("k".utf8), to: .apiKey)
         let server = server!
         StubProtocol.handler = {
             _ = server.note($0)
@@ -471,22 +472,129 @@ final class AIWritingTests: XCTestCase {
             Self.json(#"{"error":{"type":"rate_limit_error","details":{"error_code":"enforced_spend_limit_reached"}}}"#, 429)
         }
         await assertFails(.limitReached) { try await writer.write(self.prompt) }
-        XCTAssertNotNil(store.read(.claudeKey))
+        XCTAssertNotNil(store.read(.apiKey))
         StubProtocol.handler = { _ in Self.json(#"{"error":{"type":"authentication_error"}}"#, 401) }
         await assertFails(.disconnected) { try await writer.write(self.prompt) }
-        XCTAssertNil(store.read(.claudeKey))
+        XCTAssertNil(store.read(.apiKey))
     }
 
     /// A refusal of the old key, arriving late, says nothing about the new one.
     func testReplacingAKeyMidRequestKeepsTheNewOne() async throws {
         let store = store!
-        try store.write(Data("old".utf8), to: .claudeKey)
+        try store.write(Data("old".utf8), to: .apiKey)
         StubProtocol.handler = { _ in
-            try store.write(Data("new".utf8), to: .claudeKey)
+            try store.write(Data("new".utf8), to: .apiKey)
             return Self.json(#"{"error":{"type":"authentication_error"}}"#, 401)
         }
-        _ = try? await ClaudeWriter(store: store, http: http).write(prompt)
-        XCTAssertEqual(store.read(.claudeKey), Data("new".utf8))
+        _ = try? await KeyWriter(store: store, http: http).write(prompt)
+        XCTAssertEqual(store.read(.apiKey), Data("new".utf8))
+    }
+
+    // MARK: Any company's key
+
+    private func company(_ id: String) -> KeyCompany { KeyCompany.with(id: id, address: nil)! }
+    private static let reply = json(#"{"choices":[{"finish_reason":"stop","message":{"content":"{}"}}]}"#)
+
+    func testCompaniesAreToldApart() {
+        XCTAssertEqual(Set(KeyCompany.listed.map(\.id)).count, KeyCompany.listed.count)
+        for company in KeyCompany.listed {
+            for page in [company.base, company.keysPage, company.privacyPage] { XCTAssertEqual(URL(string: page)?.scheme, "https", page) }
+            for prefix in company.prefixes { XCTAssertEqual(KeyCompany.recognizing(prefix + "abc"), company, prefix) }
+        }
+        XCTAssertNil(KeyCompany.recognizing("sk-0123456789abcdef"), "several companies' keys start this way")
+        for bad in ["http://api.example.com/v1", "example", "https://me:pw@example.com", "ftp://example.com", "https://a.com/?x=1", ""] {
+            XCTAssertNil(KeyCompany.other(at: bad), bad)
+        }
+        XCTAssertEqual(KeyCompany.other(at: " api.example.com/v1/chat/completions/ ")?.base, "https://api.example.com/v1")
+        let google = company("google")
+        XCTAssertEqual(google.preferred(from: ["models/gemini-3.5-flash-lite", "models/gemini-3.8-flash"]), "gemini-3.8-flash")
+        XCTAssertEqual(google.preferred(from: ["models/gemini-9-flash-image", "models/gemini-9-pro", "models/gemini-9-flash"]), "gemini-9-flash")
+        XCTAssertNil(google.preferred(from: ["models/gemini-embedding-9"]))
+    }
+
+    /// Google and xAI answer 400, not 401, to a wrong key.
+    func testAnyCompanysKey() async throws {
+        let writer = KeyWriter(store: store, http: http)
+        let server = server!
+        let refusals = [
+            ("google", "AIzaWrongWrongWrongWrong", 400, #"[{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT"}}]"#, "Gemini"),
+            ("xai", "xai-WrongWrongWrongWrong", 400, #"{"code":"invalid-argument","error":"Incorrect API key provided: xa***ng."}"#, "Grok"),
+            ("mistral", "WrongWrongWrongWrong", 401, #"{"detail":"Unauthorized"}"#, "Mistral"),
+        ]
+        for (id, key, status, body, name) in refusals {
+            StubProtocol.handler = { _ in Self.json(body, status) }
+            do { try await writer.add(key, company: company(id)); XCTFail(id) }
+            catch { XCTAssertEqual(error as? KeyWriter.KeyError, .rejected(name)) }
+        }
+        XCTAssertNil(writer.saved)
+
+        StubProtocol.handler = { _ = server.note($0); return Self.json(#"{"data":[{"id":"whisper-large"},{"id":"openai/gpt-oss-20b"}]}"#) }
+        try await writer.add("gsk_abcdefghijklmnop", company: company("groq"))
+        XCTAssertEqual(writer.saved?.model, "openai/gpt-oss-20b")
+        XCTAssertEqual(server.requests.last?.value(forHTTPHeaderField: "Authorization"), "Bearer gsk_abcdefghijklmnop")
+        XCTAssertNil(server.requests.last?.value(forHTTPHeaderField: "x-api-key"))
+
+        // One that doesn't list its models needs to be told which to use.
+        let own = KeyCompany.other(at: "https://ai.example.com/v1")!
+        StubProtocol.handler = { _ in Self.json("{}", 404) }
+        do { try await writer.add("0123456789abcdefgh", company: own); XCTFail("no model") }
+        catch { XCTAssertEqual(error as? KeyWriter.KeyError, .needsModel("ai.example.com")) }
+        try await writer.add("0123456789abcdefgh", company: own, model: "mine")
+        XCTAssertEqual(writer.saved?.company, own)
+        StubProtocol.handler = { _ = server.note($0); return Self.reply }
+        _ = try await writer.write(prompt)
+        XCTAssertEqual(server.requests.last?.url?.absoluteString, "https://ai.example.com/v1/chat/completions")
+    }
+
+    func testChatRequestDropsWhatACompanyRefuses() async throws {
+        let writer = KeyWriter(store: store, http: http)
+        let server = server!
+        try store.write(JSONEncoder().encode(SavedKey(company: company("openai"), key: "k", model: "gpt-6-luna")), to: .apiKey)
+        StubProtocol.handler = { server.note($0) < 4 ? Self.json(#"{"error":{"message":"Unsupported parameter"}}"#, 400) : Self.reply }
+        _ = try await writer.write(prompt)
+        let bodies = try server.requests.map { try XCTUnwrap(JSONSerialization.jsonObject(with: $0.sentBody) as? [String: Any]) }
+        XCTAssertEqual(bodies.map { ($0["response_format"] as? [String: Any])?["type"] as? String }, ["json_schema", "json_schema", "json_object", nil])
+        XCTAssertEqual(bodies.map { $0["reasoning_effort"] != nil }, [true, false, false, false])
+        XCTAssertTrue(bodies.allSatisfy { $0["store"] as? Bool == false })
+        let system = ((bodies[3]["messages"] as? [[String: Any]])?.first?["content"] as? String) ?? ""
+        XCTAssertTrue(system.contains("JSON schema"), "without a format to set, the prompt has to ask for it")
+    }
+
+    func testChatFailuresAndRetiredModels() async throws {
+        let writer = KeyWriter(store: store, http: http)
+        try store.write(JSONEncoder().encode(SavedKey(company: company("groq"), key: "k", model: "retired")), to: .apiKey)
+        let cases: [(Int, String, AIFailure.Reason)] = [
+            (429, #"{"error":{"code":"insufficient_quota"}}"#, .needsCredit), (429, "{}", .busy), (402, "{}", .needsCredit),
+            (403, "{}", .notAllowed), (503, "{}", .busy), (400, "{}", .unexpected), (200, "{}", .unfinished),
+            (200, #"{"error":{"code":429}}"#, .busy),
+            (200, #"{"choices":[{"finish_reason":"length","message":{"content":"{}"}}]}"#, .unfinished),
+            (200, #"{"choices":[{"finish_reason":"stop","message":{"refusal":"no"}}]}"#, .declined),
+        ]
+        for (status, body, reason) in cases {
+            StubProtocol.handler = { _ in Self.json(body, status) }
+            await assertFails(reason) { try await writer.write(self.prompt) }
+        }
+        XCTAssertNotNil(writer.saved)
+
+        StubProtocol.handler = { request in
+            if request.url!.path.hasSuffix("models") { return Self.json(#"{"data":[{"id":"retired"},{"id":"openai/gpt-oss-120b"}]}"#) }
+            return String(decoding: request.sentBody, as: UTF8.self).contains("retired")
+                ? Self.json(#"{"error":{"code":"model_not_found"}}"#, 404) : Self.reply
+        }
+        _ = try await writer.write(prompt)
+        XCTAssertEqual(writer.saved?.model, "openai/gpt-oss-120b")
+
+        StubProtocol.handler = { _ in Self.json(#"{"error":{"code":"invalid_api_key"}}"#, 401) }
+        await assertFails(.disconnected) { try await writer.write(self.prompt) }
+        XCTAssertNil(writer.saved)
+    }
+
+    func testChatAnswersInOtherShapes() throws {
+        for content in [#""<think>{\"no\":0}</think>{\"a\":1}""#, #""```json\n{\"a\":1}\n```""#,
+                        #"[{"type":"thinking","thinking":[]},{"type":"text","text":"{\"a\":1}"}]"#] {
+            let answer = try ChatReply.answer(in: Data(#"{"choices":[{"message":{"content":\#(content)}}]}"#.utf8), from: "x")
+            XCTAssertEqual(try JSONSerialization.jsonObject(with: answer) as? [String: Int], ["a": 1])
+        }
     }
 
     // MARK: Choosing and falling back
@@ -494,15 +602,15 @@ final class AIWritingTests: XCTestCase {
     @MainActor
     func testChosenProviderPersistsWhileConnected() async throws {
         connectChatGPT()
-        try store.write(Data("k".utf8), to: .claudeKey)
+        try store.write(Data("k".utf8), to: .apiKey)
         let account = AIAccount(store: store, defaults: defaults, http: http)
         XCTAssertNil(account.provider)
-        account.use(.claude)
-        XCTAssertEqual(AIAccount(store: store, defaults: defaults, http: http).provider, .claude)
-        store.delete(.claudeKey)
+        account.use(.key)
+        XCTAssertEqual(AIAccount(store: store, defaults: defaults, http: http).provider, .key)
+        store.delete(.apiKey)
         let later = AIAccount(store: store, defaults: defaults, http: http)
         XCTAssertNil(later.provider)
-        later.use(.claude)
+        later.use(.key)
         XCTAssertNil(later.provider)
         later.use(.chatGPT)
         StubProtocol.handler = { _ in throw URLError(.notConnectedToInternet) }
@@ -553,8 +661,8 @@ final class AIWritingTests: XCTestCase {
         XCTAssertTrue(response.conflictsNoted)
         XCTAssertEqual(response.caveats, ["Small."])
         XCTAssertEqual(response.citedPapers, [paper, other], "with their licences")
-        XCTAssertEqual(response.writtenBy, .chatGPT)
-        XCTAssertEqual(library.summary(for: "does it help?", papers: [paper, other])?.writtenBy, .chatGPT)
+        XCTAssertEqual(response.writer, "chatGPT")
+        XCTAssertEqual(library.summary(for: "does it help?", papers: [paper, other])?.writer, "chatGPT")
 
         XCTAssertEqual(Set(server.requests.compactMap { $0.url?.host() }), [ChatGPT.models.host()])
         let sent = String(decoding: try XCTUnwrap(server.requests.last).sentBody, as: UTF8.self)
@@ -588,15 +696,15 @@ final class AIWritingTests: XCTestCase {
     /// Another connected AI steps in only when asked, and only for that one request.
     @MainActor
     func testAnotherAIIsUsedOnlyWhenAsked() async throws {
-        try store.write(Data("k".utf8), to: .claudeKey)
+        try store.write(Data("k".utf8), to: .apiKey)
         let (vm, account, _) = makeModel()
         serve { $0.url!.host()!.contains("anthropic") ? Self.json("{}", 529) : Self.limited }
         await vm.summarize(query: "q", papers: [paper])
         XCTAssertEqual(vm.aiFailure?.usagePage, ChatGPT.usagePage)
         XCTAssertFalse(server.requests.contains { $0.url!.host()!.contains("anthropic") }, "switched without asking")
 
-        await vm.summarize(query: "q", papers: [paper], with: .claude)
-        XCTAssertEqual(vm.aiFailure?.provider, .claude)
+        await vm.summarize(query: "q", papers: [paper], with: .key)
+        XCTAssertEqual(vm.aiFailure?.provider, .key)
         XCTAssertEqual(account.provider, .chatGPT)
     }
 
@@ -673,9 +781,9 @@ final class AIWritingTests: XCTestCase {
 
     func testSummariesSavedBeforeWritersWereRecordedStillOpen() throws {
         let old = #"{"status":"ok","query":"q","claims":[],"conflicts_noted":false,"caveats":[],"cited_papers":[]}"#
-        XCTAssertNil(try JSONDecoder().decode(SummaryResponse.self, from: Data(old.utf8)).writtenBy)
+        XCTAssertNil(try JSONDecoder().decode(SummaryResponse.self, from: Data(old.utf8)).credit)
         // By the AI the app once had of its own.
         let included = old.replacingOccurrences(of: #""query""#, with: #""written_by":"included","query""#)
-        XCTAssertNil(try JSONDecoder().decode(SummaryResponse.self, from: Data(included.utf8)).writtenBy)
+        XCTAssertNil(try JSONDecoder().decode(SummaryResponse.self, from: Data(included.utf8)).credit)
     }
 }

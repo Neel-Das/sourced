@@ -6,6 +6,8 @@ struct HTTPProblem: Error {
     let status: Int
     var code: String?
     var param: String?
+    /// Prose, only ever searched. It can repeat part of a key, so it isn't logged.
+    var message: String?
     /// What the provider's support would ask for.
     var requestID: String?
 
@@ -16,20 +18,37 @@ struct HTTPProblem: Error {
         self.requestID = requestID
     }
 
-    /// Reads every error shape the two providers use: OAuth's flat `error`,
+    /// Reads every error shape the providers use: OAuth's flat `error`,
     /// an `error` object, or a bare `detail` that is only prose.
     init(status: Int, body: Data, requestID: String?) {
-        let json = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
+        let whole = try? JSONSerialization.jsonObject(with: body)
+        let json = whole as? [String: Any] ?? (whole as? [[String: Any]])?.first
         self.init(status: status, error: json?["error"], requestID: requestID)
+        code = code ?? json?["code"] as? String
+        message = message ?? json?["message"] as? String
     }
 
     init(status: Int, error: Any?, requestID: String? = nil) {
         self.init(status: status, requestID: requestID)
-        if let flat = error as? String { code = flat }
+        if let flat = error as? String { if flat.contains(" ") { message = flat } else { code = flat } }
         guard let error = error as? [String: Any] else { return }
         let details = error["details"] as? [String: Any]
         code = details?["error_code"] as? String ?? error["code"] as? String ?? error["type"] as? String
         param = error["param"] as? String
+        message = error["message"] as? String
+    }
+
+    /// The key itself is wrong. Google and xAI answer 400 for that, not 401.
+    var isBadKey: Bool {
+        status == 401 || code == "invalid_api_key"
+            || status == 400 && message?.range(of: #"(?:incorrect|invalid|not valid|valid|expired)[^.]{0,20}api key|api key[^.]{0,20}(?:not valid|invalid|expired|not found)"#,
+                                               options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    var isMissingModel: Bool {
+        code == "model_not_found" || status == 404
+            || status == 400 && message?.range(of: #"\bmodel\b.{0,80}(?:not exist|not found|decommissioned|deprecated|not a valid)|not a valid model"#,
+                                               options: [.regularExpression, .caseInsensitive]) != nil
     }
 }
 

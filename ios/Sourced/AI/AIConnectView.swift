@@ -57,13 +57,12 @@ struct AIConnectView: View {
                     .accessibilityIdentifier("ai.problem")
             }
             Rule()
-            AIRow(symbol: "key", title: "Your Claude API key",
-                  detail: account.hasClaudeKey ? "Billed to your Anthropic account."
-                      : "Needs a key, billed by Anthropic. Claude subscriptions don't work in other apps.",
-                  action: account.hasClaudeKey ? nil : "Add a key",
-                  isActive: account.provider == .claude, id: "claude",
-                  onTap: { account.hasClaudeKey ? account.use(.claude) : (addsKey = true) }) {
-                if account.hasClaudeKey { menu(.claude) }
+            AIRow(symbol: "key", title: "Your own API key",
+                  detail: keyDetail,
+                  action: account.savedKey == nil ? "Add a key" : nil,
+                  isActive: account.provider == .key, id: "key",
+                  onTap: { account.savedKey == nil ? (addsKey = true) : account.use(.key) }) {
+                if account.savedKey != nil { menu(.key) }
             }
             Rule()
             Text("Your AI writes the syntheses and paper breakdowns. Your question and the papers' text "
@@ -79,15 +78,15 @@ struct AIConnectView: View {
         .onChange(of: problem) { _, new in
             if let new { AccessibilityNotification.Announcement(new).post() }
         }
-        .sheet(isPresented: $addsKey) { ClaudeKeySheet(account: account) }
-        .alert(removing == .claude ? "Remove your Claude API key?" : "Disconnect ChatGPT?",
+        .sheet(isPresented: $addsKey) { KeySheet(account: account) }
+        .alert(removing == .key ? "Remove your \(account.name(of: .key)) API key?" : "Disconnect ChatGPT?",
                isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                presenting: removing) { provider in
-            Button(provider == .claude ? "Remove" : "Disconnect", role: .destructive) { disconnect(provider) }
+            Button(provider == .key ? "Remove" : "Disconnect", role: .destructive) { disconnect(provider) }
             Button("Cancel", role: .cancel) {}
         } message: { provider in
-            Text(provider == .claude
-                 ? "It will be deleted from this phone. The key itself keeps working until you delete it at Anthropic."
+            Text(provider == .key
+                 ? "It will be deleted from this phone. The key itself keeps working until you delete it at \(account.savedKey?.company?.owner ?? "its company")."
                  : "Sourced will be signed out. Searching and everything saved on this phone keep working.")
         }
         .alert("You're using your ChatGPT plan",
@@ -109,6 +108,14 @@ struct AIConnectView: View {
             return "Use the AI usage your plan already includes."
         }
         return account.provider == .chatGPT ? "Using ChatGPT plan\n\(email)" : email
+    }
+
+    private var keyDetail: String {
+        guard let saved = account.savedKey, let company = saved.company else {
+            return "From Claude, Gemini, Groq, OpenAI or any other AI company. They bill you, though some have free plans."
+        }
+        let biller = company.name == company.owner ? "billed to your account" : "billed by \(company.owner)"
+        return "\(company.name), \(biller)\n\(saved.model)"
     }
 
     private var chatGPTAction: String? {
@@ -154,7 +161,8 @@ struct AIConnectView: View {
 
     private func menu(_ provider: AIProvider) -> some View {
         Menu {
-            Button(provider == .claude ? "Remove key" : "Disconnect",
+            if provider == .key { Button("Use a different key", systemImage: "key") { addsKey = true } }
+            Button(provider == .key ? "Remove key" : "Disconnect",
                    systemImage: "minus.circle", role: .destructive) { removing = provider }
         } label: {
             Image(systemName: "ellipsis")
@@ -163,7 +171,7 @@ struct AIConnectView: View {
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-        .accessibilityLabel(provider == .claude ? "Claude key options" : "ChatGPT options")
+        .accessibilityLabel(provider == .key ? "API key options" : "ChatGPT options")
         .accessibilityIdentifier("ai.\(provider.rawValue).options")
     }
 }
@@ -245,127 +253,5 @@ extension AIRow where Accessory == EmptyView {
          onTap: @escaping () -> Void) {
         self.init(symbol: symbol, title: title, detail: detail, isActive: isActive, id: id,
                   onTap: onTap) { EmptyView() }
-    }
-}
-
-/// Adding an Anthropic API key.
-private struct ClaudeKeySheet: View {
-    let account: AIAccount
-
-    @State private var key = ""
-    @State private var problem: String?
-    @State private var check: Task<Void, Never>?
-    /// What the problem on screen is about.
-    @State private var checked = ""
-    @Environment(\.dismiss) private var dismiss
-    @FocusState private var isTyping: Bool
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    Headline(primary: "Add your Claude API key.",
-                             secondary: "Anthropic bills you for what you use.")
-
-                    HStack(spacing: 10) {
-                        SecureField("sk-ant-", text: $key)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .submitLabel(.done)
-                            .focused($isTyping)
-                            .onSubmit(add)
-                            .metaText(17)
-                            .padding(.horizontal, 16)
-                            .frame(minHeight: 48)
-                            .background(Theme.tile, in: Capsule())
-                            .accessibilityLabel("Claude API key")
-                            .accessibilityIdentifier("ai.key.field")
-                        // The system's own button, so pasting needs no permission alert.
-                        PasteButton(payloadType: String.self) { found in
-                            guard let text = found.first else { return }
-                            Task { @MainActor in
-                                key = text
-                                add()
-                            }
-                        }
-                        .labelStyle(.iconOnly)
-                        .buttonBorderShape(.capsule)
-                        .tint(Color.white.opacity(0.16))
-                        .frame(minWidth: 44, minHeight: 44)
-                        .accessibilityIdentifier("ai.key.paste")
-                    }
-
-                    if let problem {
-                        Text(problem)
-                            .metaText(15)
-                            .foregroundStyle(Theme.score(0))
-                            .fixedSize(horizontal: false, vertical: true)
-                            .accessibilityIdentifier("ai.key.problem")
-                    }
-
-                    HStack(spacing: 14) {
-                        Button("Add key", action: add)
-                            .buttonStyle(PillButtonStyle())
-                            .disabled(key.isBlank || check != nil)
-                            .opacity(key.isBlank ? 0.4 : 1)
-                            .accessibilityIdentifier("ai.key.add")
-                        if check != nil { ProgressView().accessibilityLabel("Checking the key") }
-                    }
-
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Anthropic doesn't let other apps use a Claude subscription, so this needs a key. "
-                             + "It is kept on this phone and sent only to Anthropic.")
-                            .metaText()
-                            .foregroundStyle(Theme.muted)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Link(destination: ClaudeWriter.keysPage) {
-                            Text("Create a key at platform.claude.com")
-                                .metaText(15, weight: .medium)
-                                .foregroundStyle(.tint)
-                                .multilineTextAlignment(.leading)
-                                .frame(minHeight: 44)
-                        }
-                        .accessibilityIdentifier("ai.key.create")
-                    }
-                }
-                .padding(.horizontal, Theme.margin)
-                .padding(.bottom, 24)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .background(Theme.paper.ignoresSafeArea())
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    CloseButton { dismiss() }
-                        .accessibilityIdentifier("ai.key.close")
-                }
-            }
-        }
-        .presentationDetents([.medium, .large])
-        .presentationCornerRadius(30)
-        .presentationBackground(Theme.paper)
-        .animation(Motion.state, value: problem)
-        .onChange(of: key) { if key != checked { problem = nil } }
-        .onAppear { isTyping = true }
-        .onDisappear {
-            check?.cancel()
-            key = ""
-            checked = ""
-        }
-    }
-
-    private func add() {
-        guard check == nil, !key.isBlank else { return }
-        checked = key
-        check = Task {
-            defer { check = nil }
-            do {
-                try await account.addClaudeKey(key)
-                dismiss()
-            } catch where error.isCancellation {
-            } catch {
-                problem = error.localizedDescription
-                AccessibilityNotification.Announcement(error.localizedDescription).post()
-            }
-        }
     }
 }

@@ -7,20 +7,10 @@ import SearchModels
 enum AIProvider: String, CaseIterable, Identifiable, Codable, Sendable {
     /// The reader's ChatGPT plan, through Sign in with ChatGPT.
     case chatGPT
-    /// The reader's own Anthropic API key.
-    case claude
+    /// The reader's own API key, from any company.
+    case key
 
     var id: String { rawValue }
-
-    var name: String { self == .chatGPT ? "ChatGPT" : "Claude" }
-
-    /// The line under a finished synthesis.
-    var credit: String {
-        switch self {
-        case .chatGPT: return "Written with your ChatGPT plan."
-        case .claude: return "Written with your Claude API key."
-        }
-    }
 }
 
 /// The reader's AI connections. Credentials live in the Keychain and go only
@@ -38,7 +28,7 @@ final class AIAccount: ObservableObject {
     /// disconnect it: another that is connected isn't used without asking.
     @Published private(set) var provider: AIProvider?
     @Published private(set) var chatGPTEmail: String?
-    @Published private(set) var hasClaudeKey = false
+    @Published private(set) var savedKey: SavedKey?
     /// ChatGPT accounts that can be signed in to again without registering anew.
     @Published private(set) var knownChatGPTAccounts: [ChatGPTRecord] = []
     /// True the first time a ChatGPT plan is put to use, until acknowledged.
@@ -48,7 +38,7 @@ final class AIAccount: ObservableObject {
     private let defaults: UserDefaults
     private let chatGPT: ChatGPTSession
     private let chatGPTWriter: ChatGPTWriter
-    private let claude: ClaudeWriter
+    private let keyWriter: KeyWriter
     private let makeBrowser: @MainActor () -> SignInBrowser
     private let findFullText: FullTextFinder
 
@@ -65,18 +55,23 @@ final class AIAccount: ObservableObject {
         self.findFullText = findFullText
         chatGPT = ChatGPTSession(store: store, http: http)
         chatGPTWriter = ChatGPTWriter(session: chatGPT, http: http)
-        claude = ClaudeWriter(store: store, http: http)
+        keyWriter = KeyWriter(store: store, http: http)
         store.clearIfFreshInstall(defaults)
         reload()
-        provider = defaults.string(forKey: Self.providerKey).flatMap(AIProvider.init)
+        // Called "claude" when only Claude's keys worked.
+        provider = defaults.string(forKey: Self.providerKey).flatMap { $0 == "claude" ? .key : AIProvider(rawValue: $0) }
         stopIfDisconnected()
     }
 
     func isConnected(_ provider: AIProvider) -> Bool {
         switch provider {
         case .chatGPT: return chatGPTEmail != nil
-        case .claude: return hasClaudeKey
+        case .key: return savedKey != nil
         }
+    }
+
+    func name(of provider: AIProvider) -> String {
+        provider == .chatGPT ? "ChatGPT" : savedKey?.company?.name ?? "Your AI"
     }
 
     func use(_ provider: AIProvider) {
@@ -104,10 +99,10 @@ final class AIAccount: ObservableObject {
         showsPlanNotice = false
     }
 
-    func addClaudeKey(_ key: String) async throws {
-        try await claude.add(key)
+    func addKey(_ key: String, company: KeyCompany, model: String = "") async throws {
+        try await keyWriter.add(key, company: company, model: model)
         reload()
-        use(.claude)
+        use(.key)
     }
 
     /// Forgets a connection. False if ChatGPT couldn't be told about it.
@@ -116,7 +111,7 @@ final class AIAccount: ObservableObject {
         if self.provider == provider { stop() }
         var isConfirmed = true
         switch provider {
-        case .claude: store.delete(.claudeKey)
+        case .key: store.delete(.apiKey)
         case .chatGPT:
             // Telling OpenAI can take a while, and it is no longer connected.
             chatGPTEmail = nil
@@ -142,7 +137,7 @@ final class AIAccount: ObservableObject {
         }
         chatGPTEmail = records.first { $0.tokens != nil }?.label
         knownChatGPTAccounts = records
-        hasClaudeKey = store.read(.claudeKey) != nil
+        savedKey = keyWriter.saved
     }
 
     private func stopIfDisconnected() {
@@ -162,7 +157,7 @@ final class AIAccount: ObservableObject {
 
     private func write(_ prompt: AIPrompt, with provider: AIProvider) async throws -> Data {
         do {
-            return try await provider == .claude ? claude.write(prompt) : chatGPTWriter.write(prompt)
+            return try await provider == .key ? keyWriter.write(prompt) : chatGPTWriter.write(prompt)
         } catch let failure as AIFailure {
             if failure.reason == .disconnected {
                 reload()
@@ -175,10 +170,11 @@ final class AIAccount: ObservableObject {
     /// Has the chosen AI write a synthesis. The phone writes the prompt and
     /// checks the answer.
     func summarize(query: String, papers: [Paper], with provider: AIProvider) async throws -> SummaryResponse {
+        let name = name(of: provider)
         let (prompt, records) = try await Self.synthesisPrompt(query, papers)
         let answer = try await write(prompt, with: provider)
         var response = await Self.checked(answer, query: query, papers: papers, records: records)
-        response.writtenBy = provider
+        response.writer = provider == .chatGPT ? "chatGPT" : "key:\(name)"
         return response
     }
 

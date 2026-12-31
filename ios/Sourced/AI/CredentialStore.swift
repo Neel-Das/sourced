@@ -13,7 +13,8 @@ enum CredentialItem: String, CaseIterable, Sendable {
     case hostID = "chatgpt.host"
     /// Every ChatGPT account that has registered Sourced, with any live tokens.
     case chatGPT = "chatgpt.accounts"
-    case claudeKey = "claude.key"
+    /// A `SavedKey`. Named for when only Claude's worked.
+    case apiKey = "claude.key"
 }
 
 /// This phone's Keychain. Items never sync and never move to another phone in

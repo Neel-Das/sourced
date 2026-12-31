@@ -230,12 +230,18 @@ struct SummaryResponse: Codable {
     var caveats: [String] = []
     var citedPapers: [Paper] = []
     var message: String?
-    /// Kept as text: older ones on the phone were written by an AI of
-    /// Sourced's own, which is gone, or don't say.
-    private var writer: String?
-    var writtenBy: AIProvider? {
-        get { writer.flatMap(AIProvider.init) }
-        set { writer = newValue?.rawValue }
+    /// Which AI wrote it: "chatGPT", "key:Groq", or "claude" on older ones.
+    /// Others were written by an AI of Sourced's own, which is gone, or don't say.
+    var writer: String?
+
+    /// The line under a finished synthesis.
+    var credit: String? {
+        switch writer {
+        case "chatGPT": return "Written with your ChatGPT plan."
+        case "claude": return "Written with your Claude API key."
+        case let writer? where writer.hasPrefix("key:"): return "Written with your \(writer.dropFirst(4)) API key."
+        default: return nil
+        }
     }
 
     init(status: String, query: String, claims: [SummaryClaim] = [], conflictsNoted: Bool = false,

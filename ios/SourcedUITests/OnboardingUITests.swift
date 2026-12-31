@@ -103,7 +103,7 @@ final class OnboardingDetailUITests: OnboardingUITestCase {
     func testSwipingAcrossARowDoesNotPressIt() {
         launch(at: "ai")
         expect(4)
-        let row = app.buttons["ai.claude"]
+        let row = app.buttons["ai.key"]
         XCTAssert(row.waitForExistence(timeout: 5))
         row.swipeRight()
         expect(3)

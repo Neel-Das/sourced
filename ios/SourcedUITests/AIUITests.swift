@@ -1,7 +1,7 @@
 import XCTest
 
-/// Connecting an AI and reading what it wrote, against stand-ins for ChatGPT
-/// and Claude. The sign-in goes through the app's real listener.
+/// Connecting an AI and reading what it wrote, against stand-ins for ChatGPT,
+/// Claude and Groq. The sign-in goes through the app's real listener.
 final class AIUITests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -27,14 +27,14 @@ final class AIUITests: XCTestCase {
     }
 
     private func assertNoneInUse(line: UInt = #line) {
-        XCTAssertFalse(app.buttons["ai.chatGPT"].isSelected || app.buttons["ai.claude"].isSelected, line: line)
+        XCTAssertFalse(app.buttons["ai.chatGPT"].isSelected || app.buttons["ai.key"].isSelected, line: line)
     }
 
     private func assertInUse(_ id: String, line: UInt = #line) {
         let row = app.buttons["ai.\(id)"]
         let selected = expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: row)
         wait(for: [selected], timeout: 10)
-        XCTAssertEqual(["chatGPT", "claude"].filter { app.buttons["ai.\($0)"].isSelected }, [id], line: line)
+        XCTAssertEqual(["chatGPT", "key"].filter { app.buttons["ai.\($0)"].isSelected }, [id], line: line)
     }
 
     private func snap(_ name: String) {
@@ -79,7 +79,7 @@ final class AIUITests: XCTestCase {
     func testAddingAClaudeKey() {
         launch("none")
         openAI()
-        app.buttons["ai.claude"].tap()
+        app.buttons["ai.key"].tap()
         let field = app.secureTextFields["ai.key.field"]
         XCTAssert(field.waitForExistence(timeout: 5))
         snap("key")
@@ -90,21 +90,51 @@ final class AIUITests: XCTestCase {
         snap("key-wrong")
 
         app.buttons["ai.key.close"].tap()
-        app.buttons["ai.claude"].tap()
+        app.buttons["ai.key"].tap()
         XCTAssert(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText("sk-ant-api03-stub-key-that-works")
         app.buttons["ai.key.add"].tap()
         XCTAssert(field.waitForNonExistence(timeout: 10))
-        assertInUse("claude")
+        assertInUse("key")
         snap("claude")
+    }
+
+    /// Any company's key works. Most say whose they are by how they start.
+    func testAddingAnotherCompanysKey() {
+        launch("none")
+        openAI()
+        app.buttons["ai.key"].tap()
+        let field = app.secureTextFields["ai.key.field"], company = app.buttons["ai.key.company"]
+        XCTAssert(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("sk-0123456789abcdefghij")
+        app.buttons["ai.key.add"].tap()
+        XCTAssertEqual(app.staticTexts["ai.key.problem"].label, "Choose which company this key is from.")
+        company.tap()
+        snap("companies")
+        app.buttons["Another company"].tap()
+        XCTAssert(app.textFields["ai.key.address"].waitForExistence(timeout: 5))
+        snap("key-other")
+
+        app.buttons["ai.key.close"].tap()
+        app.buttons["ai.key"].tap()
+        XCTAssert(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("gsk_stub-key-that-works")
+        XCTAssertEqual(company.value as? String, "Groq")
+        snap("key-groq")
+        app.buttons["ai.key.add"].tap()
+        XCTAssert(field.waitForNonExistence(timeout: 10))
+        assertInUse("key")
+        snap("groq")
     }
 
     func testLargestTextReachesEverything() {
         launch("chatGPT,claude", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         openAI()
         snap("large")
-        let last = app.buttons["ai.claude.options"]
+        let last = app.buttons["ai.key.options"]
         for _ in 0..<12 where !last.isHittable { app.swipeUp(velocity: .slow) }
         XCTAssert(last.isHittable)
         snap("large-end")
