@@ -4,9 +4,14 @@ import SearchModels
 /// Why a search could not be answered. The message is shown as it is.
 public enum SearchError: LocalizedError, Equatable, Sendable {
     case databasesUnavailable
+    /// The phone itself has no connection.
+    case offline
 
     public var errorDescription: String? {
-        "Research databases are unavailable right now. Please retry."
+        switch self {
+        case .databasesUnavailable: "Research databases are unavailable right now. Please retry."
+        case .offline: "You're offline."
+        }
     }
 }
 
@@ -77,15 +82,21 @@ public struct SearchEngine: Sendable {
     /// one of them answered.
     private func retrieve(_ queries: [String]) async throws -> ([PaperRecord], Bool) {
         let limit = max(5, Limits.pool / (2 * max(1, queries.count)))
-        let answers = await withTaskGroup(of: (Int, [PaperRecord]?).self) { group in
+        let (answers, isOffline) = await withTaskGroup(of: (Int, Lookup).self) { group in
             for (index, query) in queries.enumerated() {
-                group.addTask { (index * 2, try? await databases.pubMed(query, limit: limit)) }
-                group.addTask { (index * 2 + 1, try? await databases.openAlex(query, limit: limit)) }
+                group.addTask { (index * 2, await lookup { try await databases.pubMed(query, limit: limit) }) }
+                group.addTask { (index * 2 + 1, await lookup { try await databases.openAlex(query, limit: limit) }) }
             }
             // Back in the order asked, whoever answered first.
             var answers = [[PaperRecord]?](repeating: nil, count: queries.count * 2)
-            for await (index, papers) in group { answers[index] = papers }
-            return answers
+            var isOffline = false
+            for await (index, answer) in group {
+                switch answer {
+                case .success(let papers): answers[index] = papers
+                case .failure(let error): isOffline = isOffline || error.meansOffline
+                }
+            }
+            return (answers, isOffline)
         }
         try Task.checkCancellation()
 
@@ -93,7 +104,7 @@ public struct SearchEngine: Sendable {
         let everyoneAnswered = !answers.contains { $0 == nil }
         // One database down and the other empty doesn't mean no research exists,
         // which is what the app would say.
-        if papers.isEmpty, !everyoneAnswered { throw SearchError.databasesUnavailable }
+        if papers.isEmpty, !everyoneAnswered { throw isOffline ? SearchError.offline : .databasesUnavailable }
         return (papers.withoutDuplicates, everyoneAnswered)
     }
 
@@ -130,6 +141,12 @@ public struct SearchEngine: Sendable {
         return SearchResult(status: .ok, query: question, reformulatedQueries: terms.queries,
                             papers: top.map { papers[place($0)] }, excludedRetractedCount: retracted)
     }
+}
+
+private typealias Lookup = Result<[PaperRecord], any Error>
+
+private func lookup(_ papers: () async throws -> [PaperRecord]) async -> Lookup {
+    do { return .success(try await papers()) } catch { return .failure(error) }
 }
 
 private enum Limits {

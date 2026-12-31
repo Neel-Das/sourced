@@ -68,6 +68,12 @@ final class SearchTests: XCTestCase {
         await assertUnavailable(engine(ScriptedDatabases(pubMed: ["*": nil], openAlex: ["*": nil])))
     }
 
+    func testNoConnectionIsNotBlamedOnTheDatabases() async {
+        let databases = ScriptedDatabases(pubMed: ["*": nil], openAlex: ["*": nil],
+                                          failure: URLError(.notConnectedToInternet))
+        await assertUnavailable(engine(databases), .offline)
+    }
+
     func testOutageIsNotReportedAsNoResearch() async throws {
         let databases = ScriptedDatabases(pubMed: ["*": nil])
         let engine = engine(databases)
@@ -135,12 +141,13 @@ final class SearchTests: XCTestCase {
         XCTAssertNil(cache.value(for: "d", now: start + .seconds(31)))
     }
 
-    private func assertUnavailable(_ engine: SearchEngine, line: UInt = #line) async {
+    private func assertUnavailable(_ engine: SearchEngine, _ expected: SearchError = .databasesUnavailable,
+                                   line: UInt = #line) async {
         do {
             _ = try await engine.search("creatine")
             XCTFail("Expected an error", line: line)
         } catch {
-            XCTAssertEqual(error as? SearchError, .databasesUnavailable, line: line)
+            XCTAssertEqual(error as? SearchError, expected, line: line)
         }
     }
 }

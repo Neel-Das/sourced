@@ -14,12 +14,13 @@ actor ScriptedDatabases: PaperDatabases {
     var abstracts: [String: AbstractInfo]?
     var byPMID: [PaperRecord]?
     var freeCopies: [String: OpenAccessInfo]
+    let failure: any Error
     private(set) var calls: [String] = []
 
     init(pubMed: [String: [PaperRecord]?] = ["*": []], openAlex: [String: [PaperRecord]?] = ["*": []],
          semanticScholar: [PaperRecord]? = [], citations: [String: CitationInfo]? = [:],
          abstracts: [String: AbstractInfo]? = [:], byPMID: [PaperRecord]? = [],
-         freeCopies: [String: OpenAccessInfo] = [:]) {
+         freeCopies: [String: OpenAccessInfo] = [:], failure: any Error = Failure()) {
         self.pubMed = pubMed
         self.openAlex = openAlex
         self.semanticScholar = semanticScholar
@@ -27,13 +28,14 @@ actor ScriptedDatabases: PaperDatabases {
         self.abstracts = abstracts
         self.byPMID = byPMID
         self.freeCopies = freeCopies
+        self.failure = failure
     }
 
     func setPubMed(_ papers: [PaperRecord]?) { pubMed = ["*": papers] }
 
     private func answer<Value>(_ call: String, _ value: Value?) throws -> Value {
         calls.append(call)
-        guard let value else { throw Failure() }
+        guard let value else { throw failure }
         return value
     }
 
