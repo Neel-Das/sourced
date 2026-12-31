@@ -85,6 +85,13 @@ class Settings:
         "SOURCED_LLM_FALLBACK_MODEL",
         "openai/gpt-oss-20b" if "groq.com" in _provider_base_url() else "")
 
+    # Checks spelling and grammar before each search. Its own model, because
+    # Groq's free tier allows each one 100 requests a day: sharing would leave
+    # fewer searches and syntheses. Empty means the main model.
+    llm_proofread_model: str = os.getenv(
+        "SOURCED_LLM_PROOFREAD_MODEL",
+        "qwen/qwen3.8-27b" if "groq.com" in _provider_base_url() else "")
+
     # Sized to the real prompt (~1.5–4k tokens once abstracts are trimmed).
     # Oversizing is not free: the KV cache is allocated up front, and going
     # from 4k to 16k cost about 30% of end-to-end time in testing.

@@ -34,7 +34,7 @@ from .config import settings
 from .llm import (Explanation, SummaryRateLimited, SummaryUnavailable,
                   explain_paper, summarize)
 from .schemas import (ExplainFinishRequest, ExplainPrompt, ExplainRequest,
-                      ExplainResponse, Paper, Question, SearchResponse,
+                      ExplainResponse, Paper, Proofread, Question, SearchResponse,
                       SearchTerms, SummaryClaim, SummaryFinishRequest,
                       SummaryPrompt, SummaryRequest, SummaryResponse,
                       TermsRequest)
@@ -191,6 +191,11 @@ async def terms(req: TermsRequest) -> SearchTerms:
     """A POST, unlike /search, so the question stays out of the request log."""
     queries, broadened, concepts = await llm.reformulate_query(req.question)
     return SearchTerms(queries=queries, broadened=broadened, concepts=concepts)
+
+
+@app.post("/proofread", response_model=Proofread)
+async def proofread(req: TermsRequest) -> Proofread:
+    return Proofread(corrected=await llm.proofread(req.question))
 
 
 def _summary_response(query: str, papers: list[Paper],

@@ -121,6 +121,12 @@ class SearchTerms(BaseModel):
     concepts: list[list[str]] = []
 
 
+class Proofread(BaseModel):
+    """`corrected` is the question itself when nothing is wrong with it, and
+    null when it couldn't be checked."""
+    corrected: str | None = None
+
+
 class Suggestion(BaseModel):
     """A signposted alternative shown in the no-results state."""
     label: str

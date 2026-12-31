@@ -79,9 +79,15 @@ def _retry_after(response: httpx.Response, default: int = 20) -> int:
 
 
 async def complete_json(system: str, user: str, schema: dict,
-                        max_tokens: int = 4096) -> dict:
-    """Ask the configured provider for JSON matching `schema`."""
+                        max_tokens: int = 4096, model: str = "") -> dict:
+    """Ask the configured provider for JSON matching `schema`.
+
+    `model` names one for a hosted endpoint to use instead of the main one, and
+    with no fallback, so its use never counts against the others' limits.
+    """
     provider = settings.llm_provider
+    if model and provider == "openai":
+        return await _openai_request(model, system, user, schema, max_tokens)
     ask = {"ollama": _ollama, "openai": _openai_compatible,
            "anthropic": _anthropic}.get(provider)
     if ask:
@@ -224,6 +230,8 @@ async def _openai_request(model: str, system: str, user: str, schema: dict,
         # These always reason first. This is extraction, so deep reasoning
         # adds seconds and spends the rate limit without improving the answer.
         base["reasoning_effort"] = "low"
+    elif "qwen3" in model and "groq.com" in settings.llm_base_url:
+        base["reasoning_effort"] = "none"
     headers = {"Content-Type": "application/json"}
     if settings.llm_api_key:
         headers["Authorization"] = f"Bearer {settings.llm_api_key}"
