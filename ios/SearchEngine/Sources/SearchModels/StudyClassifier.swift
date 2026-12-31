@@ -91,6 +91,42 @@ package struct TextPattern: Sendable {
         expression.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
 
+    /// Every match, reading only between two places. What lies before them can
+    /// still be looked back at; nothing after `end` can be looked ahead to.
+    package func all(in text: NSString, from start: Int = 0, to end: Int? = nil) -> [NSTextCheckingResult] {
+        let end = end ?? text.length
+        guard start <= end else { return [] }
+        return expression.matches(in: end == text.length ? text as String : text.substring(to: end),
+                                  options: .withTransparentBounds, range: NSRange(location: start, length: end - start))
+    }
+
+    /// The match that starts exactly there, if there is one.
+    package func match(in text: NSString, at start: Int = 0) -> NSTextCheckingResult? {
+        expression.firstMatch(in: text as String, options: [.anchored, .withTransparentBounds],
+                              range: NSRange(location: start, length: text.length - start))
+    }
+
+    /// The pieces between the matches.
+    package func split(_ text: String) -> [String] {
+        let text = text as NSString
+        var pieces: [String] = [], start = 0
+        for match in all(in: text) {
+            pieces.append(text.substring(with: NSRange(location: start, length: match.range.location - start)))
+            start = match.range.upperBound
+        }
+        return pieces + [text.substring(from: start)]
+    }
+
+    package func replacing(in text: String, with other: (NSTextCheckingResult, NSString) -> String) -> String {
+        let whole = text as NSString
+        var result = "", start = 0
+        for match in all(in: whole) {
+            result += whole.substring(with: NSRange(location: start, length: match.range.location - start)) + other(match, whole)
+            start = match.range.upperBound
+        }
+        return result + whole.substring(from: start)
+    }
+
     package func replacing(in text: String, with other: String) -> String {
         expression.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: other)
     }
