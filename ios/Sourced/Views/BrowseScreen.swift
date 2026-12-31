@@ -503,7 +503,8 @@ struct BrowseScreen: View {
                 let landing = swipeX + velocity * 0.15
                 let width = layout.screen.width
                 // Not half way: a thumb starting on the bar has little room to its left.
-                let enough = width * 0.25
+                // On iPad a quarter of the way would be further than a thumb moves.
+                let enough = min(width * 0.25, 120)
                 let step = landing < -enough ? 1 : landing > enough ? -1 : 0
                 let next = step == 0 || swipeX * landing < 0 ? nil : store.neighbour(step)
                 land(on: next, from: swipeX, by: velocity, width: width)
