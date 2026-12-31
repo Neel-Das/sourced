@@ -130,6 +130,54 @@ final class AIUITests: XCTestCase {
         snap("groq")
     }
 
+    // MARK: Permission
+
+    func testASynthesisAsksBeforeSending() {
+        launch("chatGPT", ["-aiStubAsks", "YES"])
+        synthesize()
+        let allow = app.buttons["ai.permission.allow"]
+        XCTAssert(allow.waitForExistence(timeout: 10))
+        XCTAssert(app.staticTexts["Send this to OpenAI?"].exists || app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS 'Send this to OpenAI?'")).firstMatch.exists)
+        snap("permission")
+        app.buttons["ai.permission.decline"].tap()
+        XCTAssert(allow.waitForNonExistence(timeout: 5))
+        app.buttons["bar.synthesize"].tap()
+        XCTAssert(allow.waitForExistence(timeout: 10), "declining isn't remembered as a yes")
+        allow.tap()
+        XCTAssert(app.staticTexts["summary.writer"].waitForExistence(timeout: 20))
+    }
+
+    func testAPaperAsksBeforeSending() {
+        launch("chatGPT", ["-aiStubAsks", "YES"])
+        openPaper()
+        let ask = app.buttons["explain.permission"]
+        XCTAssert(ask.waitForExistence(timeout: 20))
+        snap("paper-permission")
+        ask.tap()
+        let allow = app.buttons["ai.permission.allow"]
+        XCTAssert(allow.waitForExistence(timeout: 5))
+        snap("paper-permission-sheet")
+        allow.tap()
+        XCTAssert(app.staticTexts["From the abstract."].firstMatch.waitForExistence(timeout: 20))
+        XCTAssertFalse(ask.exists)
+    }
+
+    func testPermissionAtTheLargestText() {
+        launch("chatGPT", ["-aiStubAsks", "YES", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        openPaper()
+        let ask = app.buttons["explain.permission"]
+        XCTAssert(ask.waitForExistence(timeout: 20))
+        for _ in 0..<12 where !ask.isHittable { app.swipeUp(velocity: .slow) }
+        ask.tap()
+        let decline = app.buttons["ai.permission.decline"]
+        XCTAssert(decline.waitForExistence(timeout: 5))
+        snap("permission-large")
+        for _ in 0..<12 where !decline.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssert(decline.isHittable)
+        snap("permission-large-end")
+    }
+
     func testLargestTextReachesEverything() {
         launch("chatGPT,claude", ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         openAI()

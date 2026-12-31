@@ -7,6 +7,8 @@ final class SummaryViewModel: ObservableObject {
         case loading
         /// Nothing to write it with yet.
         case needsAI
+        /// Not sent yet: the reader has to agree to this company getting it.
+        case needsPermission(AIRecipient)
         case summary(SummaryResponse)
         case insufficient(String)
         case failed(String, retryable: Bool)
@@ -14,6 +16,7 @@ final class SummaryViewModel: ObservableObject {
         static func == (lhs: State, rhs: State) -> Bool {
             switch (lhs, rhs) {
             case (.idle, .idle), (.loading, .loading), (.needsAI, .needsAI): return true
+            case let (.needsPermission(a), .needsPermission(b)): return a == b
             case let (.summary(a), .summary(b)): return a.query == b.query && a.claims == b.claims
             case let (.insufficient(a), .insufficient(b)): return a == b
             case let (.failed(a, _), .failed(b, _)): return a == b
@@ -57,6 +60,8 @@ final class SummaryViewModel: ObservableObject {
                 state = .insufficient(response.message ??
                     "Not enough peer-reviewed evidence to summarize.")
             }
+        } catch let needed as PermissionNeeded {
+            state = .needsPermission(needed.recipient)
         } catch let failure as AIFailure {
             aiFailure = failure
             state = .failed(failure.localizedDescription, retryable: failure.isRetryable)

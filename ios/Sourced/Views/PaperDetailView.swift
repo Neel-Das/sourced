@@ -20,6 +20,8 @@ struct PaperDetailView: View {
     @State private var showAbstract = false
     @State private var showScoring = false
     @State private var connects = false
+    /// The company whose permission page is open.
+    @State private var asking: AIRecipient?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -103,17 +105,29 @@ struct PaperDetailView: View {
             await explainer.load(paper: paper)
             // Nothing digested to read, so open the next best thing.
             switch explainer.state {
-            case .failed, .needsAI: withAnimation(reduceMotion ? nil : Motion.disclosure) { showAbstract = true }
+            case .failed, .needsAI, .needsPermission: withAnimation(reduceMotion ? nil : Motion.disclosure) { showAbstract = true }
             default: break
             }
         }
         .sheet(isPresented: $connects) { AIConnectSheet { retry() } }
+        .sheet(item: $asking) { recipient in
+            AIPermissionView(recipient: recipient, onAllow: {
+                AIAccount.shared.allow(recipient)
+                asking = nil
+                retry(with: choice)
+            }, onDecline: { asking = nil })
+            .padding(.top, 16)
+            .background(Theme.paper)
+            .presentationCornerRadius(30)
+        }
         .onDisappear { retrying?.cancel() }
     }
 
     private var needsAI: Bool {
-        if case .needsAI = explainer.state { return true }
-        return false
+        switch explainer.state {
+        case .needsAI, .needsPermission: return true
+        default: return false
+        }
     }
 
     private func retry(with provider: AIProvider? = nil) {
@@ -129,7 +143,7 @@ struct PaperDetailView: View {
     /// collapsed section says whether opening it will show anything yet.
     private var explainerNote: String? {
         switch explainer.state {
-        case .idle, .loading, .needsAI: return nil
+        case .idle, .loading, .needsAI, .needsPermission: return nil
         case .unavailable: return "no abstract"
         case .failed: return "unavailable"
         case .loaded: return nil
@@ -161,6 +175,14 @@ struct PaperDetailView: View {
                 Button("Connect an AI") { connects = true }
                     .buttonStyle(GlassPillStyle())
                     .accessibilityIdentifier("explain.connect")
+            }
+        case .needsPermission(let recipient):
+            VStack(alignment: .leading, spacing: 14) {
+                SectionProse(text: "", fallback: "\(recipient.name) can put this paper's finding and method in plain words. "
+                             + "First, see what that sends to \(recipient.owner).")
+                Button("See what's sent") { asking = recipient }
+                    .buttonStyle(GlassPillStyle())
+                    .accessibilityIdentifier("explain.permission")
             }
         case .unavailable:
             SectionProse(text: "", fallback:

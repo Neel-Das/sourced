@@ -7,8 +7,8 @@
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
 	<!-- The phone sends search terms to the research databases, which see its
-	     address, and the server may hold a question for up to an hour. So
-	     searches count as collected and as linked. -->
+	     address. An AI the reader connects gets the question under their own
+	     account. Either may keep it, so searches count as collected and linked. -->
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
 		<dict>

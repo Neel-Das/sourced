@@ -29,6 +29,11 @@ struct SummaryView: View {
                 page
             case .needsAI:
                 connect
+            case .needsPermission(let recipient):
+                AIPermissionView(recipient: recipient, onAllow: {
+                    account.allow(recipient)
+                    summarize(with: choice)
+                }, onDecline: { dismiss() })
             case .insufficient(let message):
                 RetryStateView(message: message, retryable: false) {}
             case .failed(let message, let retryable):

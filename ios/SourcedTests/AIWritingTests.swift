@@ -597,6 +597,48 @@ final class AIWritingTests: XCTestCase {
         }
     }
 
+    // MARK: Permission
+
+    @MainActor
+    func testNothingIsSentBeforeItIsAllowed() async throws {
+        connectChatGPT()
+        try store.write(JSONEncoder().encode(SavedKey(company: company("google"), key: "k", model: "m")), to: .apiKey)
+        let account = AIAccount(store: store, defaults: defaults, http: http, findFullText: { _ in XCTFail("looked it up"); return nil })
+        account.use(.chatGPT)
+        let library = Library(folder: .temporaryDirectory.appending(path: UUID().uuidString), starter: nil)
+        serve { _ in Self.limited }
+        let vm = SummaryViewModel(library: library, account: account)
+        await vm.summarize(query: "q", papers: [paper])
+        let recipient = try XCTUnwrap(account.recipient(for: .chatGPT))
+        XCTAssertEqual(recipient.owner, "OpenAI")
+        XCTAssertEqual(vm.state, .needsPermission(recipient))
+        let explainer = ExplanationViewModel(library: library, account: account)
+        await explainer.load(paper: paper)
+        guard case .needsPermission(recipient) = explainer.state else { return XCTFail("\(explainer.state)") }
+        XCTAssertTrue(server.requests.isEmpty)
+
+        // One company's permission isn't another's, and it outlasts the app.
+        account.allow(recipient)
+        await vm.summarize(query: "q", papers: [paper])
+        XCTAssertEqual(vm.aiFailure?.reason, .limitReached)
+        await vm.summarize(query: "q", papers: [paper], with: .key)
+        guard case .needsPermission(let google) = vm.state else { return XCTFail("\(vm.state)") }
+        XCTAssertEqual(google.owner, "Google")
+        XCTAssertNotNil(google.warning)
+        XCTAssertFalse(server.requests.contains { $0.url!.host()!.contains("google") })
+        let later = SummaryViewModel(library: library, account: AIAccount(store: store, defaults: defaults, http: http))
+        await later.summarize(query: "q", papers: [paper])
+        XCTAssertEqual(later.aiFailure?.reason, .limitReached)
+
+        // Disconnecting takes it back.
+        await account.disconnect(.chatGPT)
+        connectChatGPT()
+        let again = AIAccount(store: store, defaults: defaults, http: http)
+        await vm.summarize(query: "q", papers: [paper], with: .key)
+        do { _ = try await again.summarize(query: "q", papers: [paper], with: .chatGPT); XCTFail("sent") }
+        catch { XCTAssertTrue(error is PermissionNeeded, "\(error)") }
+    }
+
     // MARK: Choosing and falling back
 
     @MainActor
@@ -636,6 +678,7 @@ final class AIWritingTests: XCTestCase {
         connectChatGPT()
         let account = AIAccount(store: store, defaults: defaults, http: http, findFullText: { _ in fullText })
         account.use(.chatGPT)
+        AIProvider.allCases.compactMap(account.recipient).forEach(account.allow)
         let library = Library(folder: .temporaryDirectory.appending(path: UUID().uuidString), starter: nil)
         return (SummaryViewModel(library: library, account: account), account, library)
     }

@@ -6,6 +6,7 @@ import Security
 /// account. Debug builds only.
 ///
 /// `-aiStub chatGPT,claude` starts with those connected (`none` for neither).
+/// `-aiStubAsks YES` hasn't agreed to anything being sent yet.
 /// `-aiStubAnswer limit` makes ChatGPT report a usage limit.
 enum AIStub {
     @MainActor
@@ -30,6 +31,8 @@ enum AIStub {
             defaults.set(AIProvider.chatGPT.rawValue, forKey: "ai.provider")
         }
         if wanted.contains("claude") { try? store.write(Data("sk-ant-stub".utf8), to: .apiKey) }
+        // Tests of anything else have agreed already.
+        if !arguments.bool(forKey: "aiStubAsks") { defaults.set(["chatGPT", "anthropic"], forKey: "ai.permitted") }
 
         let openAI = StubOpenAI()
         openAI.isAtLimit = arguments.string(forKey: "aiStubAnswer") == "limit"

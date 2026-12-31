@@ -74,7 +74,9 @@ struct PrivacyView: View {
                 "The last list loaded for each topic is kept on this phone, without what you typed. Clear saved research deletes it.",
             ])
             AboutSection("If you connect your AI", [
-                "Nothing goes to an AI unless you connect ChatGPT or Claude. Then, when you ask for a synthesis, your question and the papers' text go from this phone to OpenAI or Anthropic, under their terms.",
+                "Nothing goes to an AI unless you connect one and then agree to what it is sent. After that, when you ask for a synthesis, your question and the papers' text go from this phone to that company, under its terms.",
+                "Some companies use what you send on a free plan to improve their products, and people there may read it. Google says it does this on Gemini's free plan.",
+                "Disconnecting an AI takes your permission back.",
                 "Opening a paper sends that paper's text to the same company, for its breakdown. To read its full text, this phone may contact Europe PMC, Unpaywall and the site that hosts a free copy.",
                 "Your sign-in or key stays on this phone, in the Keychain, and goes only to that company.",
                 "After you disconnect ChatGPT, your email address is remembered so you can sign in again. Continue with ChatGPT has a choice to forget it.",

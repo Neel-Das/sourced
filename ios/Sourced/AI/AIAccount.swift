@@ -13,6 +13,21 @@ enum AIProvider: String, CaseIterable, Identifiable, Codable, Sendable {
     var id: String { rawValue }
 }
 
+/// A company about to get someone's question, as the permission page names it.
+struct AIRecipient: Identifiable, Equatable, Sendable {
+    let provider: AIProvider
+    /// What permission is remembered by: another company needs its own.
+    let id: String
+    /// The AI, as the reader knows it.
+    let name: String
+    let owner: String
+    let privacyPage: URL?
+    var warning: String?
+}
+
+/// Thrown instead of sending anything before the reader has agreed to it.
+struct PermissionNeeded: Error { let recipient: AIRecipient }
+
 /// The reader's AI connections. Credentials live in the Keychain and go only
 /// to the provider they belong to.
 @MainActor
@@ -43,6 +58,7 @@ final class AIAccount: ObservableObject {
     private let findFullText: FullTextFinder
 
     private static let providerKey = "ai.provider"
+    private static let permittedKey = "ai.permitted"
     private static let noticeKey = "ai.sawPlanNotice"
 
     init(store: CredentialStore = Keychain(), defaults: UserDefaults = .standard,
@@ -72,6 +88,34 @@ final class AIAccount: ObservableObject {
 
     func name(of provider: AIProvider) -> String {
         provider == .chatGPT ? "ChatGPT" : savedKey?.company?.name ?? "Your AI"
+    }
+
+    // MARK: Permission
+
+    /// Who would get what is sent. Nil if it isn't connected.
+    func recipient(for provider: AIProvider) -> AIRecipient? {
+        switch provider {
+        case .chatGPT:
+            guard isConnected(.chatGPT) else { return nil }
+            return AIRecipient(provider: .chatGPT, id: "chatGPT", name: "ChatGPT", owner: "OpenAI",
+                               privacyPage: URL(string: "https://openai.com/policies/privacy-policy/"))
+        case .key:
+            guard let company = savedKey?.company else { return nil }
+            let isOther = company.id == KeyCompany.otherID
+            return AIRecipient(provider: .key, id: isOther ? "other:\(company.owner)" : company.id, name: company.name,
+                               owner: company.owner, privacyPage: isOther ? nil : URL(string: company.privacyPage), warning: company.warning)
+        }
+    }
+
+    private var permitted: Set<String> {
+        get { Set(defaults.stringArray(forKey: Self.permittedKey) ?? []) }
+        set { defaults.set(newValue.sorted(), forKey: Self.permittedKey) }
+    }
+
+    func allow(_ recipient: AIRecipient) { permitted.insert(recipient.id) }
+
+    private func checkPermission(_ provider: AIProvider) throws {
+        if let recipient = recipient(for: provider), !permitted.contains(recipient.id) { throw PermissionNeeded(recipient: recipient) }
     }
 
     func use(_ provider: AIProvider) {
@@ -108,6 +152,8 @@ final class AIAccount: ObservableObject {
     /// Forgets a connection. False if ChatGPT couldn't be told about it.
     @discardableResult
     func disconnect(_ provider: AIProvider) async -> Bool {
+        // Connecting it again asks again.
+        if let recipient = recipient(for: provider) { permitted.remove(recipient.id) }
         if self.provider == provider { stop() }
         var isConfirmed = true
         switch provider {
@@ -156,6 +202,8 @@ final class AIAccount: ObservableObject {
     }
 
     private func write(_ prompt: AIPrompt, with provider: AIProvider) async throws -> Data {
+        // The key may have become another company's while a paper was fetched.
+        try checkPermission(provider)
         do {
             return try await provider == .key ? keyWriter.write(prompt) : chatGPTWriter.write(prompt)
         } catch let failure as AIFailure {
@@ -170,6 +218,7 @@ final class AIAccount: ObservableObject {
     /// Has the chosen AI write a synthesis. The phone writes the prompt and
     /// checks the answer.
     func summarize(query: String, papers: [Paper], with provider: AIProvider) async throws -> SummaryResponse {
+        try checkPermission(provider)
         let name = name(of: provider)
         let (prompt, records) = try await Self.synthesisPrompt(query, papers)
         let answer = try await write(prompt, with: provider)
@@ -180,6 +229,7 @@ final class AIAccount: ObservableObject {
 
     /// Nil when the paper has no text to read.
     func explain(_ paper: Paper, with provider: AIProvider) async throws -> PaperExplanation? {
+        try checkPermission(provider)
         async let ready: Void = warmUp(provider)
         let record = try PaperRecord(paper)
         let fullText = await findFullText(record)

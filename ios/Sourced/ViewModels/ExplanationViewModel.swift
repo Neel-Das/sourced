@@ -11,6 +11,8 @@ final class ExplanationViewModel: ObservableObject {
         case loading
         /// Nothing to read it with yet.
         case needsAI
+        /// Not sent yet: the reader has to agree to this company getting it.
+        case needsPermission(AIRecipient)
         case loaded(PaperExplanation)
         /// The paper has no abstract, so there is nothing to restate.
         case unavailable
@@ -21,7 +23,7 @@ final class ExplanationViewModel: ObservableObject {
         var isSettled: Bool {
             switch self {
             case .idle, .loading: return false
-            case .needsAI, .loaded, .unavailable, .failed: return true
+            case .needsAI, .needsPermission, .loaded, .unavailable, .failed: return true
             }
         }
     }
@@ -37,11 +39,11 @@ final class ExplanationViewModel: ObservableObject {
         self.account = account ?? .shared
     }
 
-    /// Reads the paper again after a failure or once an AI is connected. A
+    /// Reads the paper again after a failure or once an AI is connected and allowed. A
     /// provider given here is used for this time only.
     func retry(paper: Paper, with provider: AIProvider? = nil) async {
         switch state {
-        case .failed, .needsAI: state = .idle
+        case .failed, .needsAI, .needsPermission: state = .idle
         default: return
         }
         await load(paper: paper, with: provider)
@@ -77,6 +79,8 @@ final class ExplanationViewModel: ObservableObject {
             }
             library.save(explanation)
             state = .loaded(explanation)
+        } catch let needed as PermissionNeeded {
+            state = .needsPermission(needed.recipient)
         } catch let failure as AIFailure {
             aiFailure = failure
             state = .failed(failure.localizedDescription)
