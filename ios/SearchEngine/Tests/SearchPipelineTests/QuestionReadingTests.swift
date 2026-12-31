@@ -55,6 +55,26 @@ final class QuestionReadingTests: XCTestCase {
         XCTAssertEqual(tidiedConcepts([["a"], [], [""]]), [])
     }
 
+    /// The server tidies its answer, and then the phone tidies it again.
+    func testTidyingTwiceChangesNothing() throws {
+        let long = "does creatine or caffeine affect sleep, kidney function, hair loss and blood pressure in teens"
+        XCTAssertGreaterThan(readConcepts(in: long).concepts.count, 4)
+        let answers = [
+            SearchTerms(queries: [" a ", "b", "", "c", "d"], broadened: " wider ",
+                        concepts: [["Creatine", "creatine", "x"], [""], ["ΟΔΟΣ"], ["b2"], ["c3"], ["d4"]]),
+            SearchTerms(queries: ["a"], broadened: "", concepts: []),
+        ]
+        for question in [long, "is it ok to lift weights every day", "does creatine affect kidney function",
+                         "minoxydyl for hair loss", "zxmcn", "what is it", "肌酸会伤肾吗"] {
+            // Without a model the server sends the lexicon's own reading.
+            for answer in answers + [lexiconTerms(for: question)] {
+                let once = try XCTUnwrap(tidied(answer, for: question))
+                XCTAssertEqual(tidied(once, for: question), once, question)
+            }
+            XCTAssertEqual(tidied(lexiconTerms(for: question), for: question), lexiconTerms(for: question), question)
+        }
+    }
+
     func testNothingToSearchFor() {
         for question in ["", "ab", "   ", " a ", "???", "!!! ...", "🏋️🏋️🏋️", "\0\0\0\0"] {
             XCTAssertThrowsError(try cleanedQuestion(question)) {

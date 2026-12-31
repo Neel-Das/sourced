@@ -23,11 +23,14 @@ public func lexiconTerms(for question: String) -> SearchTerms {
 func tidied(_ answer: SearchTerms, for question: String) -> SearchTerms? {
     let queries = answer.queries.map(\.trimmed).filter { !$0.isEmpty }.prefix(3)
     if queries.isEmpty { return nil }
-    let concepts = tidiedConcepts(answer.concepts)
+    let read = readConcepts(in: question).concepts
+    // The server answers with this same reading when it has no model. That one
+    // is kept whole: cutting it short would score papers on half the question.
+    let concepts = answer.concepts == read ? read : tidiedConcepts(answer.concepts)
     return SearchTerms(
         queries: withLiteralQuery(question, Array(queries)),
         broadened: broaden(question, suggested: answer.broadened.trimmed),
-        concepts: concepts.isEmpty ? readConcepts(in: question).concepts : concepts)
+        concepts: concepts.isEmpty ? read : concepts)
 }
 
 func tidiedConcepts(_ concepts: [[String]]) -> [[String]] {
