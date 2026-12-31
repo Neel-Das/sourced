@@ -18,12 +18,28 @@ final class OtherDatabaseTests: XCTestCase {
         XCTAssertNil(papers[1].abstract)
     }
 
-    func testTheContactAddressIsOnlySentWhenThereIsOne() async throws {
-        _ = try await databases { _ in .json("{}") }.openAlex("x", limit: 1)
-        XCTAssertFalse(StubServer.requests[0].url!.absoluteString.contains("mailto"))
-        _ = try await databases(contact: SourceContact(email: "a+b@app.example")) { _ in .json("{}") }
-            .openAlex("x", limit: 1)
-        XCTAssertTrue(StubServer.requests[0].url!.absoluteString.contains("mailto=a%2Bb%40app.example"))
+    /// The address is for Unpaywall alone, and nothing names the app.
+    func testNobodyElseIsToldWhoIsAsking() async throws {
+        let databases = databases(contact: SourceContact(email: "contact@app.example")) { request in
+            switch request.url!.lastPathComponent {
+            case "efetch.fcgi": Reply(body: Data("<a/>".utf8))
+            case "esearch.fcgi": .json(#"{"esearchresult":{"idlist":["1"]}}"#)
+            default: .json("{}")
+            }
+        }
+        _ = try await databases.pubMed("x", limit: 1)
+        _ = try await databases.openAlex("x", limit: 1)
+        _ = try await databases.openAlexCitations(dois: ["10.1/a"])
+        _ = try await databases.semanticScholar("x", limit: 1)
+        _ = try await databases.semanticScholarAbstracts(dois: ["10.1/a"])
+        _ = await databases.unpaywall(doi: "10.1/a")
+        XCTAssertEqual(StubServer.requests.count, 7)
+        for request in StubServer.requests {
+            let isUnpaywall = request.url!.host() == "api.unpaywall.org"
+            XCTAssertEqual(request.url!.absoluteString.contains("app.example"), isUnpaywall)
+            XCTAssertFalse(request.url!.absoluteString.contains("mailto"))
+            XCTAssertEqual(request.value(forHTTPHeaderField: "User-Agent"), "PaperSearch/1.0")
+        }
     }
 
     func testCitationsAreAskedForFiftyAtATime() async throws {

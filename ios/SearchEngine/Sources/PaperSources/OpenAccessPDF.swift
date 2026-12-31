@@ -29,7 +29,7 @@ struct OpenAccessPDF {
         var url = start
         for _ in 0...Self.mostRedirects {
             guard await isPublic(url) else { return nil }
-            let request = URLRequest(url: url, timeoutInterval: http.timeout)
+            let request = http.request(url)
             let (bytes, answer) = try await http.session.bytes(for: request, delegate: StayPut())
             defer { bytes.task.cancel() }
             guard let response = answer as? HTTPURLResponse else { return nil }

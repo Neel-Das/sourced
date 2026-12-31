@@ -7,7 +7,6 @@ struct OpenAlex {
     static let base = "https://api.openalex.org"
 
     let http: HTTPClient
-    let contact: SourceContact
 
     func search(_ query: String, limit: Int) async throws -> [PaperRecord] {
         try await works([
@@ -30,8 +29,7 @@ struct OpenAlex {
     }
 
     private func works(_ query: [(String, String)]) async throws -> [JSONValue] {
-        let mailto = contact.email.map { [("mailto", $0)] } ?? []
-        let (data, response) = try await http.get("\(Self.base)/works", query + mailto)
+        let (data, response) = try await http.get("\(Self.base)/works", query)
         try response.requireSuccess()
         return try JSONValue(data)["results"].items
     }

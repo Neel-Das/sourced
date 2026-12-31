@@ -24,7 +24,14 @@ struct HTTPClient: Sendable {
         let fields = query.map { "\(percentEncoded($0.0))=\(percentEncoded($0.1))" }
         let suffix = fields.isEmpty ? "" : "?" + fields.joined(separator: "&")
         guard let url = URL(string: address + suffix) else { throw URLError(.badURL) }
-        return URLRequest(url: url, timeoutInterval: timeout)
+        return request(url)
+    }
+
+    func request(_ url: URL) -> URLRequest {
+        var request = URLRequest(url: url, timeoutInterval: timeout)
+        // Left alone, URLSession gives the app's own name and version.
+        request.setValue("PaperSearch/1.0", forHTTPHeaderField: "User-Agent")
+        return request
     }
 
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {

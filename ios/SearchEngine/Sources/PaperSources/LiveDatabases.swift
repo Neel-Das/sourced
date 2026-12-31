@@ -1,11 +1,10 @@
 import Foundation
 import SearchModels
 
-/// Who a database can write to about the app's traffic. This is the
-/// developer's address, never the reader's.
+/// Who Unpaywall can write to about the app's traffic. This is the
+/// developer's address, never the reader's, and no other database gets it.
 public struct SourceContact: Sendable, Equatable {
     /// Unpaywall refuses requests without one, so with none set it isn't asked.
-    /// OpenAlex answers either way, only faster with one.
     public var email: String?
 
     public init(email: String? = nil) {
@@ -41,11 +40,11 @@ public struct LiveDatabases: PaperDatabases {
     }
 
     public func openAlex(_ query: String, limit: Int) async throws -> [PaperRecord] {
-        try await OpenAlex(http: http, contact: contact).search(query, limit: limit)
+        try await OpenAlex(http: http).search(query, limit: limit)
     }
 
     public func openAlexCitations(dois: [String]) async throws -> [String: CitationInfo] {
-        try await OpenAlex(http: http, contact: contact).citations(dois: dois)
+        try await OpenAlex(http: http).citations(dois: dois)
     }
 
     public func semanticScholar(_ query: String, limit: Int) async throws -> [PaperRecord] {
