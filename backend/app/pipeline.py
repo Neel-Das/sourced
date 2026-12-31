@@ -469,9 +469,18 @@ async def run_search(question: str) -> SearchResponse:
     return response
 
 
+# Some databases run an abstract's first heading into its text: "BackgroundThe
+# global market", "OBJECTIVE: To", "Background The".
+_LEADING_HEADING = re.compile(
+    r"\s*(?:Background|BACKGROUND|Introduction|INTRODUCTION|Objectives?|OBJECTIVES?|Aims?|AIMS?|"
+    r"Purpose|PURPOSE|Context|CONTEXT|Importance|IMPORTANCE|Abstract|ABSTRACT)"
+    r"(?:\s*[:.]\s*|\s+(?=[A-Z])|(?=[A-Z][a-z]))")
+
+
 def _first_sentence(text: str | None) -> str | None:
     if not text:
         return None
+    text = text[m.end():] if (m := _LEADING_HEADING.match(text)) and m.end() < len(text) else text
     sentence = text.split(". ")[0].strip()
     return (sentence[:220] + "…") if len(sentence) > 220 else sentence + "."
 

@@ -250,3 +250,16 @@ def test_old_answers_are_dropped_without_being_asked_for():
     cache.set("a", 1)
     cache.set("b", 2)
     assert list(cache._store) == ["b"]
+
+
+def test_a_preview_leaves_out_the_abstracts_heading():
+    from app.pipeline import _first_sentence
+    for abstract, preview in [
+        ("BackgroundThe global market grew. More.", "The global market grew."),
+        ("Background The global market grew. More.", "The global market grew."),
+        ("OBJECTIVE: To test it. More.", "To test it."),
+        ("Objectives. To test it. More.", "To test it."),
+        ("Aims to help people. More.", "Aims to help people."),
+        ("Background noise harms sleep. More.", "Background noise harms sleep."),
+    ]:
+        assert _first_sentence(abstract) == preview

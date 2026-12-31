@@ -187,8 +187,18 @@ private func worthShowing(_ scored: [ScoredPaper], overlap: (ScoredPaper) -> Dou
     }
 }
 
+/// Some databases run an abstract's first heading into its text: "BackgroundThe
+/// global market", "OBJECTIVE: To", "Background The".
+private let leadingHeading =
+    #"^\s*(?:Background|BACKGROUND|Introduction|INTRODUCTION|Objectives?|OBJECTIVES?|Aims?|AIMS?|"#
+        + #"Purpose|PURPOSE|Context|CONTEXT|Importance|IMPORTANCE|Abstract|ABSTRACT)"#
+        + #"(?:\s*[:.]\s*|\s+(?=[A-Z])|(?=[A-Z][a-z]))"#
+
 func firstSentence(_ text: String?) -> String? {
-    guard let text = text.filled else { return nil }
+    guard var text = text.filled else { return nil }
+    if let heading = text.range(of: leadingHeading, options: .regularExpression), heading.upperBound < text.endIndex {
+        text = String(text[heading.upperBound...])
+    }
     let letters = Array(text.unicodeScalars)
     let end = letters.indices.dropLast().first { letters[$0] == "." && letters[$0 + 1] == " " } ?? letters.count
     let sentence = String(String.UnicodeScalarView(letters[..<end])).trimmed

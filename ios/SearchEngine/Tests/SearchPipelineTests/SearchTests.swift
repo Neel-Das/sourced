@@ -4,6 +4,17 @@ import XCTest
 @testable import SearchPipeline
 
 final class SearchTests: XCTestCase {
+    func testPreviewLeavesOutTheAbstractsHeading() {
+        for (abstract, preview) in [
+            ("BackgroundThe global market grew. More.", "The global market grew."),
+            ("Background The global market grew. More.", "The global market grew."),
+            ("OBJECTIVE: To test it. More.", "To test it."),
+            ("Objectives. To test it. More.", "To test it."),
+            ("Aims to help people. More.", "Aims to help people."),
+            ("Background noise harms sleep. More.", "Background noise harms sleep."),
+        ] { XCTAssertEqual(firstSentence(abstract), preview) }
+    }
+
     private func engine(_ databases: ScriptedDatabases, _ writer: ScriptedWriter? = nil) -> SearchEngine {
         SearchEngine(databases: databases, termWriter: writer) { 2026 }
     }
