@@ -45,6 +45,7 @@ struct BrowseScreen: View {
     @State private var pull: CGFloat = 0
     @GestureState private var isFingerOnPanel = false
 
+    @State private var offersCorrection = false
     @State private var holdsTaps = false
     @State private var hold = 0
 
@@ -82,7 +83,11 @@ struct BrowseScreen: View {
 
             // Large text needs the room itself.
             if isHome, !showsTabs, !typeSize.isAccessibilitySize {
-                HomeMark().transition(.opacity)
+                HomeMark()
+                    // A spelling correction would half cover it.
+                    .opacity(offersCorrection ? 0 : 1)
+                    .animation(Motion.release, value: offersCorrection)
+                    .transition(.opacity)
             }
 
             GeometryReader { geometry in
@@ -131,6 +136,7 @@ struct BrowseScreen: View {
             store.letOthersSleep(keeping: 1)
             if !isOverviewBuilt { store.pictures.releaseAll() }
         }
+        .onPreferenceChange(OffersCorrection.self) { offersCorrection = $0 }
         .onReceive(NotificationCenter.default.publisher(for: .savedResearchCleared)) { _ in
             store.pictures.removeAll()
         }

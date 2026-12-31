@@ -17,13 +17,17 @@ struct SearchPanel: View {
     @ScaledMetric(relativeTo: .body) private var rowHeight: CGFloat = 46
     /// Set by submitting too little, cleared by typing more.
     @State private var isTooShort = false
+    /// Offered above the field until it is taken, or the question changes.
+    @State private var correction: SpellingCorrection?
+    @State private var offeredAt = Date.distantPast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private static let shape = UnevenRoundedRectangle(
         topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous)
 
     var body: some View {
         VStack(spacing: 8) {
-            field
+            field.overlay(alignment: .top) { bubble }
             if let problem {
                 Text(problem)
                     .metaText(14)
@@ -52,8 +56,21 @@ struct SearchPanel: View {
         }
         .animation(Motion.release, value: problem)
         .onAppear { isFocused = isActive }
-        .onChange(of: isActive) { isFocused = isActive }
-        .onChange(of: query) { isTooShort = false }
+        .onChange(of: isActive) {
+            isFocused = isActive
+            offer(nil)
+        }
+        .onChange(of: query) {
+            isTooShort = false
+            offer(nil)
+        }
+        .onDisappear { correction = nil }
+        .preference(key: OffersCorrection.self, value: correction != nil)
+        .task {
+            // Once the opening has played, and before anyone can finish typing.
+            guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+            await SpellingCheck.warmUp()
+        }
     }
 
     private var problem: String? {
@@ -71,7 +88,52 @@ struct SearchPanel: View {
             isTooShort = problem == nil
             return
         }
+        if correction != nil {
+            // Pressed again: they meant what they typed. Unless it was one
+            // hurried double press, too quick to have seen the offer.
+            guard Date.now.timeIntervalSince(offeredAt) > 0.6 else {
+                isFocused = true
+                return
+            }
+        } else if let found = SpellingCheck.shared.correction(for: query), TabStore.canAsk(found.question) {
+            isFocused = true
+            offeredAt = .now
+            offer(found)
+            return
+        }
         onSearch(query)
+    }
+
+    // MARK: Spelling
+
+    private func offer(_ new: SpellingCorrection?) {
+        guard new != correction else { return }
+        withAnimation(reduceMotion || new == nil ? Motion.release : .spring(duration: 0.38, bounce: 0.22)) {
+            correction = new
+        }
+    }
+
+    private func accept(_ correction: SpellingCorrection) {
+        // Gone already: this is the second half of a double tap.
+        guard self.correction != nil else { return }
+        offer(nil)
+        query = correction.question
+        onSearch(correction.question)
+    }
+
+    /// Floats just above the panel, so nothing in it has to move. With large
+    /// text a small phone has no room to spare, and it sits closer.
+    private var bubble: some View {
+        ZStack {
+            if let correction {
+                SpellingBubble(correction: correction) { accept(correction) }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .transition(reduceMotion ? .opacity
+                        : .scale(scale: 0.85, anchor: .bottomLeading).combined(with: .opacity).combined(with: .offset(y: 14)))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .alignmentGuide(.top) { $0[.bottom] + (typeSize.isAccessibilitySize ? 8 : 22) }
     }
 
     private var field: some View {
@@ -116,10 +178,11 @@ struct SearchPanel: View {
     private var suggestions: some View {
         if typeSize.isAccessibilitySize {
             // Three large rows would cover History and Settings on a small phone.
-            // The part of a second one says there is more to scroll to.
+            // The part of a second one says there is more to scroll to, and what
+            // is left above the panel is just enough for a spelling correction.
             ScrollView { list }
                 .scrollBounceBehavior(.basedOnSize)
-                .frame(maxHeight: rowHeight * 1.6)
+                .frame(maxHeight: rowHeight * 1.4)
         } else {
             // Always three rows tall, so the field stays put while typing.
             list.frame(height: rowHeight * 3, alignment: .top)
