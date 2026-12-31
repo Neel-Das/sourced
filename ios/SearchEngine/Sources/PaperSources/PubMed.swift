@@ -14,11 +14,53 @@ struct PubMed {
     let pacer: RequestPacer
 
     func search(_ query: String, limit: Int) async throws -> [PaperRecord] {
+        try await fetch(ids(for: query, limit: limit))
+    }
+
+    /// Several searches for one download, since each request waits its turn.
+    func search(_ queries: [String], limit: Int) async throws -> [[PaperRecord]] {
+        let found = try await withThrowingTaskGroup(of: (Int, [String]).self) { group in
+            for (index, query) in queries.enumerated() {
+                group.addTask { (index, try await ids(for: query, limit: limit)) }
+            }
+            return try await group.reduce(into: [[String]](repeating: [], count: queries.count)) { $0[$1.0] = $1.1 }
+        }
+        var seen = Set<String>()
+        let papers = try await fetch(found.flatMap { $0 }.filter { seen.insert($0).inserted })
+        let byPMID = Dictionary(papers.compactMap { paper in paper.pmid.map { ($0, paper) } }) { first, _ in first }
+        return found.map { $0.compactMap { byPMID[$0] } }
+    }
+
+    private func ids(for query: String, limit: Int) async throws -> [String] {
         let data = try await get("esearch.fcgi", [
             ("db", "pubmed"), ("term", query), ("retmax", String(limit)),
             ("retmode", "json"), ("sort", "relevance"),
         ])
-        return try await fetch(JSONValue(data)["esearchresult"]["idlist"].items.compactMap(\.identifier))
+        return try JSONValue(data)["esearchresult"]["idlist"].items.compactMap(\.identifier)
+    }
+
+    /// PubMed explains how it read a search. Asking for no papers gets just that.
+    func meanings(of words: String) async throws -> [WordMeaning] {
+        let data = try await get("esearch.fcgi", [
+            ("db", "pubmed"), ("term", words), ("retmax", "0"), ("retmode", "json"),
+        ])
+        return try JSONValue(data)["esearchresult"]["translationset"].items.compactMap { item in
+            guard let words = item["from"].string, let names = item["to"].string else { return nil }
+            return Self.meaning(of: words, names)
+        }
+    }
+
+    /// Reads `"alopecia"[MeSH Terms] OR ("hair"[All Fields] AND "loss"[All Fields])`.
+    static func meaning(of words: String, _ translation: String) -> WordMeaning {
+        // Words that only count together aren't names on their own.
+        let alternatives = translation.replacingOccurrences(of: #"\([^()]*\)"#, with: "", options: .regularExpression)
+        var names = [words.lowercased()], headings: [String] = []
+        for match in alternatives.matches(of: /"([^"]+)"\[([^\]]+)\]/) {
+            let name = match.1.lowercased()
+            if match.2 == "MeSH Terms" || match.2 == "Supplementary Concept" { headings.append(name) }
+            if !names.contains(name) { names.append(name) }
+        }
+        return WordMeaning(words: words.lowercased(), names: names, headings: headings)
     }
 
     func fetch(_ pmids: [String]) async throws -> [PaperRecord] {
@@ -85,7 +127,7 @@ struct PubMed {
             ["retracted publication", "retraction of publication"].contains($0.lowercased())
         }
 
-        return PaperRecord(
+        var paper = PaperRecord(
             id: "pmid:\(pmid)", title: title.cut(to: longestAbstract), authors: authors,
             journal: article.first("Journal", "Title")?.text,
             year: year.flatMap { Int($0) }, doi: doi, pmid: pmid,
@@ -93,5 +135,13 @@ struct PubMed {
             abstract: abstract?.cut(to: longestAbstract),
             studyType: classifyStudy(title: title, abstract: abstract ?? "", publicationTypes: types),
             scoreComponents: isRetracted ? ["pubmed_retracted": 1] : [:])
+        for heading in article.all("MeshHeadingList", "MeshHeading") {
+            guard let name = heading.children("DescriptorName").first else { continue }
+            paper.subjects.append(name.text)
+            if heading.children.contains(where: { $0.attributes["MajorTopicYN"] == "Y" }) { paper.mainSubjects.append(name.text) }
+        }
+        // Newer substances have no heading of their own.
+        paper.subjects += article.all("ChemicalList", "Chemical").compactMap { $0.children("NameOfSubstance").first?.text }
+        return paper
     }
 }

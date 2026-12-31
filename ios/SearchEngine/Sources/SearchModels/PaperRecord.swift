@@ -39,6 +39,10 @@ public struct PaperRecord: Codable, Equatable, Sendable, Identifiable {
     public var scoreComponents: [String: Double]
     public var rankingExplanations: [String]
     public var relevanceBlurb: String?
+    /// What PubMed files the paper under, and which of those it is mainly
+    /// about. Only for ranking, so they aren't encoded.
+    public var subjects: [String] = []
+    public var mainSubjects: [String] = []
 
     /// Title, abstract and tldr are cleaned of markup here, as on the server.
     public init(id: String, title: String, authors: [String] = [], journal: String? = nil,

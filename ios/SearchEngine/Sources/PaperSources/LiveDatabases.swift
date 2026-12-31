@@ -31,6 +31,14 @@ public struct LiveDatabases: PaperDatabases {
         self.pubMedPacer = pubMedPacer
     }
 
+    public func meanings(of words: String) async throws -> [WordMeaning] {
+        try await PubMed(http: http, pacer: pubMedPacer).meanings(of: words)
+    }
+
+    public func pubMed(_ queries: [String], limit: Int) async throws -> [[PaperRecord]] {
+        try await PubMed(http: http, pacer: pubMedPacer).search(queries, limit: limit)
+    }
+
     public func pubMed(_ query: String, limit: Int) async throws -> [PaperRecord] {
         try await PubMed(http: http, pacer: pubMedPacer).search(query, limit: limit)
     }

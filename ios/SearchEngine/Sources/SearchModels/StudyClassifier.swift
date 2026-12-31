@@ -90,4 +90,8 @@ package struct TextPattern: Sendable {
     package func matches(_ text: String) -> Bool {
         expression.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
+
+    package func replacing(in text: String, with other: String) -> String {
+        expression.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: other)
+    }
 }

@@ -55,7 +55,11 @@ public struct OpenAccessInfo: Equatable, Sendable {
 /// The research databases, as the search pipeline sees them. `PaperSources`
 /// has the real ones; tests hand in recorded answers.
 public protocol PaperDatabases: Sendable {
+    /// What PubMed takes these words to mean. Empty when it can't say.
+    func meanings(of words: String) async throws -> [WordMeaning]
     func pubMed(_ query: String, limit: Int) async throws -> [PaperRecord]
+    /// Several searches together, answered in order.
+    func pubMed(_ queries: [String], limit: Int) async throws -> [[PaperRecord]]
     func pubMed(pmids: [String]) async throws -> [PaperRecord]
     func openAlex(_ query: String, limit: Int) async throws -> [PaperRecord]
     /// Keyed by lowercase DOI.
@@ -64,4 +68,14 @@ public protocol PaperDatabases: Sendable {
     /// Keyed by the DOI asked for.
     func semanticScholarAbstracts(dois: [String]) async throws -> [String: AbstractInfo]
     func unpaywall(doi: String) async -> OpenAccessInfo?
+}
+
+public extension PaperDatabases {
+    func meanings(of words: String) async throws -> [WordMeaning] { [] }
+
+    func pubMed(_ queries: [String], limit: Int) async throws -> [[PaperRecord]] {
+        var answers: [[PaperRecord]] = []
+        for query in queries { answers.append(try await pubMed(query, limit: limit)) }
+        return answers
+    }
 }
