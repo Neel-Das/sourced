@@ -70,7 +70,7 @@ struct PubMed {
         ]))
     }
 
-    private func get(_ path: String, _ query: [(String, String)]) async throws -> Data {
+    func get(_ path: String, _ query: [(String, String)]) async throws -> Data {
         let attempts = 3
         for attempt in 1... {
             try await pacer.waitForTurn()
