@@ -1,0 +1,1202 @@
+[
+{
+"pmid": "41194549",
+"treatment": "magnesium",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "21226679",
+"treatment": "magnesium",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "15893381",
+"treatment": "magnesium",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "35584529",
+"treatment": "magnesium",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "40151031",
+"treatment": "magnesium",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "24635528",
+"treatment": "magnesium",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "23853635",
+"treatment": "magnesium",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "20435238",
+"treatment": "magnesium",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "39138397",
+"treatment": "magnesium",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "8045060",
+"treatment": "magnesium",
+"outcome": "sleep",
+"label": "lowered"
+},
+{
+"pmid": "35357671",
+"treatment": "magnesium",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "41680812",
+"treatment": "magnesium",
+"outcome": "sleep",
+"label": "noDifference"
+},
+{
+"pmid": "15261316",
+"treatment": "magnesium",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "12562408",
+"treatment": "magnesium",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "32224987",
+"treatment": "magnesium",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "22192423",
+"treatment": "magnesium",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "12786918",
+"treatment": "magnesium",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "25837751",
+"treatment": "magnesium",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "39534260",
+"treatment": "magnesium",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "35631229",
+"treatment": "magnesium",
+"outcome": "sleep",
+"label": "noDifference"
+},
+{
+"pmid": "39488067",
+"treatment": "creatine",
+"outcome": "memory or thinking",
+"label": "notReported"
+},
+{
+"pmid": "42730704",
+"treatment": "creatine",
+"outcome": "memory or thinking",
+"label": "notReported"
+},
+{
+"pmid": "17046034",
+"treatment": "creatine",
+"outcome": "memory or thinking",
+"label": "raised"
+},
+{
+"pmid": "14694498",
+"treatment": "creatine",
+"outcome": "memory or thinking",
+"label": "notReported"
+},
+{
+"pmid": "40854087",
+"treatment": "creatine",
+"outcome": "memory or thinking",
+"label": "raised"
+},
+{
+"pmid": "7712526",
+"treatment": "creatine",
+"outcome": "memory or thinking",
+"label": "raised"
+},
+{
+"pmid": "41960895",
+"treatment": "creatine",
+"outcome": "memory or thinking",
+"label": "noDifference"
+},
+{
+"pmid": "21118604",
+"treatment": "creatine",
+"outcome": "memory or thinking",
+"label": "mixed"
+},
+{
+"pmid": "16416332",
+"treatment": "creatine",
+"outcome": "memory or thinking",
+"label": "raised"
+},
+{
+"pmid": "40758095",
+"treatment": "creatine",
+"outcome": "memory or thinking",
+"label": "mixed"
+},
+{
+"pmid": "24098469",
+"treatment": "creatine",
+"outcome": "memory or thinking",
+"label": "noDifference"
+},
+{
+"pmid": "41470776",
+"treatment": "creatine",
+"outcome": "memory or thinking",
+"label": "raised"
+},
+{
+"pmid": "36960692",
+"treatment": "creatine",
+"outcome": "memory or thinking",
+"label": "notReported"
+},
+{
+"pmid": "16917445",
+"treatment": "creatine",
+"outcome": "memory or thinking",
+"label": "raised"
+},
+{
+"pmid": "42280432",
+"treatment": "creatine",
+"outcome": "memory or thinking",
+"label": "noDifference"
+},
+{
+"pmid": "28079396",
+"treatment": "creatine",
+"outcome": "memory or thinking",
+"label": "noDifference"
+},
+{
+"pmid": "37968687",
+"treatment": "creatine",
+"outcome": "memory or thinking",
+"label": "noDifference"
+},
+{
+"pmid": "25792086",
+"treatment": "creatine",
+"outcome": "memory or thinking",
+"label": "notReported"
+},
+{
+"pmid": "10757566",
+"treatment": "creatine",
+"outcome": "memory or thinking",
+"label": "notReported"
+},
+{
+"pmid": "31403610",
+"treatment": "creatine",
+"outcome": "memory or thinking",
+"label": "raised"
+},
+{
+"pmid": "39846976",
+"treatment": "vitamin D",
+"outcome": "depression",
+"label": "notReported"
+},
+{
+"pmid": "21525520",
+"treatment": "vitamin D",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "18793245",
+"treatment": "vitamin D",
+"outcome": "depression",
+"label": "lowered"
+},
+{
+"pmid": "32507538",
+"treatment": "vitamin D",
+"outcome": "depression",
+"label": "notReported"
+},
+{
+"pmid": "41933624",
+"treatment": "vitamin D",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "27975236",
+"treatment": "vitamin D",
+"outcome": "depression",
+"label": "notReported"
+},
+{
+"pmid": "30532541",
+"treatment": "vitamin D",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "31836995",
+"treatment": "vitamin D",
+"outcome": "depression",
+"label": "notReported"
+},
+{
+"pmid": "34766589",
+"treatment": "vitamin D",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "34210242",
+"treatment": "vitamin D",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "41506003",
+"treatment": "vitamin D",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "35843459",
+"treatment": "vitamin D",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "34473420",
+"treatment": "vitamin D",
+"outcome": "depression",
+"label": "notReported"
+},
+{
+"pmid": "37146906",
+"treatment": "vitamin D",
+"outcome": "depression",
+"label": "mixed"
+},
+{
+"pmid": "33801688",
+"treatment": "vitamin D",
+"outcome": "depression",
+"label": "notReported"
+},
+{
+"pmid": "28803880",
+"treatment": "vitamin D",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "29458904",
+"treatment": "vitamin D",
+"outcome": "depression",
+"label": "notReported"
+},
+{
+"pmid": "31751782",
+"treatment": "vitamin D",
+"outcome": "depression",
+"label": "notReported"
+},
+{
+"pmid": "23686706",
+"treatment": "vitamin D",
+"outcome": "depression",
+"label": "notReported"
+},
+{
+"pmid": "38220382",
+"treatment": "vitamin D",
+"outcome": "depression",
+"label": "lowered"
+},
+{
+"pmid": "35984871",
+"treatment": "ashwagandha",
+"outcome": "anxiety or stress",
+"label": "noDifference"
+},
+{
+"pmid": "41635453",
+"treatment": "ashwagandha",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "41824889",
+"treatment": "ashwagandha",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "32282308",
+"treatment": "ashwagandha",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "34418550",
+"treatment": "ashwagandha",
+"outcome": "anxiety or stress",
+"label": "notReported"
+},
+{
+"pmid": "42105298",
+"treatment": "ashwagandha",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "42602386",
+"treatment": "ashwagandha",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "41815853",
+"treatment": "ashwagandha",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "23439798",
+"treatment": "ashwagandha",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "33600918",
+"treatment": "ashwagandha",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "31728244",
+"treatment": "ashwagandha",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "41943502",
+"treatment": "ashwagandha",
+"outcome": "anxiety or stress",
+"label": "notReported"
+},
+{
+"pmid": "37543151",
+"treatment": "ashwagandha",
+"outcome": "anxiety or stress",
+"label": "notReported"
+},
+{
+"pmid": "29995356",
+"treatment": "ashwagandha",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "42593642",
+"treatment": "ashwagandha",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "31517876",
+"treatment": "ashwagandha",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "32021735",
+"treatment": "ashwagandha",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "40748423",
+"treatment": "ashwagandha",
+"outcome": "anxiety or stress",
+"label": "notReported"
+},
+{
+"pmid": "35984870",
+"treatment": "ashwagandha",
+"outcome": "anxiety or stress",
+"label": "notReported"
+},
+{
+"pmid": "41656269",
+"treatment": "ashwagandha",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "18279051",
+"treatment": "zinc",
+"outcome": "the common cold",
+"label": "lowered"
+},
+{
+"pmid": "11692298",
+"treatment": "zinc",
+"outcome": "the common cold",
+"label": "noDifference"
+},
+{
+"pmid": "12509647",
+"treatment": "zinc",
+"outcome": "the common cold",
+"label": "lowered"
+},
+{
+"pmid": "16280656",
+"treatment": "zinc",
+"outcome": "the common cold",
+"label": "notReported"
+},
+{
+"pmid": "9372416",
+"treatment": "zinc",
+"outcome": "the common cold",
+"label": "notReported"
+},
+{
+"pmid": "40009628",
+"treatment": "zinc",
+"outcome": "the common cold",
+"label": "notReported"
+},
+{
+"pmid": "11073753",
+"treatment": "zinc",
+"outcome": "the common cold",
+"label": "mixed"
+},
+{
+"pmid": "16454145",
+"treatment": "zinc",
+"outcome": "the common cold",
+"label": "noDifference"
+},
+{
+"pmid": "3440773",
+"treatment": "zinc",
+"outcome": "the common cold",
+"label": "lowered"
+},
+{
+"pmid": "32287355",
+"treatment": "zinc",
+"outcome": "the common cold",
+"label": "lowered"
+},
+{
+"pmid": "9643859",
+"treatment": "zinc",
+"outcome": "the common cold",
+"label": "noDifference"
+},
+{
+"pmid": "3298301",
+"treatment": "zinc",
+"outcome": "the common cold",
+"label": "notReported"
+},
+{
+"pmid": "10929163",
+"treatment": "zinc",
+"outcome": "the common cold",
+"label": "lowered"
+},
+{
+"pmid": "28494765",
+"treatment": "zinc",
+"outcome": "the common cold",
+"label": "lowered"
+},
+{
+"pmid": "29877169",
+"treatment": "zinc",
+"outcome": "the common cold",
+"label": "lowered"
+},
+{
+"pmid": "2820298",
+"treatment": "zinc",
+"outcome": "the common cold",
+"label": "noDifference"
+},
+{
+"pmid": "22216653",
+"treatment": "zinc",
+"outcome": "the common cold",
+"label": "notReported"
+},
+{
+"pmid": "6367635",
+"treatment": "zinc",
+"outcome": "the common cold",
+"label": "lowered"
+},
+{
+"pmid": "23930726",
+"treatment": "zinc",
+"outcome": "the common cold",
+"label": "noDifference"
+},
+{
+"pmid": "11347285",
+"treatment": "zinc",
+"outcome": "the common cold",
+"label": "notReported"
+},
+{
+"pmid": "36107505",
+"treatment": "curcumin",
+"outcome": "pain",
+"label": "notReported"
+},
+{
+"pmid": "24982601",
+"treatment": "curcumin",
+"outcome": "pain",
+"label": "lowered"
+},
+{
+"pmid": "23964444",
+"treatment": "curcumin",
+"outcome": "pain",
+"label": "noDifference"
+},
+{
+"pmid": "40375569",
+"treatment": "curcumin",
+"outcome": "pain",
+"label": "notReported"
+},
+{
+"pmid": "33129289",
+"treatment": "curcumin",
+"outcome": "pain",
+"label": "noDifference"
+},
+{
+"pmid": "10495621",
+"treatment": "curcumin",
+"outcome": "pain",
+"label": "notReported"
+},
+{
+"pmid": "32540725",
+"treatment": "curcumin",
+"outcome": "pain",
+"label": "notReported"
+},
+{
+"pmid": "39973246",
+"treatment": "curcumin",
+"outcome": "pain",
+"label": "notReported"
+},
+{
+"pmid": "25308211",
+"treatment": "curcumin",
+"outcome": "pain",
+"label": "lowered"
+},
+{
+"pmid": "30975196",
+"treatment": "curcumin",
+"outcome": "pain",
+"label": "noDifference"
+},
+{
+"pmid": "40220411",
+"treatment": "curcumin",
+"outcome": "pain",
+"label": "lowered"
+},
+{
+"pmid": "33568610",
+"treatment": "curcumin",
+"outcome": "pain",
+"label": "noDifference"
+},
+{
+"pmid": "25352926",
+"treatment": "curcumin",
+"outcome": "pain",
+"label": "notReported"
+},
+{
+"pmid": "35276778",
+"treatment": "curcumin",
+"outcome": "pain",
+"label": "notReported"
+},
+{
+"pmid": "32109179",
+"treatment": "curcumin",
+"outcome": "pain",
+"label": "lowered"
+},
+{
+"pmid": "30760195",
+"treatment": "curcumin",
+"outcome": "pain",
+"label": "notReported"
+},
+{
+"pmid": "29316908",
+"treatment": "curcumin",
+"outcome": "pain",
+"label": "noDifference"
+},
+{
+"pmid": "35668500",
+"treatment": "curcumin",
+"outcome": "pain",
+"label": "noDifference"
+},
+{
+"pmid": "31351488",
+"treatment": "curcumin",
+"outcome": "pain",
+"label": "lowered"
+},
+{
+"pmid": "32585392",
+"treatment": "curcumin",
+"outcome": "pain",
+"label": "mixed"
+},
+{
+"pmid": "37438493",
+"treatment": "melatonin",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "12941059",
+"treatment": "melatonin",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "9850013",
+"treatment": "melatonin",
+"outcome": "sleep",
+"label": "noDifference"
+},
+{
+"pmid": "17610043",
+"treatment": "melatonin",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "11292231",
+"treatment": "melatonin",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "20712869",
+"treatment": "melatonin",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "20025642",
+"treatment": "melatonin",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "23005039",
+"treatment": "melatonin",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "32772826",
+"treatment": "melatonin",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "19034253",
+"treatment": "melatonin",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "9882760",
+"treatment": "melatonin",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "29347988",
+"treatment": "melatonin",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "23129488",
+"treatment": "melatonin",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "30636826",
+"treatment": "melatonin",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "37098505",
+"treatment": "melatonin",
+"outcome": "sleep",
+"label": "mixed"
+},
+{
+"pmid": "9378688",
+"treatment": "melatonin",
+"outcome": "sleep",
+"label": "noDifference"
+},
+{
+"pmid": "42533530",
+"treatment": "melatonin",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "1674014",
+"treatment": "melatonin",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "32598502",
+"treatment": "melatonin",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "24090266",
+"treatment": "melatonin",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "31641729",
+"treatment": "omega-3",
+"outcome": "depression",
+"label": "notReported"
+},
+{
+"pmid": "24915543",
+"treatment": "omega-3",
+"outcome": "depression",
+"label": "notReported"
+},
+{
+"pmid": "30098961",
+"treatment": "omega-3",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "31098654",
+"treatment": "omega-3",
+"outcome": "depression",
+"label": "notReported"
+},
+{
+"pmid": "34932079",
+"treatment": "omega-3",
+"outcome": "depression",
+"label": "mixed"
+},
+{
+"pmid": "15003438",
+"treatment": "omega-3",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "29215971",
+"treatment": "omega-3",
+"outcome": "depression",
+"label": "notReported"
+},
+{
+"pmid": "37355004",
+"treatment": "omega-3",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "24330904",
+"treatment": "omega-3",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "30776476",
+"treatment": "omega-3",
+"outcome": "depression",
+"label": "notReported"
+},
+{
+"pmid": "35903448",
+"treatment": "omega-3",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "20584525",
+"treatment": "omega-3",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "35450801",
+"treatment": "omega-3",
+"outcome": "depression",
+"label": "notReported"
+},
+{
+"pmid": "23531329",
+"treatment": "omega-3",
+"outcome": "depression",
+"label": "notReported"
+},
+{
+"pmid": "31163106",
+"treatment": "omega-3",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "17383013",
+"treatment": "omega-3",
+"outcome": "depression",
+"label": "notReported"
+},
+{
+"pmid": "38758363",
+"treatment": "omega-3",
+"outcome": "depression",
+"label": "notReported"
+},
+{
+"pmid": "33036701",
+"treatment": "omega-3",
+"outcome": "depression",
+"label": "notReported"
+},
+{
+"pmid": "21784145",
+"treatment": "omega-3",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "31759770",
+"treatment": "omega-3",
+"outcome": "depression",
+"label": "notReported"
+},
+{
+"pmid": "25047826",
+"treatment": "caffeine",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "16490000",
+"treatment": "caffeine",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "20946437",
+"treatment": "caffeine",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "28302573",
+"treatment": "caffeine",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "15257305",
+"treatment": "caffeine",
+"outcome": "sleep",
+"label": "lowered"
+},
+{
+"pmid": "2071262",
+"treatment": "caffeine",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "19351801",
+"treatment": "caffeine",
+"outcome": "sleep",
+"label": "lowered"
+},
+{
+"pmid": "35791877",
+"treatment": "caffeine",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "16708532",
+"treatment": "caffeine",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "23916998",
+"treatment": "caffeine",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "16453980",
+"treatment": "caffeine",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "12947143",
+"treatment": "caffeine",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "12887140",
+"treatment": "caffeine",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "40145446",
+"treatment": "caffeine",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "8026448",
+"treatment": "caffeine",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "18980263",
+"treatment": "caffeine",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "6124991",
+"treatment": "caffeine",
+"outcome": "sleep",
+"label": "lowered"
+},
+{
+"pmid": "34024173",
+"treatment": "caffeine",
+"outcome": "sleep",
+"label": "lowered"
+},
+{
+"pmid": "25527035",
+"treatment": "caffeine",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "36981883",
+"treatment": "caffeine",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "36508320",
+"treatment": "intermittent fasting",
+"outcome": "body weight",
+"label": "lowered"
+},
+{
+"pmid": "36986128",
+"treatment": "intermittent fasting",
+"outcome": "body weight",
+"label": "lowered"
+},
+{
+"pmid": "43015279",
+"treatment": "intermittent fasting",
+"outcome": "body weight",
+"label": "notReported"
+},
+{
+"pmid": "39512696",
+"treatment": "intermittent fasting",
+"outcome": "body weight",
+"label": "noDifference"
+},
+{
+"pmid": "38904963",
+"treatment": "intermittent fasting",
+"outcome": "body weight",
+"label": "lowered"
+},
+{
+"pmid": "39458471",
+"treatment": "intermittent fasting",
+"outcome": "body weight",
+"label": "lowered"
+},
+{
+"pmid": "40241264",
+"treatment": "intermittent fasting",
+"outcome": "body weight",
+"label": "notReported"
+},
+{
+"pmid": "29353535",
+"treatment": "intermittent fasting",
+"outcome": "body weight",
+"label": "notReported"
+},
+{
+"pmid": "33407612",
+"treatment": "intermittent fasting",
+"outcome": "body weight",
+"label": "notReported"
+},
+{
+"pmid": "38648081",
+"treatment": "intermittent fasting",
+"outcome": "body weight",
+"label": "notReported"
+},
+{
+"pmid": "41010536",
+"treatment": "intermittent fasting",
+"outcome": "body weight",
+"label": "notReported"
+},
+{
+"pmid": "40059409",
+"treatment": "intermittent fasting",
+"outcome": "body weight",
+"label": "notReported"
+},
+{
+"pmid": "37892388",
+"treatment": "intermittent fasting",
+"outcome": "body weight",
+"label": "lowered"
+},
+{
+"pmid": "39226719",
+"treatment": "intermittent fasting",
+"outcome": "body weight",
+"label": "notReported"
+},
+{
+"pmid": "39064630",
+"treatment": "intermittent fasting",
+"outcome": "body weight",
+"label": "noDifference"
+},
+{
+"pmid": "37315900",
+"treatment": "intermittent fasting",
+"outcome": "body weight",
+"label": "notReported"
+},
+{
+"pmid": "41063446",
+"treatment": "intermittent fasting",
+"outcome": "body weight",
+"label": "lowered"
+},
+{
+"pmid": "40944147",
+"treatment": "intermittent fasting",
+"outcome": "body weight",
+"label": "lowered"
+},
+{
+"pmid": "36710112",
+"treatment": "intermittent fasting",
+"outcome": "body weight",
+"label": "notReported"
+},
+{
+"pmid": "38232698",
+"treatment": "intermittent fasting",
+"outcome": "body weight",
+"label": "notReported"
+}
+]

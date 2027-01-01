@@ -1,0 +1,1472 @@
+[
+{
+"pmid": "11020092",
+"treatment": "exercise",
+"outcome": "depression",
+"label": "lowered"
+},
+{
+"pmid": "33812218",
+"treatment": "red yeast rice or berberine",
+"outcome": "cholesterol",
+"label": "lowered"
+},
+{
+"pmid": "34407032",
+"treatment": "meditation",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "28971842",
+"treatment": "beetroot or nitrate",
+"outcome": "blood pressure",
+"label": "lowered"
+},
+{
+"pmid": "35377929",
+"treatment": "music",
+"outcome": "anxiety or stress",
+"label": "noDifference"
+},
+{
+"pmid": "18006026",
+"treatment": "green tea",
+"outcome": "body weight",
+"label": "lowered"
+},
+{
+"pmid": "40324172",
+"treatment": "meditation",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "17296187",
+"treatment": "cinnamon",
+"outcome": "blood sugar",
+"label": "notReported"
+},
+{
+"pmid": "22677357",
+"treatment": "vitamin C",
+"outcome": "the common cold",
+"label": "notReported"
+},
+{
+"pmid": "11700812",
+"treatment": "vitamin C",
+"outcome": "the common cold",
+"label": "noDifference"
+},
+{
+"pmid": "36156115",
+"treatment": "a low-carb diet",
+"outcome": "body weight",
+"label": "noDifference"
+},
+{
+"pmid": "18397984",
+"treatment": "red yeast rice or berberine",
+"outcome": "cholesterol",
+"label": "lowered"
+},
+{
+"pmid": "30531488",
+"treatment": "beetroot or nitrate",
+"outcome": "blood pressure",
+"label": "noDifference"
+},
+{
+"pmid": "31828287",
+"treatment": "soluble fiber",
+"outcome": "cholesterol",
+"label": "notReported"
+},
+{
+"pmid": "7850984",
+"treatment": "beetroot or nitrate",
+"outcome": "blood pressure",
+"label": "notReported"
+},
+{
+"pmid": "26797633",
+"treatment": "L-theanine",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "29558233",
+"treatment": "iron",
+"outcome": "fatigue",
+"label": "lowered"
+},
+{
+"pmid": "29563100",
+"treatment": "exercise",
+"outcome": "depression",
+"label": "notReported"
+},
+{
+"pmid": "29733836",
+"treatment": "acupuncture",
+"outcome": "pain",
+"label": "lowered"
+},
+{
+"pmid": "29768938",
+"treatment": "ginger",
+"outcome": "pain",
+"label": "lowered"
+},
+{
+"pmid": "41150647",
+"treatment": "meditation",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "34004448",
+"treatment": "walking",
+"outcome": "blood pressure",
+"label": "notReported"
+},
+{
+"pmid": "39842252",
+"treatment": "probiotics",
+"outcome": "anxiety or stress",
+"label": "noDifference"
+},
+{
+"pmid": "42782334",
+"treatment": "beetroot or nitrate",
+"outcome": "blood pressure",
+"label": "noDifference"
+},
+{
+"pmid": "31634871",
+"treatment": "ginger",
+"outcome": "pain",
+"label": "notReported"
+},
+{
+"pmid": "37556150",
+"treatment": "exercise",
+"outcome": "depression",
+"label": "lowered"
+},
+{
+"pmid": "40897777",
+"treatment": "collagen",
+"outcome": "pain",
+"label": "noDifference"
+},
+{
+"pmid": "39424350",
+"treatment": "a low-carb diet",
+"outcome": "body weight",
+"label": "noDifference"
+},
+{
+"pmid": "15478160",
+"treatment": "glucosamine or chondroitin",
+"outcome": "pain",
+"label": "noDifference"
+},
+{
+"pmid": "11026748",
+"treatment": "ginkgo",
+"outcome": "memory or thinking",
+"label": "raised"
+},
+{
+"pmid": "24559600",
+"treatment": "ginger",
+"outcome": "pain",
+"label": "lowered"
+},
+{
+"pmid": "36629601",
+"treatment": "beetroot or nitrate",
+"outcome": "blood pressure",
+"label": "notReported"
+},
+{
+"pmid": "41325194",
+"treatment": "acupuncture",
+"outcome": "pain",
+"label": "noDifference"
+},
+{
+"pmid": "32300055",
+"treatment": "yoga",
+"outcome": "anxiety or stress",
+"label": "noDifference"
+},
+{
+"pmid": "29658370",
+"treatment": "cocoa",
+"outcome": "blood pressure",
+"label": "mixed"
+},
+{
+"pmid": "38691272",
+"treatment": "exercise",
+"outcome": "depression",
+"label": "notReported"
+},
+{
+"pmid": "18337059",
+"treatment": "green tea",
+"outcome": "body weight",
+"label": "notReported"
+},
+{
+"pmid": "12767414",
+"treatment": "ginkgo",
+"outcome": "memory or thinking",
+"label": "noDifference"
+},
+{
+"pmid": "35701778",
+"treatment": "iron",
+"outcome": "fatigue",
+"label": "notReported"
+},
+{
+"pmid": "38975711",
+"treatment": "L-theanine",
+"outcome": "anxiety or stress",
+"label": "noDifference"
+},
+{
+"pmid": "41429681",
+"treatment": "acupuncture",
+"outcome": "pain",
+"label": "noDifference"
+},
+{
+"pmid": "27932679",
+"treatment": "collagen",
+"outcome": "pain",
+"label": "notReported"
+},
+{
+"pmid": "24289892",
+"treatment": "saffron",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "19341989",
+"treatment": "yoga",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "2841662",
+"treatment": "soluble fiber",
+"outcome": "cholesterol",
+"label": "lowered"
+},
+{
+"pmid": "25935606",
+"treatment": "collagen",
+"outcome": "pain",
+"label": "notReported"
+},
+{
+"pmid": "31318615",
+"treatment": "beetroot or nitrate",
+"outcome": "blood pressure",
+"label": "noDifference"
+},
+{
+"pmid": "41713391",
+"treatment": "protein supplements",
+"outcome": "muscle",
+"label": "noDifference"
+},
+{
+"pmid": "31141497",
+"treatment": "beetroot or nitrate",
+"outcome": "blood pressure",
+"label": "notReported"
+},
+{
+"pmid": "36287562",
+"treatment": "a low-carb diet",
+"outcome": "body weight",
+"label": "lowered"
+},
+{
+"pmid": "40077679",
+"treatment": "saffron",
+"outcome": "depression",
+"label": "lowered"
+},
+{
+"pmid": "40856681",
+"treatment": "ginger",
+"outcome": "pain",
+"label": "lowered"
+},
+{
+"pmid": "34784592",
+"treatment": "yoga",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "34587702",
+"treatment": "red yeast rice or berberine",
+"outcome": "cholesterol",
+"label": "lowered"
+},
+{
+"pmid": "36516059",
+"treatment": "collagen",
+"outcome": "pain",
+"label": "notReported"
+},
+{
+"pmid": "3936097",
+"treatment": "valerian or glycine",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "16930802",
+"treatment": "L-theanine",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "16392704",
+"treatment": "green tea",
+"outcome": "body weight",
+"label": "noDifference"
+},
+{
+"pmid": "39053128",
+"treatment": "music",
+"outcome": "anxiety or stress",
+"label": "notReported"
+},
+{
+"pmid": "31896155",
+"treatment": "soluble fiber",
+"outcome": "cholesterol",
+"label": "noDifference"
+},
+{
+"pmid": "17277594",
+"treatment": "protein supplements",
+"outcome": "muscle",
+"label": "raised"
+},
+{
+"pmid": "39339787",
+"treatment": "green tea",
+"outcome": "body weight",
+"label": "noDifference"
+},
+{
+"pmid": "33801247",
+"treatment": "a low-carb diet",
+"outcome": "body weight",
+"label": "notReported"
+},
+{
+"pmid": "15551388",
+"treatment": "valerian or glycine",
+"outcome": "sleep",
+"label": "noDifference"
+},
+{
+"pmid": "15117063",
+"treatment": "ginkgo",
+"outcome": "memory or thinking",
+"label": "notReported"
+},
+{
+"pmid": "11912561",
+"treatment": "soluble fiber",
+"outcome": "cholesterol",
+"label": "lowered"
+},
+{
+"pmid": "42647025",
+"treatment": "glucosamine or chondroitin",
+"outcome": "pain",
+"label": "notReported"
+},
+{
+"pmid": "41591321",
+"treatment": "music",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "38473723",
+"treatment": "a low-carb diet",
+"outcome": "body weight",
+"label": "notReported"
+},
+{
+"pmid": "2596940",
+"treatment": "potassium",
+"outcome": "blood pressure",
+"label": "notReported"
+},
+{
+"pmid": "20635236",
+"treatment": "music",
+"outcome": "anxiety or stress",
+"label": "noDifference"
+},
+{
+"pmid": "35215501",
+"treatment": "L-theanine",
+"outcome": "anxiety or stress",
+"label": "notReported"
+},
+{
+"pmid": "18416885",
+"treatment": "collagen",
+"outcome": "pain",
+"label": "lowered"
+},
+{
+"pmid": "41345453",
+"treatment": "potassium",
+"outcome": "blood pressure",
+"label": "raised"
+},
+{
+"pmid": "15341662",
+"treatment": "saffron",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "33734288",
+"treatment": "acupuncture",
+"outcome": "pain",
+"label": "lowered"
+},
+{
+"pmid": "15739076",
+"treatment": "ginkgo",
+"outcome": "memory or thinking",
+"label": "mixed"
+},
+{
+"pmid": "11466162",
+"treatment": "ginkgo",
+"outcome": "memory or thinking",
+"label": "raised"
+},
+{
+"pmid": "14602503",
+"treatment": "ginkgo",
+"outcome": "memory or thinking",
+"label": "notReported"
+},
+{
+"pmid": "41543854",
+"treatment": "red yeast rice or berberine",
+"outcome": "cholesterol",
+"label": "lowered"
+},
+{
+"pmid": "11322842",
+"treatment": "acupuncture",
+"outcome": "pain",
+"label": "raised"
+},
+{
+"pmid": "40732990",
+"treatment": "ginger",
+"outcome": "pain",
+"label": "lowered"
+},
+{
+"pmid": "22552758",
+"treatment": "saffron",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "16781604",
+"treatment": "ginkgo",
+"outcome": "memory or thinking",
+"label": "notReported"
+},
+{
+"pmid": "1431597",
+"treatment": "soluble fiber",
+"outcome": "cholesterol",
+"label": "lowered"
+},
+{
+"pmid": "28483500",
+"treatment": "probiotics",
+"outcome": "anxiety or stress",
+"label": "noDifference"
+},
+{
+"pmid": "41571229",
+"treatment": "potassium",
+"outcome": "blood pressure",
+"label": "noDifference"
+},
+{
+"pmid": "37909602",
+"treatment": "meditation",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "9743819",
+"treatment": "glucosamine or chondroitin",
+"outcome": "pain",
+"label": "lowered"
+},
+{
+"pmid": "14994317",
+"treatment": "ginkgo",
+"outcome": "memory or thinking",
+"label": "noDifference"
+},
+{
+"pmid": "14633804",
+"treatment": "cinnamon",
+"outcome": "blood sugar",
+"label": "lowered"
+},
+{
+"pmid": "26948519",
+"treatment": "ginger",
+"outcome": "pain",
+"label": "notReported"
+},
+{
+"pmid": "30475969",
+"treatment": "protein supplements",
+"outcome": "muscle",
+"label": "raised"
+},
+{
+"pmid": "39826338",
+"treatment": "music",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "41736325",
+"treatment": "iron",
+"outcome": "fatigue",
+"label": "notReported"
+},
+{
+"pmid": "41228483",
+"treatment": "protein supplements",
+"outcome": "muscle",
+"label": "noDifference"
+},
+{
+"pmid": "39771001",
+"treatment": "a low-carb diet",
+"outcome": "body weight",
+"label": "lowered"
+},
+{
+"pmid": "29466592",
+"treatment": "a low-carb diet",
+"outcome": "body weight",
+"label": "noDifference"
+},
+{
+"pmid": "41409706",
+"treatment": "meditation",
+"outcome": "sleep",
+"label": "noDifference"
+},
+{
+"pmid": "33498220",
+"treatment": "beetroot or nitrate",
+"outcome": "blood pressure",
+"label": "mixed"
+},
+{
+"pmid": "35382845",
+"treatment": "yoga",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "9129487",
+"treatment": "soluble fiber",
+"outcome": "cholesterol",
+"label": "lowered"
+},
+{
+"pmid": "27595298",
+"treatment": "saffron",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "16937604",
+"treatment": "walking",
+"outcome": "blood pressure",
+"label": "lowered"
+},
+{
+"pmid": "28187125",
+"treatment": "exercise",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "40977612",
+"treatment": "L-theanine",
+"outcome": "anxiety or stress",
+"label": "notReported"
+},
+{
+"pmid": "21929834",
+"treatment": "cinnamon",
+"outcome": "blood sugar",
+"label": "noDifference"
+},
+{
+"pmid": "16522906",
+"treatment": "soluble fiber",
+"outcome": "cholesterol",
+"label": "lowered"
+},
+{
+"pmid": "42628338",
+"treatment": "probiotics",
+"outcome": "anxiety or stress",
+"label": "notReported"
+},
+{
+"pmid": "41065805",
+"treatment": "probiotics",
+"outcome": "anxiety or stress",
+"label": "notReported"
+},
+{
+"pmid": "36596553",
+"treatment": "L-theanine",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "39454570",
+"treatment": "a low-carb diet",
+"outcome": "body weight",
+"label": "lowered"
+},
+{
+"pmid": "27321596",
+"treatment": "ginkgo",
+"outcome": "memory or thinking",
+"label": "notReported"
+},
+{
+"pmid": "35788727",
+"treatment": "yoga",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "30477858",
+"treatment": "cinnamon",
+"outcome": "blood sugar",
+"label": "notReported"
+},
+{
+"pmid": "29332222",
+"treatment": "saffron",
+"outcome": "depression",
+"label": "lowered"
+},
+{
+"pmid": "23816039",
+"treatment": "red yeast rice or berberine",
+"outcome": "cholesterol",
+"label": "notReported"
+},
+{
+"pmid": "33530512",
+"treatment": "a low-carb diet",
+"outcome": "body weight",
+"label": "notReported"
+},
+{
+"pmid": "15911730",
+"treatment": "soluble fiber",
+"outcome": "cholesterol",
+"label": "lowered"
+},
+{
+"pmid": "26864356",
+"treatment": "protein supplements",
+"outcome": "muscle",
+"label": "notReported"
+},
+{
+"pmid": "18482867",
+"treatment": "valerian or glycine",
+"outcome": "sleep",
+"label": "noDifference"
+},
+{
+"pmid": "3011876",
+"treatment": "soluble fiber",
+"outcome": "cholesterol",
+"label": "lowered"
+},
+{
+"pmid": "27143594",
+"treatment": "red yeast rice or berberine",
+"outcome": "cholesterol",
+"label": "notReported"
+},
+{
+"pmid": "7122669",
+"treatment": "valerian or glycine",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "38802649",
+"treatment": "iron",
+"outcome": "fatigue",
+"label": "notReported"
+},
+{
+"pmid": "33620405",
+"treatment": "vitamin C",
+"outcome": "the common cold",
+"label": "notReported"
+},
+{
+"pmid": "39342143",
+"treatment": "meditation",
+"outcome": "sleep",
+"label": "noDifference"
+},
+{
+"pmid": "40414301",
+"treatment": "saffron",
+"outcome": "depression",
+"label": "lowered"
+},
+{
+"pmid": "21208586",
+"treatment": "L-theanine",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "40832703",
+"treatment": "cocoa",
+"outcome": "blood pressure",
+"label": "noDifference"
+},
+{
+"pmid": "6342165",
+"treatment": "vitamin C",
+"outcome": "the common cold",
+"label": "notReported"
+},
+{
+"pmid": "19284179",
+"treatment": "valerian or glycine",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "41599926",
+"treatment": "a low-carb diet",
+"outcome": "body weight",
+"label": "noDifference"
+},
+{
+"pmid": "30388595",
+"treatment": "probiotics",
+"outcome": "anxiety or stress",
+"label": "notReported"
+},
+{
+"pmid": "17557985",
+"treatment": "green tea",
+"outcome": "body weight",
+"label": "lowered"
+},
+{
+"pmid": "18614724",
+"treatment": "cocoa",
+"outcome": "blood pressure",
+"label": "lowered"
+},
+{
+"pmid": "34606551",
+"treatment": "green tea",
+"outcome": "body weight",
+"label": "notReported"
+},
+{
+"pmid": "38895897",
+"treatment": "meditation",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "30717690",
+"treatment": "iron",
+"outcome": "fatigue",
+"label": "lowered"
+},
+{
+"pmid": "17174460",
+"treatment": "saffron",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "25004196",
+"treatment": "yoga",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "28510619",
+"treatment": "ginkgo",
+"outcome": "memory or thinking",
+"label": "notReported"
+},
+{
+"pmid": "18768335",
+"treatment": "glucosamine or chondroitin",
+"outcome": "pain",
+"label": "noDifference"
+},
+{
+"pmid": "39216805",
+"treatment": "exercise",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "22469850",
+"treatment": "glucosamine or chondroitin",
+"outcome": "pain",
+"label": "mixed"
+},
+{
+"pmid": "25537522",
+"treatment": "meditation",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "34444820",
+"treatment": "probiotics",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "16940700",
+"treatment": "potassium",
+"outcome": "blood pressure",
+"label": "noDifference"
+},
+{
+"pmid": "1627756",
+"treatment": "potassium",
+"outcome": "blood pressure",
+"label": "lowered"
+},
+{
+"pmid": "33605836",
+"treatment": "cinnamon",
+"outcome": "blood sugar",
+"label": "lowered"
+},
+{
+"pmid": "18635428",
+"treatment": "a low-carb diet",
+"outcome": "body weight",
+"label": "lowered"
+},
+{
+"pmid": "23949208",
+"treatment": "collagen",
+"outcome": "pain",
+"label": "notReported"
+},
+{
+"pmid": "29082595",
+"treatment": "beetroot or nitrate",
+"outcome": "blood pressure",
+"label": "notReported"
+},
+{
+"pmid": "19726771",
+"treatment": "collagen",
+"outcome": "pain",
+"label": "notReported"
+},
+{
+"pmid": "25869509",
+"treatment": "cocoa",
+"outcome": "blood pressure",
+"label": "noDifference"
+},
+{
+"pmid": "22348456",
+"treatment": "red yeast rice or berberine",
+"outcome": "cholesterol",
+"label": "notReported"
+},
+{
+"pmid": "26611571",
+"treatment": "saffron",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "31623400",
+"treatment": "L-theanine",
+"outcome": "anxiety or stress",
+"label": "notReported"
+},
+{
+"pmid": "39143887",
+"treatment": "collagen",
+"outcome": "pain",
+"label": "notReported"
+},
+{
+"pmid": "42415343",
+"treatment": "a low-carb diet",
+"outcome": "body weight",
+"label": "lowered"
+},
+{
+"pmid": "25733639",
+"treatment": "cocoa",
+"outcome": "blood pressure",
+"label": "lowered"
+},
+{
+"pmid": "8872291",
+"treatment": "walking",
+"outcome": "blood pressure",
+"label": "notReported"
+},
+{
+"pmid": "22172428",
+"treatment": "vitamin C",
+"outcome": "the common cold",
+"label": "notReported"
+},
+{
+"pmid": "8391569",
+"treatment": "soluble fiber",
+"outcome": "cholesterol",
+"label": "noDifference"
+},
+{
+"pmid": "41412108",
+"treatment": "cinnamon",
+"outcome": "blood sugar",
+"label": "lowered"
+},
+{
+"pmid": "32928579",
+"treatment": "protein supplements",
+"outcome": "muscle",
+"label": "noDifference"
+},
+{
+"pmid": "39796479",
+"treatment": "potassium",
+"outcome": "blood pressure",
+"label": "notReported"
+},
+{
+"pmid": "39771028",
+"treatment": "protein supplements",
+"outcome": "muscle",
+"label": "notReported"
+},
+{
+"pmid": "25249415",
+"treatment": "cinnamon",
+"outcome": "blood sugar",
+"label": "noDifference"
+},
+{
+"pmid": "28422514",
+"treatment": "vitamin C",
+"outcome": "the common cold",
+"label": "notReported"
+},
+{
+"pmid": "22173910",
+"treatment": "cocoa",
+"outcome": "blood pressure",
+"label": "noDifference"
+},
+{
+"pmid": "22019891",
+"treatment": "red yeast rice or berberine",
+"outcome": "cholesterol",
+"label": "lowered"
+},
+{
+"pmid": "28840638",
+"treatment": "walking",
+"outcome": "blood pressure",
+"label": "lowered"
+},
+{
+"pmid": "18534325",
+"treatment": "ginger",
+"outcome": "pain",
+"label": "notReported"
+},
+{
+"pmid": "29949889",
+"treatment": "collagen",
+"outcome": "pain",
+"label": "notReported"
+},
+{
+"pmid": "23890351",
+"treatment": "red yeast rice or berberine",
+"outcome": "cholesterol",
+"label": "lowered"
+},
+{
+"pmid": "17785708",
+"treatment": "exercise",
+"outcome": "depression",
+"label": "noDifference"
+},
+{
+"pmid": "41830022",
+"treatment": "green tea",
+"outcome": "body weight",
+"label": "notReported"
+},
+{
+"pmid": "18720044",
+"treatment": "iron",
+"outcome": "fatigue",
+"label": "lowered"
+},
+{
+"pmid": "7972346",
+"treatment": "valerian or glycine",
+"outcome": "sleep",
+"label": "noDifference"
+},
+{
+"pmid": "16080791",
+"treatment": "probiotics",
+"outcome": "anxiety or stress",
+"label": "notReported"
+},
+{
+"pmid": "41373982",
+"treatment": "protein supplements",
+"outcome": "muscle",
+"label": "noDifference"
+},
+{
+"pmid": "37022473",
+"treatment": "iron",
+"outcome": "fatigue",
+"label": "noDifference"
+},
+{
+"pmid": "29137696",
+"treatment": "ginger",
+"outcome": "pain",
+"label": "lowered"
+},
+{
+"pmid": "3889148",
+"treatment": "potassium",
+"outcome": "blood pressure",
+"label": "noDifference"
+},
+{
+"pmid": "25033263",
+"treatment": "walking",
+"outcome": "blood pressure",
+"label": "lowered"
+},
+{
+"pmid": "16618375",
+"treatment": "music",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "36853612",
+"treatment": "vitamin C",
+"outcome": "the common cold",
+"label": "notReported"
+},
+{
+"pmid": "28659234",
+"treatment": "ginger",
+"outcome": "pain",
+"label": "raised"
+},
+{
+"pmid": "25133860",
+"treatment": "walking",
+"outcome": "blood pressure",
+"label": "lowered"
+},
+{
+"pmid": "23705344",
+"treatment": "music",
+"outcome": "anxiety or stress",
+"label": "notReported"
+},
+{
+"pmid": "41044653",
+"treatment": "vitamin C",
+"outcome": "the common cold",
+"label": "notReported"
+},
+{
+"pmid": "21474494",
+"treatment": "music",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "8948386",
+"treatment": "soluble fiber",
+"outcome": "cholesterol",
+"label": "lowered"
+},
+{
+"pmid": "30587933",
+"treatment": "red yeast rice or berberine",
+"outcome": "cholesterol",
+"label": "notReported"
+},
+{
+"pmid": "42526897",
+"treatment": "yoga",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "36168693",
+"treatment": "ginkgo",
+"outcome": "memory or thinking",
+"label": "notReported"
+},
+{
+"pmid": "17891480",
+"treatment": "L-theanine",
+"outcome": "anxiety or stress",
+"label": "noDifference"
+},
+{
+"pmid": "34008811",
+"treatment": "walking",
+"outcome": "blood pressure",
+"label": "noDifference"
+},
+{
+"pmid": "29510352",
+"treatment": "saffron",
+"outcome": "depression",
+"label": "lowered"
+},
+{
+"pmid": "22391336",
+"treatment": "valerian or glycine",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "30648598",
+"treatment": "soluble fiber",
+"outcome": "cholesterol",
+"label": "lowered"
+},
+{
+"pmid": "20655660",
+"treatment": "acupuncture",
+"outcome": "pain",
+"label": "lowered"
+},
+{
+"pmid": "25534960",
+"treatment": "beetroot or nitrate",
+"outcome": "blood pressure",
+"label": "lowered"
+},
+{
+"pmid": "15254851",
+"treatment": "valerian or glycine",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "31603582",
+"treatment": "acupuncture",
+"outcome": "pain",
+"label": "mixed"
+},
+{
+"pmid": "38931263",
+"treatment": "collagen",
+"outcome": "pain",
+"label": "notReported"
+},
+{
+"pmid": "23107346",
+"treatment": "L-theanine",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "29231316",
+"treatment": "acupuncture",
+"outcome": "pain",
+"label": "lowered"
+},
+{
+"pmid": "16118650",
+"treatment": "vitamin C",
+"outcome": "the common cold",
+"label": "lowered"
+},
+{
+"pmid": "18469248",
+"treatment": "cinnamon",
+"outcome": "blood sugar",
+"label": "noDifference"
+},
+{
+"pmid": "41862627",
+"treatment": "meditation",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "25380152",
+"treatment": "cocoa",
+"outcome": "blood pressure",
+"label": "lowered"
+},
+{
+"pmid": "41063709",
+"treatment": "glucosamine or chondroitin",
+"outcome": "pain",
+"label": "notReported"
+},
+{
+"pmid": "32460584",
+"treatment": "yoga",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "28193568",
+"treatment": "iron",
+"outcome": "fatigue",
+"label": "notReported"
+},
+{
+"pmid": "39158851",
+"treatment": "meditation",
+"outcome": "sleep",
+"label": "raised"
+},
+{
+"pmid": "10693368",
+"treatment": "glucosamine or chondroitin",
+"outcome": "pain",
+"label": "noDifference"
+},
+{
+"pmid": "318715",
+"treatment": "vitamin C",
+"outcome": "the common cold",
+"label": "noDifference"
+},
+{
+"pmid": "27054321",
+"treatment": "green tea",
+"outcome": "body weight",
+"label": "noDifference"
+},
+{
+"pmid": "34684498",
+"treatment": "potassium",
+"outcome": "blood pressure",
+"label": "notReported"
+},
+{
+"pmid": "19528562",
+"treatment": "red yeast rice or berberine",
+"outcome": "cholesterol",
+"label": "lowered"
+},
+{
+"pmid": "29250843",
+"treatment": "cinnamon",
+"outcome": "blood sugar",
+"label": "noDifference"
+},
+{
+"pmid": "22113535",
+"treatment": "red yeast rice or berberine",
+"outcome": "cholesterol",
+"label": "notReported"
+},
+{
+"pmid": "41494146",
+"treatment": "music",
+"outcome": "anxiety or stress",
+"label": "noDifference"
+},
+{
+"pmid": "32187390",
+"treatment": "exercise",
+"outcome": "depression",
+"label": "lowered"
+},
+{
+"pmid": "41118624",
+"treatment": "yoga",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "19626043",
+"treatment": "potassium",
+"outcome": "blood pressure",
+"label": "notReported"
+},
+{
+"pmid": "32608989",
+"treatment": "yoga",
+"outcome": "anxiety or stress",
+"label": "lowered"
+},
+{
+"pmid": "21106921",
+"treatment": "green tea",
+"outcome": "body weight",
+"label": "notReported"
+},
+{
+"pmid": "10890330",
+"treatment": "ginkgo",
+"outcome": "memory or thinking",
+"label": "mixed"
+},
+{
+"pmid": "20082737",
+"treatment": "cocoa",
+"outcome": "blood pressure",
+"label": "lowered"
+},
+{
+"pmid": "30580081",
+"treatment": "L-theanine",
+"outcome": "anxiety or stress",
+"label": "noDifference"
+},
+{
+"pmid": "18074229",
+"treatment": "soluble fiber",
+"outcome": "cholesterol",
+"label": "lowered"
+},
+{
+"pmid": "26980460",
+"treatment": "valerian or glycine",
+"outcome": "sleep",
+"label": "notReported"
+},
+{
+"pmid": "20673378",
+"treatment": "potassium",
+"outcome": "blood pressure",
+"label": "noDifference"
+},
+{
+"pmid": "15021442",
+"treatment": "glucosamine or chondroitin",
+"outcome": "pain",
+"label": "lowered"
+},
+{
+"pmid": "36178169",
+"treatment": "green tea",
+"outcome": "body weight",
+"label": "notReported"
+},
+{
+"pmid": "29024323",
+"treatment": "soluble fiber",
+"outcome": "cholesterol",
+"label": "notReported"
+},
+{
+"pmid": "36102337",
+"treatment": "cocoa",
+"outcome": "blood pressure",
+"label": "notReported"
+},
+{
+"pmid": "38762187",
+"treatment": "protein supplements",
+"outcome": "muscle",
+"label": "notReported"
+},
+{
+"pmid": "28198084",
+"treatment": "iron",
+"outcome": "fatigue",
+"label": "lowered"
+},
+{
+"pmid": "10994765",
+"treatment": "potassium",
+"outcome": "blood pressure",
+"label": "notReported"
+},
+{
+"pmid": "7956987",
+"treatment": "soluble fiber",
+"outcome": "cholesterol",
+"label": "lowered"
+},
+{
+"pmid": "24366852",
+"treatment": "yoga",
+"outcome": "anxiety or stress",
+"label": "lowered"
+}
+]
