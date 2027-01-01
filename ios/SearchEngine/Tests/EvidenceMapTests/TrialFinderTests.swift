@@ -22,6 +22,9 @@ let magnesiumSleep = EvidenceTopic(treatment: "magnesium", outcome: "sleep", tre
     ("Of 300 patients screened, 84 patients were randomized.", 84),
     ("In this double-blind trial, 31 healthy, sedentary men aged 18 to 30 years received zinc.", 31),
     ("46 patients were randomized to magnesium (n = 23) or placebo (n = 23).", 46),
+    ("In total, 32 women and 8 men who received magnesium were included.", 40),
+    ("The trial was performed with 100 adults with poor sleep.", 100),
+    ("A total of 610 patients underwent initial screening, and 100 patients participated in the trial.", 100),
     ("Overall, 1 200 participants took part.", 1200),
 ])
 func countsParticipants(sentence: String, count: Int) {
@@ -37,6 +40,8 @@ func countsParticipants(sentence: String, count: Int) {
     "Twelve patients withdrew from the study.",
     "There were 23 patients in the placebo group of the study.",
     "Adults aged 18-65 years were randomized.",
+    "Patients were randomized into three groups (n=40 each).",
+    "In this study, 16 magnesium and 17 placebo subjects were included.",
     "Insomnia affects 1000 people.",
 ])
 func doesNotGuessParticipants(sentence: String) {
@@ -44,9 +49,9 @@ func doesNotGuessParticipants(sentence: String) {
 }
 
 @Test func numbersInWords() {
-    #expect(value(of: "one hundred and twenty-three") == 123)
-    #expect(value(of: "two thousand five hundred") == 2500)
-    #expect(value(of: "twenty thirty") == nil)
+    #expect(printedNumber( "one hundred and twenty-three") == 123)
+    #expect(printedNumber( "two thousand five hundred") == 2500)
+    #expect(printedNumber( "twenty thirty") == nil)
 }
 
 private func article(_ id: String, _ title: String = "Magnesium for insomnia: a randomized trial",

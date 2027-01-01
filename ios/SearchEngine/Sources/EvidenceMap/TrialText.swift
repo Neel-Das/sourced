@@ -42,22 +42,22 @@ func participants(in sentences: [String]) -> Int? {
     return nil
 }
 
-private let joined = #"\b(?:randomi[sz]ed|randomly|allocated|assigned|enrol+ed|recruited|participated|took part|total of|in total|were included|was conducted (?:on|in|with|among))\b"#
+private let joined = #"\b(?:randomi[sz]ed|randomly|allocated|assigned|enrol+ed|recruited|participated|took part|total of|in total|were included|(?:conducted|performed|carried out) (?:on|in|with|among))\b"#
 private let studied = #"\b(?:trial|study|studied|cross-?over|double-blind\w*|placebo|received|included|sample|divided)\b"#
 private let finished = #"\b(?:completed|completers|analy[sz]ed|finished)\b"#
 
-private let people = "(?:participants|patients|adults|women|men|subjects|volunteers|individuals|people|persons|children|adolescents|students|athletes|players|males|females|outpatients|inpatients|seniors|residents|cyclists|runners|workers|nurses|infants|survivors|boys|girls|veterans|soldiers|elders|insomniacs|users|smokers|cases)"
+private let people = "(?:participants|patients|adults|women|men|subjects|volunteers|individuals|people|persons|children|adolescents|students|athletes|players|males|females|outpatients|inpatients|seniors|residents|cyclists|runners|workers|nurses|infants|survivors|boys|girls|veterans|soldiers|elders|insomniacs|users|smokers|employees|cases)"
 private let numberWord = "(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fourty|fifty|sixty|seventy|eighty|ninety|hundred|thousand)"
 private let number = #"\d{1,3}(?:[, ]\d{3})+|\d+|\#(numberWord)(?:(?:[ -]|,? and )\#(numberWord))*"#
 /// Between a number and its people, these mean it counted something else.
-private let otherUnit = #"(?:years?|yrs?|y|year-old|years-old|weeks?|months?|days?|hours?|h|min|minutes|mg|g|kg|mcg|iu|ml|percent|of|groups?|arms?|times|cent(?:er|re)s?|sites?|hospitals?|clinics?|trials?|studies|to|or|per|in|with|from|for|vs|versus|were|was|who|whom|than|by|pairs)\b"#
+private let otherUnit = #"(?:years?|yrs?|y|year-old|years-old|weeks?|months?|days?|hours?|h|min|minutes|mg|g|kg|mcg|iu|ml|percent|of|groups?|arms?|times|cent(?:er|re)s?|sites?|hospitals?|clinics?|trials?|studies|to|or|per|in|with|from|for|vs|versus|were|was|who|whom|than|by|pairs|placebo|controls?|each)\b"#
 
 private func count(in text: String, context: String) -> Int? {
     let whole = text as NSString
     let pattern = #"(?<![\d.,±<>≥≤=/a-z+-])(?<![<>≥≤=±] )(?<count>\#(number))(?![\d%./]|-\d|,\d)(?:,? (?!\#(otherUnit))[a-z][a-z0-9'/()-]*){0,6}?,? \#(people)\b"#
     for match in matches(pattern, in: text) {
         let range = match.range(withName: "count")
-        guard let value = value(of: whole.substring(with: range)), plausible(value) else { continue }
+        guard let value = printedNumber( whole.substring(with: range)), plausible(value) else { continue }
         let before = whole.substring(to: range.location)
         let after = whole.substring(from: match.range.upperBound)
         if before.has(#"(?:aged|ages?|over|under|above|below|than|to|least|since|until|day|week|type|stage|grade|groups? of|and) $"#),
@@ -66,14 +66,17 @@ private func count(in text: String, context: String) -> Int? {
         if (1900...2099).contains(value), !whole.substring(with: range).contains(",") { continue }
         // One arm's share, or those who left.
         if after.has(#"^ (?:each|per|in each|in the|in (?:both|either)|(?:were )?(?:assigned |allocated |randomi[sz]ed )?to (?:the )?(?:placebo|control)|withdrew|dropped|were (?:excluded|lost|screened|assessed|approached|invited))"#)
-            || clause(around: match.range, in: whole).has(#"\b(?:each (?:group|arm)|per (?:group|arm)|withdrew|dropped out|excluded|screened|eligib\w+|lost to|worldwide|million)\b"#) { continue }
+            || clause(around: match.range, in: whole).has(#"\b(?:each (?:group|arm)|per (?:group|arm)|withdrew|dropped out|excluded|screen\w+|eligib\w+|lost to|worldwide|million)\b"#) { continue }
         guard text.has(context) else { continue }
+        // "32 women and 8 men" is forty people.
+        if let other = matches(#"^ and (\#(number)) (?:women|men|males|females|boys|girls)\b"#, in: after).first,
+           let more = printedNumber( (after as NSString).substring(with: other.range(at: 1))) { return value + more }
         return value
     }
     // "Healthy adults (n = 46)", when it is the only such count here.
-    let counts = matches(#"\bn ?= ?(?<count>\d{1,3}(?:[, ]\d{3})+|\d+)(?![\d%.])"#, in: text)
-    guard counts.count == 1, text.has(context), !text.has(#"\b(?:withdrew|dropped|excluded|screened|lost to)\b"#),
-          let value = value(of: whole.substring(with: counts[0].range(withName: "count"))), plausible(value)
+    let counts = matches(#"\bn ?= ?(?<count>\d{1,3}(?:[, ]\d{3})+|\d+)(?![\d%.]| ?/| (?:each|per|in each)\b)"#, in: text)
+    guard counts.count == 1, text.has(context), !text.has(#"\b(?:withdrew|dropped|excluded|screen\w+|lost to)\b"#),
+          let value = printedNumber( whole.substring(with: counts[0].range(withName: "count"))), plausible(value)
     else { return nil }
     let lead = whole.substring(to: counts[0].range.location)
     guard lead.has(#"\b\#(people)\b[^.;,]{0,60}$"#),
@@ -93,7 +96,7 @@ private func clause(around range: NSRange, in text: NSString) -> String {
 }
 
 /// "46", "1,200" or "one hundred and twenty".
-func value(of text: String) -> Int? {
+func printedNumber(_ text: String) -> Int? {
     if text.first?.isNumber == true { return Int(text.filter(\.isNumber)) }
     let small = ["one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
                  "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,

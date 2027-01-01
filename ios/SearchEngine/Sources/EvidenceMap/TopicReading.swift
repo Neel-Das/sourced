@@ -170,7 +170,9 @@ func plainText(_ text: String) -> String {
 /// Finds any of these words in plain text, plurals included, never inside a longer word.
 func matcher(_ words: [String]) -> String {
     let any = words.sorted { ($1.count, $0) < ($0.count, $1) }.map { NSRegularExpression.escapedPattern(for: plainText($0)) }
-    return #"(?<![a-z0-9])(?:"# + any.joined(separator: "|") + #")(?:e?s)?(?![a-z0-9])"#
+    // A cold sore or cold water isn't a cold.
+    return #"(?<![a-z0-9])(?!cold[ -](?:sores?|pressor|water|exposure|stress|pain|stimul|ischemi|storage))(?:"#
+        + any.joined(separator: "|") + #")(?:e?s)?(?![a-z0-9])"#
 }
 
 extension String {
