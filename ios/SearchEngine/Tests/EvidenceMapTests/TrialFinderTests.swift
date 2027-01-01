@@ -107,3 +107,29 @@ private struct StubLibrary: TrialLibrary {
     let found = try await TrialFinder(library: StubLibrary(referencesFail: true)).find(magnesiumSleep)
     #expect(found.trials.count == 2 && found.isPartial)
 }
+
+/// Turns the first few requests away, as PubMed does when it is busy.
+private actor BusyLibrary: TrialLibrary {
+    private var refusals: Int
+    init(refusals: Int) { self.refusals = refusals }
+
+    func pubMedIDs(_ query: String, limit: Int) async throws -> (ids: [String], total: Int) {
+        if refusals > 0 {
+            refusals -= 1
+            throw PaperSourceError.unreadable
+        }
+        return ([], 0)
+    }
+    func pubMedReferences(of pmids: [String]) async throws -> [String] { [] }
+    func trialArticles(_ pmids: [String]) async throws -> [TrialArticle] { [] }
+}
+
+@Test func triesAgainWhenPubMedIsBusyButNeverCallsThatNothing() async throws {
+    let topic = EvidenceTopic(treatment: "zinc", outcome: "colds", treatmentWords: ["zinc"], outcomeWords: ["cold"], higherIsBetter: false)
+    var finder = TrialFinder(library: BusyLibrary(refusals: 2))
+    finder.retryPause = .zero
+    #expect(try await finder.find(topic).isPartial == false)
+    finder = TrialFinder(library: BusyLibrary(refusals: 50))
+    finder.retryPause = .zero
+    await #expect(throws: (any Error).self) { try await finder.find(topic) }
+}

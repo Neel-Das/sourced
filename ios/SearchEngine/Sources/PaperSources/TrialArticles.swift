@@ -62,6 +62,9 @@ extension PubMed {
             ("retmode", "json"), ("sort", "relevance"),
         ]))["esearchresult"]
         let ids = result["idlist"].items.compactMap(\.identifier)
+        // When its search breaks, PubMed still answers "OK", with an error where
+        // the count should be. That isn't the same as finding nothing.
+        guard let count = result["count"].identifier, count == "0" || !ids.isEmpty else { throw PaperSourceError.unreadable }
         return (ids, result["count"].identifier.flatMap { Int($0) } ?? ids.count)
     }
 

@@ -19,6 +19,7 @@ public struct TrialFinder: Sendable {
     static let batch = 200
 
     private let library: any TrialLibrary
+    var retryPause = Duration.seconds(1.5)
 
     public init(databases: LiveDatabases = LiveDatabases()) { library = databases }
     init(library: any TrialLibrary) { self.library = library }
@@ -27,7 +28,7 @@ public struct TrialFinder: Sendable {
     /// the search failed.
     public func find(_ topic: EvidenceTopic) async throws -> (trials: [Trial], isPartial: Bool) {
         let subject = Self.query(topic.treatmentWords) + " AND " + Self.query(topic.outcomeWords)
-        async let matching = library.pubMedIDs(subject + " AND randomized controlled trial[pt]", limit: Self.mostTrials)
+        async let matching = patiently { try await library.pubMedIDs(subject + " AND randomized controlled trial[pt]", limit: Self.mostTrials) }
         async let cited = references(subject)
         let found = try await matching
         let references = try await cited
@@ -44,7 +45,7 @@ public struct TrialFinder: Sendable {
     /// Nil when PubMed couldn't say. The search alone is still worth having.
     private func references(_ subject: String) async throws -> [String]? {
         do {
-            let reviews = try await library.pubMedIDs(subject + " AND meta-analysis[pt]", limit: Self.mostReviews)
+            let reviews = try await patiently { try await library.pubMedIDs(subject + " AND meta-analysis[pt]", limit: Self.mostReviews) }
             return reviews.ids.isEmpty ? [] : try await library.pubMedReferences(of: reviews.ids)
         } catch {
             try Task.checkCancellation()
@@ -52,13 +53,21 @@ public struct TrialFinder: Sendable {
         }
     }
 
-    /// In the order asked. One lost batch leaves a gap; losing all of them throws.
+    /// PubMed turns requests away when it is busy, and a moment later doesn't.
+    private func patiently<Answer: Sendable>(_ ask: @Sendable () async throws -> Answer) async throws -> Answer {
+        for _ in 0..<3 {
+            do { return try await ask() } catch { try await Task.sleep(for: retryPause) }
+        }
+        return try await ask()
+    }
+
+    /// In the order asked. Losing a later batch leaves a gap; losing the first throws.
     private func articles(_ ids: [String]) async throws -> ([TrialArticle], allArrived: Bool) {
         let batches = stride(from: 0, to: ids.count, by: Self.batch).map { Array(ids[$0..<min($0 + Self.batch, ids.count)]) }
         let results = await withTaskGroup(of: (Int, Result<[TrialArticle], any Error>).self) { group in
             for (index, batch) in batches.enumerated() {
                 group.addTask {
-                    do { return (index, .success(try await library.trialArticles(batch))) }
+                    do { return (index, .success(try await patiently { try await library.trialArticles(batch) })) }
                     catch { return (index, .failure(error)) }
                 }
             }
@@ -66,7 +75,8 @@ public struct TrialFinder: Sendable {
         }
         try Task.checkCancellation()
         let arrived = batches.indices.compactMap { try? results[$0]?.get() }
-        if arrived.isEmpty, let first = results[0] { _ = try first.get() }
+        // The first batch is the best matches. A page without them would look whole and mislead.
+        if let first = results[0] { _ = try first.get() }
         return (arrived.flatMap { $0 }, arrived.count == batches.count)
     }
 
