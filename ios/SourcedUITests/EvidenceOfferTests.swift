@@ -16,13 +16,22 @@ final class EvidenceOfferTests: XCTestCase {
         return app
     }
 
-    func testAClearQuestionOffersEveryTrial() {
+    func testAClearQuestionOffersEveryTrial() throws {
+        // The model isn't kept in git, and without it nothing is offered.
+        let model = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "Sourced/Evidence/Model/TrialLabels.mlpackage")
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: model.path), "no model on this computer")
         let app = search("does creatine help memory")
         let offer = app.buttons["evidence.open"]
         XCTAssert(offer.waitForExistence(timeout: 5))
         offer.tap()
         let close = app.buttons["evidence.close"]
         XCTAssert(close.waitForExistence(timeout: 10))
+        // Real trials from PubMed, kept as a picture to look at.
+        if let folder = ProcessInfo.processInfo.environment["SHOTS"] {
+            _ = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Read all'")).firstMatch.waitForExistence(timeout: 60)
+            try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(folder)/real.png"))
+        }
         close.tap()
         XCTAssert(offer.waitForExistence(timeout: 5))
     }

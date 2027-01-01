@@ -7,11 +7,17 @@ struct EvidencePage: View {
     @Environment(\.dismiss) private var dismiss
 
     init(topic: EvidenceTopic) {
-        _model = StateObject(wrappedValue: EvidenceMapModel(
-            topic: topic,
-            find: { try await TrialFinder().find($0) },
-            reader: BundledTrialReader.shared,
-            pin: { pinned($0, in: $1, topic: $2) }))
+        _model = StateObject(wrappedValue: {
+            let model = EvidenceMapModel(
+                topic: topic,
+                find: { try await TrialFinder().find($0) },
+                reader: BundledTrialReader.shared,
+                pin: { pinned($0, in: $1, topic: $2) })
+            // About 7 in 10 of the labels shown at this cutoff are right. Not
+            // good enough to ship: it is here to try the page with real trials.
+            model.threshold = 0.7
+            return model
+        }())
     }
 
     var body: some View {
@@ -57,7 +63,7 @@ actor BundledTrialReader: TrialReader {
     private static let vocabulary = Bundle.main.url(forResource: "TrialVocabulary", withExtension: "txt")
     static var isAvailable: Bool { model != nil && vocabulary != nil }
     /// Measured on trials the model never learned from.
-    static let temperature = 1.0
+    static let temperature = 1.5
 
     private var reader: LabelReader?
 
