@@ -60,7 +60,7 @@ private func count(in text: String, context: String) -> Int? {
         guard let value = printedNumber( whole.substring(with: range)), plausible(value) else { continue }
         let before = whole.substring(to: range.location)
         let after = whole.substring(from: match.range.upperBound)
-        if before.has(#"(?:aged|ages?|over|under|above|below|than|to|least|since|until|day|week|type|stage|grade|groups? of|and) $"#),
+        if before.has(#"(?:aged|ages?|over|under|above|below|than|to|least|since|until|day|week|type|stage|grade|groups? of|(?<!, )and) $"#),
            !before.has(#"(?:total|assigned) (?:of|to) $"#) { continue }
         // A bare year: "in 2019 adults were ...".
         if (1900...2099).contains(value), !whole.substring(with: range).contains(",") { continue }
