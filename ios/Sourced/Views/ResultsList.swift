@@ -46,6 +46,12 @@ struct ResultsList: View {
 
                 if let provenance, !isRefreshing { note(provenance) }
 
+                if response != nil, let offer = EvidenceOffer(question: query) {
+                    offer
+                        .padding(.horizontal, Theme.margin)
+                        .padding(.bottom, 14)
+                }
+
                 ZStack(alignment: .top) {
                     if let response {
                         papers(response).transition(.opacity)

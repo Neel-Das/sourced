@@ -17,3 +17,6 @@ xcuserdata/
 build/
 DerivedData/
 *.xcuserstate
+
+# The trial labelling model, made by research/evidence
+ios/Sourced/Evidence/Model/
