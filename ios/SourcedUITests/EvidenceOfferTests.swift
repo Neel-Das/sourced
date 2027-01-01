@@ -1,0 +1,33 @@
+import XCTest
+
+/// The way in from a search, and that it stays away when a question has no
+/// clear treatment and outcome.
+final class EvidenceOfferTests: XCTestCase {
+    private func search(_ question: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-hasOnboarded", "YES", "-SOURCED_FRESH_TABS", "YES", "-aiStub", "none"] + mockSearch
+        app.launch()
+        let field = app.textFields["search.field"]
+        if !field.waitForExistence(timeout: 5) { app.buttons["bar.search"].tap() }
+        XCTAssert(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText(question + "\n")
+        XCTAssert(app.buttons["paper.1"].waitForExistence(timeout: 20))
+        return app
+    }
+
+    func testAClearQuestionOffersEveryTrial() {
+        let app = search("does creatine help memory")
+        let offer = app.buttons["evidence.open"]
+        XCTAssert(offer.waitForExistence(timeout: 5))
+        offer.tap()
+        let close = app.buttons["evidence.close"]
+        XCTAssert(close.waitForExistence(timeout: 10))
+        close.tap()
+        XCTAssert(offer.waitForExistence(timeout: 5))
+    }
+
+    func testAVagueQuestionDoesNot() {
+        XCTAssertFalse(search("best rep range hypertrophy").buttons["evidence.open"].exists)
+    }
+}
