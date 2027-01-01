@@ -58,4 +58,30 @@ private func pin(_ result: TrialResult, _ sentences: String..., topic: EvidenceT
 @Test func lowerScoresCanMeanBetterSleep() {
     let text = "Magnesium reduced insomnia severity versus placebo (p≤0.01)."
     #expect(pin(.raised, text).pValue == PValue(.below, 0.01))
+    let two = "Magnesium reduced sleep onset latency and increased sleep time versus placebo (p = 0.01)."
+    #expect(pin(.raised, two).quote == two)
+    #expect(pin(.lowered, two).quote == nil)
+}
+
+@Test func leavesOutWordingSeenInRealAbstracts() {
+    // Improved whichever they took.
+    #expect(pin(.raised, "Sleep scores improved in both the magnesium and placebo groups (p = 0.03), with no difference between groups (p = 0.9).").quote == nil)
+    #expect(pin(.raised, "PSQI scores improved (10.4 to 6.6, p < 0.0001) regardless of magnesium or placebo.").pValue == nil)
+    #expect(pin(.noDifference, "Baseline sleep scores were not different between the two groups (p = .4).").quote == nil)
+    // Only how the comparison group did.
+    #expect(pin(.lowered, "Control patients showed an increase in insomnia (P<0.002).").quote == nil)
+    // A change, but not which way.
+    #expect(pin(.raised, "Magnesium had a significant effect on sleep versus placebo (p = 0.01).").quote == nil)
+    // A hope, and a background line before the methods.
+    #expect(pin(.raised, "Magnesium might improve sleep.").quote == nil)
+    #expect(pin(.lowered, "Stress reduces sleep.", "Adults were randomized to magnesium.", "They took it daily.").quote == nil)
+    #expect(pin(.raised, "There was no indication that magnesium improved sleep.").quote == nil)
+    let difference = "Sleep improved more with magnesium than in those who did not take it (P for difference = .02)."
+    #expect(pin(.raised, difference).pValue == PValue(.equal, 0.02))
+    #expect(pin(.noDifference, difference).quote == nil)
+}
+
+@Test func aColdSoreIsNotACold() {
+    #expect("zinc for a cold".has(matcher(["cold", "colds"])))
+    #expect(!"zinc for cold sores".has(matcher(["cold", "colds"])))
 }

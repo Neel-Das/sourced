@@ -6,12 +6,13 @@ import Foundation
 public func pinned(_ result: TrialResult, in trial: Trial, topic: EvidenceTopic) -> (pValue: PValue?, quote: String?) {
     guard [.raised, .lowered, .noDifference].contains(result) else { return (nil, nil) }
     let words = Words(topic)
+    let start = endOfBackground(trial.sentences)
     let pieces = trial.sentences.enumerated().flatMap { index, sentence in
-        plainText(sentence).has(notAResult) ? [] : readPieces(of: sentence, at: index, words)
+        index < start || plainText(sentence).has(notAResult) ? [] : readPieces(of: sentence, at: index, words)
     }
     // A change since the start says nothing about the other group, so it is
     // only quoted when the trial offers no comparison for this outcome.
-    let hasComparison = pieces.contains { $0.comparison == .betweenGroups }
+    let hasComparison = pieces.contains { $0.comparison == .betweenGroups || $0.sentenceCompares }
     let fitting = pieces.filter { piece in
         piece.supports(result, higherIsBetter: topic.higherIsBetter)
             && !(hasComparison && piece.comparison == .sinceTheStart)
@@ -21,8 +22,15 @@ public func pinned(_ result: TrialResult, in trial: Trial, topic: EvidenceTopic)
     return (best.comparison == .sinceTheStart ? nil : best.pValue, trial.sentences[best.sentenceIndex])
 }
 
+/// Where an abstract stops saying what was known and starts on this trial.
+private func endOfBackground(_ sentences: [String]) -> Int {
+    let method = #"(?i)randomi[sz]|double-blind|placebo-controlled|cross-?over|\bwere (?:recruited|enrol+ed|assigned|given|allocated)\b"#
+    // Found only late on, it says nothing about what came before.
+    return sentences.prefix((sentences.count + 1) / 2).firstIndex { $0.has(method) } ?? 0
+}
+
 /// Aims, methods, background and how the groups started out.
-private let notAResult = #"(?i)\b(?:(?:aim|aims|aimed|objective|purpose|goal) (?:of|was|is|were|to)|we (?:sought|hypothesi[sz]ed|investigated|examined whether|tested whether)|hypothesi[sz]ed that|to (?:investigate|determine|examine|evaluate|assess|explore|compare|test) (?:the|whether|if|how)|little is known|remains? (?:unclear|unknown)|(?:has|have) been (?:shown|reported|suggested|associated|used)|previous (?:studies|research|trials)|studies have|at baseline|baseline characteristics|(?:was|were) (?:measured|recorded|collected|administered|randomi[sz]ed|randomly|assigned|used to)|(?:was|were) assessed (?:using|by|with|at|before)|significance (?:was|level)|primary (?:outcome|endpoint|end point) (?:was|is|were) (?:the |a |an )?(?!not|significantly|similar|lower|higher|reduced|improved)|will be|is a common|future (?:studies|research))\b"#
+private let notAResult = #"(?i)\b(?:(?:aim|aims|aimed|objective|purpose|goal) (?:of|was|is|were|to)|we (?:sought|hypothesi[sz]ed|investigated|examined whether|tested whether)|hypothesi[sz]ed that|to (?:investigate|determine|examine|evaluate|assess|explore|compare|test) (?:the|whether|if|how)|little is known|remains? (?:unclear|unknown)|(?:has|have) been (?:shown|reported|suggested|associated|used)|previous (?:study|studies|research|trials)|during the previous|studies (?:that )?have|often|at baseline|^baseline|baseline characteristics|inversely associated|(?:is|are) discussed|subjects with serum|(?:was|were) (?:measured|recorded|collected|administered|randomi[sz]ed|randomly|assigned|used to)|(?:was|were) assessed (?:using|by|with|at|before)|significance (?:was|level)|(?:outcomes?|endpoints?|end points?|outcome measures?) (?:was|is|were) (?!not|no |significantly|similar|lower|higher|reduced|improved)|will be|is a common|future (?:studies|research))\b"#
 
 private struct Words {
     let treatment, outcome, otherTreatments, otherOutcomes: String
@@ -42,10 +50,12 @@ private struct Words {
 /// The part of a sentence holding one result.
 private struct Piece {
     enum Comparison { case betweenGroups, sinceTheStart, unstated }
-    enum Direction { case up, down, better, worse, mixed }
+    enum Direction { case up, down, better, worse }
 
     var sentenceIndex: Int
     var comparison: Comparison
+    /// The sentence compares groups, even if this part of it doesn't.
+    var sentenceCompares: Bool
     var saysNone: Bool
     var saysChange: Bool
     var direction: Direction?
@@ -65,9 +75,10 @@ private struct Piece {
         case .down: false
         case .better: higherIsBetter
         case .worse: higherIsBetter.map { !$0 }
-        case .mixed, nil: nil
+        case nil: nil
         }
-        return wentUp == nil || wentUp == (result == .raised)
+        // Something changed, but not which way: that backs up neither.
+        return wentUp == (result == .raised)
     }
 }
 
@@ -77,10 +88,10 @@ extension PValue {
     var isNotSignificant: Bool { sign == .equal ? value > 0.05 : sign == .above && value >= 0.05 }
 }
 
-private let none = #"\b(?:no (?:\w+ ){0,3}?(?:differen\w+|effects?|changes?|improvements?|benefits?|reductions?|increases?|decreases?|impact|influence|evidence|association)|(?:did|do|does|was|were|is|are|had) not\b|didn't|wasn't|weren't|not (?:\w+ )?(?:significant\w*|differ\w*|statistically|improve\w*|change\w*|affect\w*|superior|better)|non-?significant\w*|insignificant\w*|failed to|similar\w*|comparable|unchanged|unaffected|neither|without (?:\w+ )?(?:effect|change|difference)\w*|no more|no better|n\.?s\.?(?=[);,]))\b|\bnor\b"#
+private let none = #"\b(?:no (?:\w+ ){0,3}?(?:differen\w+|effects?|changes?|improvements?|benefits?|reductions?|increases?|decreases?|impact|influence|evidence|association|indication)|(?<!who )(?<!those )(?:did|do|does|was|were|is|are|had) not\b|didn't|wasn't|weren't|not (?:\w+ )?(?:significant\w*|differ\w*|statistically|improve\w*|change\w*|affect\w*|superior|better)|non-?significant\w*|insignificant\w*|failed to|similar\w*|comparable|unchanged|unaffected|neither|without (?:\w+ )?(?:effect|change|difference)\w*|no more|no better|n\.?s\.?(?=[);,]))\b|\bnor\b"#
 private let change = #"\b(?:increas\w+|improv\w+|enhanc\w+|rose|rise|higher|greater|longer|more|better|gain\w*|decreas\w+|reduc\w+|lower\w*|fewer|shorte\w+|less|declin\w+|fell|drop\w*|alleviat\w+|reliev\w+|ameliorat\w+|attenuat\w+|worse\w*|effective\w*|superior|differ\w*|prolong\w+|extend\w+|benefi\w+|significant(?:ly)? effect)\b"#
-private let between = #"\b(?:compared (?:with|to)|in comparison|versus|vs|than|placebo|controls?|between[- ](?:the )?(?:\w+ )?(?:groups?|arms?|treatments|conditions|trials)|group differences?|the groups|(?:both|two|all|three) (?:groups|arms|conditions)|group (?:x|×|by|\*) time|time (?:x|×|by|\*) group|relative to|superior|interaction)\b"#
-private let sinceStart = #"\b(?:(?:from|to|than|with|versus|vs|over) (?:the )?baseline|baseline values?|within[- ](?:the )?(?:\w+ )?groups?|pre- ?(?:to|and|vs)|before and after|pre-?(?:treatment|intervention|test)|over time|in both groups|(?:both|all) groups)\b"#
+private let between = #"\b(?:compared (?:with|to)|in comparison|versus|vs|than|placebo|controls?|between[- ](?:the )?(?:\w+ )?(?:groups?|arms?|treatments|conditions|trials)|group differences?|the groups|(?:two|three) (?:groups|arms|conditions)|group (?:x|×|by|\*) time|time (?:x|×|by|\*) group|relative to|superior|interaction)\b"#
+private let sinceStart = #"\b(?:(?:from|to|than|with|versus|vs|over) (?:the )?baseline|baseline values?|within[- ](?:the )?(?:\w+ )?groups?|pre- ?(?:to|and|vs)|before and after|pre-?(?:treatment|intervention|test)|over time|in (?:both|all)|regardless of|from [\d.]+[^,;()]{0,15} to [\d.]+)\b"#
 
 /// Cuts a sentence after each p-value and at words like "but", so that each
 /// part holds one result, then reads the parts that name the outcome.
@@ -89,26 +100,37 @@ private func readPieces(of sentence: String, at index: Int, _ words: Words) -> [
     let namesTreatment = text.has(words.treatment)
     // "Melatonin improved sleep" in a trial of both isn't about magnesium.
     if !namesTreatment, text.has(words.otherTreatments) { return [] }
+    // A guess at a cause, or how the comparison group alone did.
+    if text.has(#"^(?:because|since)\b"#) { return [] }
+    if !namesTreatment, text.has(#"^(?:in )?(?:the )?(?:controls?|placebo)\b"#) { return [] }
+    if text.has(#"\b(?:may|might|could)\b"#), pValues(in: text).isEmpty { return [] }
     // Two p-values listed in order can't be safely matched up.
-    let inOrder = text.has("respectively")
+    let inOrder = text.has(#"p ?[=<>] ?[\d.]+,? ?(?:and|,) ?[=<>]? ?0?\.\d"#) || text.has("respectively") && pValues(in: text).count > 1
+    let sentenceCompares = text.has(#"\bbetween[- ](?:the )?(?:\w+ ){0,2}(?:groups?|arms?)\b"#)
 
     return parts(of: text).compactMap { part in
         guard part.has(words.outcome) else { return nil }
+        if part.has(#"\b(?:in|for) (?:the )?(?:placebo|controls?) (?:group|arm)\b"#), !part.has(words.treatment),
+           !part.has(#"\b(?:compared|comparison|than|versus|vs|differ\w*|and)\b"#) { return nil }
+        let saysNone = part.has(none)
+        // It changed in every group, or the groups are said not to differ.
+        let everyGroup = text.has(#"\bin both (?:the )?[^.;]{0,120}\bgroups\b|\balso in (?:the )?(?:control|placebo)\b|\b(?:regardless|irrespective) of\b"#)
+            && !part.has(#"\b(?:compared|than|versus|vs)\b"#)
+        if !saysNone, part.has(#"\btrends?\b"#) || text.has(#"\bno (?:\w+ )?differences? (?:\w+ )?between (?:the )?(?:\w+ )?groups\b"#) { return nil }
         // "compared with placebo" may sit in the next part, but "from
         // baseline" counts only where it is said.
-        let comparison: Piece.Comparison = part.replacingOccurrences(of: sinceStart, with: " ", options: .regularExpression).has(between)
-            ? .betweenGroups : part.has(sinceStart) ? .sinceTheStart : text.has(between) && !text.has(sinceStart) ? .betweenGroups : .unstated
+        let comparison: Piece.Comparison = part.replacingOccurrences(of: sinceStart, with: " ", options: .regularExpression).has(between) && !(everyGroup && !saysNone)
+            ? .betweenGroups : part.has(sinceStart) || everyGroup && !saysNone ? .sinceTheStart : text.has(between) && !text.has(sinceStart) ? .betweenGroups : .unstated
         let found = pValues(in: part)
         let tied = inOrder || found.count != 1 ? nil : isTied(part, words) ? found.first : nil
-        let saysNone = part.has(none)
         var score = comparison == .betweenGroups ? 4 : comparison == .sinceTheStart ? -4 : 0
         if tied != nil { score += 3 }
         if namesTreatment { score += 2 }
         if text.has(#"\b(?:significant\w*|primary)\b"#) { score += 1 }
         if text.has(#"\b(?:may|might|could|suggests?|appears?|seems?|conclusions?)\b"#) { score -= 2 }
         if text.has(#"\b(?:subgroup|among those|in (?:the )?(?:women|men|patients with|participants with))\b"#) { score -= 2 }
-        return Piece(sentenceIndex: index, comparison: comparison, saysNone: saysNone, saysChange: part.has(change),
-                     direction: direction(of: part), pValue: tied, score: score)
+        return Piece(sentenceIndex: index, comparison: comparison, sentenceCompares: sentenceCompares, saysNone: saysNone, saysChange: part.has(change),
+                     direction: direction(of: part, words.outcome), pValue: tied, score: score)
     }
 }
 
@@ -123,7 +145,7 @@ private func parts(of text: String) -> [String] {
         let owned = matches(#"^ (?:for|in) (?:(?!\band\b|\bp ?[=<>])[^,;])*"#, in: after).first?.range.length ?? 0
         cuts.append(match.range.upperBound + tail + owned)
     }
-    cuts += matches(#";|,? \b(?:but|whereas|while|although|though|however|yet|nor)\b|,? and (?=(?:no|did not|there (?:was|were)|(?:\w+ ){1,5}?(?:was|were|did|increased|decreased|improved|fell|rose)\b))"#, in: text).map(\.range.location)
+    cuts += matches(#";|, with no |,? \b(?:but|whereas|while|although|though|however|yet|nor)\b|,? and (?=(?:no|did not|there (?:was|were)|(?:\w+ ){1,5}?(?:was|were|did|increased|decreased|improved|fell|rose)\b))"#, in: text).map(\.range.location)
     var found: [String] = [], start = 0
     for cut in (cuts + [whole.length]).sorted() where cut > start {
         let part = whole.substring(with: NSRange(location: start, length: cut - start))
@@ -140,7 +162,7 @@ private func isTied(_ part: String, _ words: Words) -> Bool {
     return !part.has(words.otherOutcomes)
 }
 
-private let pValue = #"(?<![a-z])p(?:s|[- ]?values?)?(?:[- ]?(?:adjusted|adj|corrected|for interaction|interaction|between))? ?(?:(?<sign><=|>=|[=<>≤≥≦≧⩽⩾])|(?:of|was|is)) ?(?<value>\d?[.,] ?\d+|[01](?![\d.,]))"#
+private let pValue = #"(?<![a-z])p(?:s|[- ]?values?)?(?:[- ]?(?:adjusted|adj|corrected|for (?:the )?(?:difference|interaction|trend|heterogeneity)|interaction|between))? ?(?:(?<sign><=|>=|[=<>≤≥≦≧⩽⩾])|(?:of|was|is)) ?(?<value>\d?[.,] ?\d+|[01](?![\d.,]))"#
 
 private func pValues(in text: String) -> [PValue] {
     let whole = text as NSString
@@ -153,18 +175,33 @@ private func pValues(in text: String) -> [PValue] {
     }
 }
 
-/// Which way the outcome itself went, when the words settle it.
-private func direction(of part: String) -> Piece.Direction? {
-    var text = part
-    // "A greater reduction" is a reduction, and "than" comparisons stay as they are.
-    text = text.replacingOccurrences(of: #"\b(?:greater|larger|more|higher|bigger|significant) (?=(?:\w+ ){0,2}?(?:reduc|decreas|declin|improv|drop))"#, with: "", options: .regularExpression)
+/// Which way the outcome itself went, or nil when the words don't settle it.
+private func direction(of part: String, _ outcome: String) -> Piece.Direction? {
+    // "A greater reduction" is a reduction, and "two or more symptoms" is a count.
+    let text = part
+        .replacingOccurrences(of: #"\b(?:greater|larger|more|higher|bigger) (?=(?:\w+ ){0,2}?(?:reduc|decreas|declin|improv|drop))"#, with: "", options: .regularExpression)
+        .replacingOccurrences(of: #"\bor more\b|\b(?:more|less|fewer) than (?=\d|one|two|three)"#, with: "", options: .regularExpression)
     let better = text.has(#"\b(?:improv\w+|better|enhanc\w+|alleviat\w+|reliev\w+|ameliorat\w+|benefi\w+|effective\w*|superior)\b"#)
     let worse = text.has(#"\b(?:worse\w*|impair\w+|deteriorat\w+)\b"#)
-    if better != worse { return better ? .better : .worse }
-    if better { return .mixed }
+    if better || worse { return better && worse ? nil : better ? .better : .worse }
+
+    // Each mention of the outcome takes the nearest word for more or less.
+    let more = #"(?:increas\w+|higher|greater|rose|rise|longer|more|gain\w*|prolong\w+|extend\w+)"#
+    let less = #"(?:decreas\w+|reduc\w+|lower\w*|fewer|shorte\w+|less|declin\w+|fell|drop\w*|attenuat\w+)"#
+    let changes = matches(#"\b(?:(?<more>\#(more))|\#(less))\b"#, in: text)
+        .map { (range: $0.range, up: $0.range(withName: "more").location != NSNotFound) }
     // On these, a lower number means more of the outcome, or the reverse.
-    if text.has(#"\b(?:insomnia|latency|psqi|pittsburgh|isi|severity index|awaken\w*|wake|waso|errors?|reaction time|disturbances?|loss|relief|time to|threshold|tolerance|sensitivity|onset)\b"#) { return nil }
-    let up = text.has(#"\b(?:increas\w+|higher|greater|rose|rise|longer|more|gain\w*|prolong\w+|extend\w+)\b"#)
-    let down = text.has(#"\b(?:decreas\w+|reduc\w+|lower\w*|fewer|shorte\w+|less|declin\w+|fell|drop\w*|attenuat\w+)\b"#)
-    return up && down ? .mixed : up ? .up : down ? .down : nil
+    let reversed = #"\b(?:insomnia|latency|psqi|pittsburgh|isi|severity index|onset|awaken\w*|wake|waso|errors?|reaction time|disturbances?|loss|relief|time to|threshold|tolerance|sensitivity)\b"#
+    let whole = text as NSString
+    let directions = matches(outcome, in: text).compactMap { mention -> Bool? in
+        func distance(_ range: NSRange) -> Int { max(range.location - mention.range.upperBound, mention.range.location - range.upperBound) }
+        guard let nearest = changes.min(by: { distance($0.range) < distance($1.range) }) else { return nil }
+        // The mention and the few words after it, as in "sleep onset latency".
+        let end = min(whole.length, mention.range.upperBound + 20)
+        let phrase = whole.substring(with: NSRange(location: mention.range.location, length: end - mention.range.location))
+        let name = phrase.split(whereSeparator: { ",;(".contains($0) }).first.map(String.init) ?? phrase
+        let ownWords = name.components(separatedBy: " and ").first ?? name
+        return ownWords.has(reversed) ? !nearest.up : nearest.up
+    }
+    return Set(directions).count == 1 ? directions.first.map { $0 ? .up : .down } : nil
 }
